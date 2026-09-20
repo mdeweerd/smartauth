@@ -747,6 +747,7 @@ if ($object->id) {
 	}
 	print '<th>' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceLabel')) . '</th>';
 	print '<th class="center">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceSessions')) . '</th>';
+	print '<th class="center">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalled')) . '</th>';
 	print '<th class="center">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceLastSeen')) . '</th>';
 	if ($udIsOwner) {
 		print '<th class="right">' . dol_escape_htmltag($langs->trans('Actions')) . '</th>';
@@ -754,7 +755,7 @@ if ($object->id) {
 	print '</tr></thead><tbody>';
 
 	if (empty($udRows)) {
-		$colspan = $udIsOwner ? 5 : 3;
+		$colspan = $udIsOwner ? 6 : 4;
 		print '<tr><td colspan="' . $colspan . '" class="opacitymedium">';
 		print dol_escape_htmltag($langs->trans('SmartAuthUserDeviceEmpty'));
 		print '</td></tr>';
@@ -777,6 +778,25 @@ if ($object->id) {
 			print dol_escape_htmltag((string) $udRow['label']);
 			print '</td>';
 			print '<td class="center">' . (int) ($udRow['session_count'] ?? 0) . '</td>';
+			// Install state. NULL means the app never reported (old PWA
+			// build, or the device predates the feature) and must not be
+			// shown as "no": we simply do not know. A device seen once
+			// running from the home screen stays "yes" forever, a later
+			// browser visit does not remove the icon from the phone.
+			print '<td class="center">';
+			if ($udRow['install_mode'] === SmartAuthUserDevice::INSTALL_STANDALONE) {
+				if (!empty($udRow['date_installed'])) {
+					$udInstalledOn = dol_print_date($db->jdate($udRow['date_installed']), 'day');
+					print dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledYes', $udInstalledOn));
+				} else {
+					print dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledYesNoDate'));
+				}
+			} elseif ($udRow['install_mode'] === SmartAuthUserDevice::INSTALL_BROWSER) {
+				print '<span class="opacitymedium">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledNo')) . '</span>';
+			} else {
+				print '<span class="opacitymedium">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledUnknown')) . '</span>';
+			}
+			print '</td>';
 			print '<td class="center">';
 			print !empty($udRow['date_lastseen']) ? dol_print_date($db->jdate($udRow['date_lastseen']), 'dayhour') : '-';
 			print '</td>';

@@ -111,6 +111,31 @@ class UserTabContractTest extends TestCase
     }
 
     /**
+     * The install column must keep THREE distinct states. Collapsing the
+     * NULL case ("the app never reported") into "not installed" would
+     * label every legacy device as uninstalled, which is exactly the
+     * conclusion the monotonic install_mode exists to avoid.
+     */
+    public function testInstallColumnKeepsUnknownDistinctFromNotInstalled(): void
+    {
+        $this->assertStringContainsString(
+            'SmartAuthUserDevice::INSTALL_STANDALONE',
+            self::$source,
+            'the installed state must be compared against the class constant'
+        );
+        $this->assertStringContainsString(
+            'SmartAuthUserDevice::INSTALL_BROWSER',
+            self::$source,
+            'the browser state must be compared against the class constant'
+        );
+        $this->assertStringContainsString(
+            'SmartAuthUserDeviceInstalledUnknown',
+            self::$source,
+            'a device that never reported must read "unknown", not "not installed"'
+        );
+    }
+
+    /**
      * The single-device "Delete" must be a real removal, distinct from revoke.
      */
     public function testDeviceSingleDeleteIsRealRemoval(): void
@@ -218,6 +243,11 @@ class UserTabContractTest extends TestCase
             'SmartAuthUserDeviceMassDelete',
             'SmartAuthUserDeviceMassRevoked',
             'SmartAuthUserDeviceMassDeleted',
+            'SmartAuthUserDeviceInstalled',
+            'SmartAuthUserDeviceInstalledYes',
+            'SmartAuthUserDeviceInstalledYesNoDate',
+            'SmartAuthUserDeviceInstalledNo',
+            'SmartAuthUserDeviceInstalledUnknown',
         ];
         return array_map(static function ($k) {
             return [$k];

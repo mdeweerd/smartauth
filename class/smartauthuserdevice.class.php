@@ -39,6 +39,11 @@ class SmartAuthUserDevice
     public const VIEWPORT_TABLET  = 'tablet';
     public const VIEWPORT_DESKTOP = 'desktop';
 
+    /** The app has only ever been seen running in a browser tab. */
+    public const INSTALL_BROWSER = 'browser';
+    /** The app has been launched from the home screen at least once. */
+    public const INSTALL_STANDALONE = 'standalone';
+
     public const LABEL_MAX_LENGTH = 100;
 
     private const TABLE = 'smartauth_user_devices';
@@ -143,6 +148,33 @@ class SmartAuthUserDevice
     }
 
     /**
+     * Allowed install_mode values. NULL is also acceptable in DB and
+     * means "the client never reported", which is NOT the same as
+     * INSTALL_BROWSER ("the client reported a browser tab").
+     *
+     * @return string[]
+     */
+    public static function allowedInstallModes(): array
+    {
+        return [self::INSTALL_BROWSER, self::INSTALL_STANDALONE];
+    }
+
+    /**
+     * Normalise an install_mode raw value. Unknown / empty collapses to
+     * null so the caller can tell "nothing to record" from a real value.
+     *
+     * @param mixed $raw
+     */
+    public static function normaliseInstallMode($raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        $v = strtolower(trim((string) $raw));
+        return in_array($v, self::allowedInstallModes(), true) ? $v : null;
+    }
+
+    /**
      * Map an icon to its natural viewport_mode default. Used by create()
      * when the caller does not specify viewport_mode explicitly.
      */
@@ -209,7 +241,7 @@ class SmartAuthUserDevice
      */
     public function findById(int $rowid, int $entity = 1): ?array
     {
-        $sql = "SELECT rowid, fk_user, label, icon, viewport_mode, date_creation, date_lastseen, status, entity";
+        $sql = "SELECT rowid, fk_user, label, icon, viewport_mode, install_mode, date_installed, date_creation, date_lastseen, status, entity";
         $sql .= " FROM " . MAIN_DB_PREFIX . self::TABLE;
         $sql .= " WHERE rowid = " . (int) $rowid;
         $sql .= " AND entity = " . (int) $entity;
@@ -237,7 +269,7 @@ class SmartAuthUserDevice
         if ($label === '') {
             return null;
         }
-        $sql = "SELECT rowid, fk_user, label, icon, viewport_mode, date_creation, date_lastseen, status, entity";
+        $sql = "SELECT rowid, fk_user, label, icon, viewport_mode, install_mode, date_installed, date_creation, date_lastseen, status, entity";
         $sql .= " FROM " . MAIN_DB_PREFIX . self::TABLE;
         $sql .= " WHERE fk_user = " . (int) $fkUser;
         $sql .= " AND label = '" . $this->db->escape($label) . "'";
@@ -267,7 +299,7 @@ class SmartAuthUserDevice
      */
     public function listForUser(int $fkUser, int $entity = 1, bool $includeRevoked = false): array
     {
-        $sql = "SELECT ud.rowid, ud.fk_user, ud.label, ud.icon, ud.viewport_mode, ud.date_creation, ud.date_lastseen, ud.status, ud.entity,";
+        $sql = "SELECT ud.rowid, ud.fk_user, ud.label, ud.icon, ud.viewport_mode, ud.install_mode, ud.date_installed, ud.date_creation, ud.date_lastseen, ud.status, ud.entity,";
         $sql .= " (SELECT COUNT(*) FROM " . MAIN_DB_PREFIX . self::DEVICES_TABLE . " d";
         $sql .= " WHERE d.fk_user_device = ud.rowid";
         $sql .= " AND d.status != " . self::DEVICE_STATUS_CANCELED . ") AS session_count";
@@ -366,6 +398,61 @@ class SmartAuthUserDevice
         $sql .= " AND entity = " . (int) $entity;
         if (!$this->db->query($sql)) {
             dol_syslog('[SmartAuth] SmartAuthUserDevice: setViewportMode failed: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Record how the PWA is running on this logical device.
+     *
+     * Monotonic by design: a device already flagged INSTALL_STANDALONE
+     * is never downgraded to INSTALL_BROWSER. The user who installed the
+     * app on their home screen and then opens the same URL in a browser
+     * tab still HAS the app installed; forgetting it would make us offer
+     * the install prompt again, and on iOS there is no other way to know
+     * (no beforeinstallprompt, no getInstalledRelatedApps).
+     *
+     * date_installed keeps the first standalone sighting and is never
+     * rewritten afterwards.
+     *
+     * Returns true when the row was updated or already carried the final
+     * value, false on ownership mismatch or SQL failure.
+     *
+     * @param mixed $installMode 'browser' | 'standalone'
+     */
+    public function setInstallMode(int $rowid, int $expectedFkUser, $installMode, int $entity = 1): bool
+    {
+        $normalised = self::normaliseInstallMode($installMode);
+        if ($normalised === null) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice: setInstallMode rejected value=' . var_export($installMode, true) . " rowid=$rowid", LOG_WARNING);
+            return false;
+        }
+
+        $row = $this->findById($rowid, $entity);
+        if ($row === null || (int) $row['fk_user'] !== $expectedFkUser) {
+            dol_syslog("[SmartAuth] SmartAuthUserDevice: setInstallMode ownership mismatch rowid=$rowid user=$expectedFkUser", LOG_WARNING);
+            return false;
+        }
+
+        // Never walk back from standalone.
+        if ($row['install_mode'] === self::INSTALL_STANDALONE && $normalised === self::INSTALL_BROWSER) {
+            return true;
+        }
+
+        $sql = "UPDATE " . MAIN_DB_PREFIX . self::TABLE;
+        $sql .= " SET install_mode = '" . $this->db->escape($normalised) . "'";
+        // Stamp the first standalone sighting only. Keep NULL (not '')
+        // otherwise: MariaDB rejects an empty string in a DATETIME.
+        if ($normalised === self::INSTALL_STANDALONE && empty($row['date_installed'])) {
+            $sql .= ", date_installed = '" . $this->db->idate(dol_now()) . "'";
+        }
+        $sql .= " WHERE rowid = " . (int) $rowid;
+        $sql .= " AND fk_user = " . (int) $expectedFkUser;
+        $sql .= " AND entity = " . (int) $entity;
+
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice: setInstallMode failed: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
             return false;
         }
         return true;
@@ -614,12 +701,22 @@ class SmartAuthUserDevice
         if (isset($obj->viewport_mode) && $obj->viewport_mode !== null && $obj->viewport_mode !== '') {
             $viewportMode = (string) $obj->viewport_mode;
         }
+        $installMode = null;
+        if (isset($obj->install_mode) && $obj->install_mode !== null && $obj->install_mode !== '') {
+            $installMode = (string) $obj->install_mode;
+        }
+        $dateInstalled = null;
+        if (isset($obj->date_installed) && $obj->date_installed !== null && $obj->date_installed !== '') {
+            $dateInstalled = $obj->date_installed;
+        }
         return [
             'rowid' => (int) $obj->rowid,
             'fk_user' => (int) $obj->fk_user,
             'label' => (string) $obj->label,
             'icon' => (string) $obj->icon,
             'viewport_mode' => $viewportMode,
+            'install_mode' => $installMode,
+            'date_installed' => $dateInstalled,
             'date_creation' => $obj->date_creation,
             'date_lastseen' => $obj->date_lastseen,
             'status' => (int) $obj->status,

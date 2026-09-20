@@ -29,6 +29,14 @@
 -- Unicity: a single user cannot have two devices with the same label in
 -- the same entity. Two distinct users can both name a device "iPhone Max"
 -- without colliding (the rowid is owned by fk_user).
+--
+-- install_mode records whether the PWA has ever been launched from the
+-- home screen on this device ('standalone') or has only ever been seen
+-- in a browser tab ('browser'). NULL means the client never reported.
+-- The value is monotonic: once 'standalone', it never falls back to
+-- 'browser', because a browser session says nothing about the icon still
+-- sitting on the home screen (and on iOS nothing else can tell us).
+-- date_installed keeps the first standalone sighting.
 -- =============================================================================
 CREATE TABLE llx_smartauth_user_devices (
     rowid           INTEGER AUTO_INCREMENT PRIMARY KEY NOT NULL,
@@ -36,6 +44,8 @@ CREATE TABLE llx_smartauth_user_devices (
     label           VARCHAR(100) NOT NULL,
     icon            VARCHAR(32) DEFAULT 'phone' NOT NULL,
     viewport_mode   VARCHAR(10) NULL DEFAULT NULL,
+    install_mode    VARCHAR(16) NULL DEFAULT NULL,
+    date_installed  DATETIME NULL DEFAULT NULL,
     date_creation   DATETIME NOT NULL,
     date_lastseen   DATETIME NULL,
     status          INTEGER DEFAULT 1 NOT NULL,

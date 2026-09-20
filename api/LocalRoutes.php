@@ -246,6 +246,11 @@ Route::post('account/user-devices/{id}/rename', UserDeviceController::class, 're
 // Body: { viewport_mode }
 Route::post('account/user-devices/{id}/viewport-mode', UserDeviceController::class, 'setViewportMode', true);
 
+// Report whether the PWA runs installed (home screen) or in a browser tab.
+// No id in the URL: the logical device is resolved from the JWT. Body:
+// { install_mode: 'browser'|'standalone' }
+Route::post('account/device-install-state', UserDeviceController::class, 'setInstallState', true);
+
 // Cascade-revoke a logical device: every PWA session attached to it is
 // terminated in one shot.
 Route::delete('account/user-devices/{id}', UserDeviceController::class, 'revoke', true);

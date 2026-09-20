@@ -549,6 +549,164 @@ class UserDeviceControllerTest extends DolibarrRealTestCase
         $this->assertSame('tablet', $resp[0]['viewport_mode']);
     }
 
+    public function testSetInstallStateRecordsStandaloneOnTheJwtDevice(): void
+    {
+        $tech = $this->insertTechnicalDevice($this->adminUserId, 'uuid-pwa-1');
+        $created = $this->controller->create($this->makePayload([
+            'label' => 'mon iPhone',
+            'jwt_device_id' => $tech,
+        ]));
+        $userDeviceId = (int) $created[0]['id'];
+
+        // Fresh row: nothing reported yet, which is NOT "browser".
+        $row = $this->repo->findById($userDeviceId, 1);
+        $this->assertNull($row['install_mode']);
+        $this->assertNull($row['date_installed']);
+
+        $resp = $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'standalone',
+            'jwt_device_id' => $tech,
+        ]));
+
+        $this->assertSame(200, $resp[1]);
+        $this->assertTrue($resp[0]['recorded']);
+        $this->assertSame($userDeviceId, $resp[0]['id']);
+        $this->assertSame('standalone', $resp[0]['install_mode']);
+
+        $row = $this->repo->findById($userDeviceId, 1);
+        $this->assertSame('standalone', $row['install_mode']);
+        $this->assertNotEmpty($row['date_installed']);
+    }
+
+    public function testSetInstallStateNeverDowngradesStandaloneToBrowser(): void
+    {
+        $tech = $this->insertTechnicalDevice($this->adminUserId, 'uuid-pwa-1');
+        $created = $this->controller->create($this->makePayload([
+            'label' => 'mon iPhone',
+            'jwt_device_id' => $tech,
+        ]));
+        $userDeviceId = (int) $created[0]['id'];
+
+        $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'standalone',
+            'jwt_device_id' => $tech,
+        ]));
+        $installedAt = $this->repo->findById($userDeviceId, 1)['date_installed'];
+
+        // Same user opens the very same URL in a browser tab: the icon
+        // is still on the home screen, we must not forget it.
+        $resp = $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'browser',
+            'jwt_device_id' => $tech,
+        ]));
+
+        $this->assertSame(200, $resp[1]);
+        $this->assertSame('standalone', $resp[0]['install_mode']);
+
+        $row = $this->repo->findById($userDeviceId, 1);
+        $this->assertSame('standalone', $row['install_mode']);
+        $this->assertSame($installedAt, $row['date_installed'], 'date_installed must keep the first sighting');
+    }
+
+    public function testSetInstallStateBrowserThenStandaloneStampsTheInstallDate(): void
+    {
+        $tech = $this->insertTechnicalDevice($this->adminUserId, 'uuid-pwa-1');
+        $created = $this->controller->create($this->makePayload([
+            'label' => 'mon iPhone',
+            'jwt_device_id' => $tech,
+        ]));
+        $userDeviceId = (int) $created[0]['id'];
+
+        $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'browser',
+            'jwt_device_id' => $tech,
+        ]));
+        $row = $this->repo->findById($userDeviceId, 1);
+        $this->assertSame('browser', $row['install_mode']);
+        $this->assertNull($row['date_installed'], 'a browser sighting must not stamp an install date');
+
+        $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'standalone',
+            'jwt_device_id' => $tech,
+        ]));
+        $row = $this->repo->findById($userDeviceId, 1);
+        $this->assertSame('standalone', $row['install_mode']);
+        $this->assertNotEmpty($row['date_installed']);
+    }
+
+    public function testSetInstallStateRejectsUnknownMode(): void
+    {
+        $tech = $this->insertTechnicalDevice($this->adminUserId, 'uuid-pwa-1');
+        $this->controller->create($this->makePayload([
+            'label' => 'mon iPhone',
+            'jwt_device_id' => $tech,
+        ]));
+
+        $resp = $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'twa',
+            'jwt_device_id' => $tech,
+        ]));
+        $this->assertSame(400, $resp[1]);
+        $this->assertSame('invalid_install_mode', $resp[0]['error']);
+
+        $resp = $this->controller->setInstallState($this->makePayload([
+            'jwt_device_id' => $tech,
+        ]));
+        $this->assertSame(400, $resp[1]);
+    }
+
+    public function testSetInstallStateWithoutLogicalParentIsANoop(): void
+    {
+        // Technical device created but the user has not named the device
+        // yet: the picker has not run, so there is no parent row to
+        // write to. Not an error, just nothing to record.
+        $tech = $this->insertTechnicalDevice($this->adminUserId, 'uuid-orphan');
+
+        $resp = $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'standalone',
+            'jwt_device_id' => $tech,
+        ]));
+
+        $this->assertSame(200, $resp[1]);
+        $this->assertFalse($resp[0]['recorded']);
+        $this->assertSame(0, $resp[0]['id']);
+    }
+
+    public function testSetInstallStateCannotTouchAnotherUsersDevice(): void
+    {
+        $otherUserId = $this->adminUserId + 424;
+        $otherTech = $this->insertTechnicalDevice($otherUserId, 'uuid-other-user');
+        $otherDeviceId = $this->repo->create($otherUserId, 'iPhone du voisin', 'phone', 1);
+        $this->repo->linkTechnicalDevice($otherDeviceId, $otherTech, $otherUserId, 1);
+
+        // Our JWT, but the device row of somebody else.
+        $resp = $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'standalone',
+            'jwt_device_id' => $otherTech,
+        ]));
+
+        $this->assertSame(404, $resp[1]);
+        $this->assertNull($this->repo->findById($otherDeviceId, 1)['install_mode']);
+    }
+
+    public function testIndexSurfacesInstallMode(): void
+    {
+        $tech = $this->insertTechnicalDevice($this->adminUserId, 'uuid-pwa-1');
+        $this->controller->create($this->makePayload([
+            'label' => 'mon iPhone',
+            'jwt_device_id' => $tech,
+        ]));
+        $this->controller->setInstallState($this->makePayload([
+            'install_mode' => 'standalone',
+            'jwt_device_id' => $tech,
+        ]));
+
+        $list = $this->controller->index($this->makePayload());
+        $this->assertSame(200, $list[1]);
+        $this->assertSame('standalone', $list[0]['devices'][0]['install_mode']);
+        $this->assertNotEmpty($list[0]['devices'][0]['date_installed']);
+    }
+
     /**
      * @param array<string,mixed> $overrides
      * @return array<string,mixed>

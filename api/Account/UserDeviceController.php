@@ -22,6 +22,7 @@
  *   POST   /account/user-devices/{id}/link             link current JWT device to existing user_device
  *   POST   /account/user-devices/{id}/rename           body {label}
  *   POST   /account/user-devices/{id}/viewport-mode    body {viewport_mode} (auto|mobile|tablet|desktop or null)
+ *   POST   /account/device-install-state               body {install_mode} (browser|standalone), device taken from the JWT
  *   DELETE /account/user-devices/{id}                  cascade revoke
  *
  * All routes are JWT-protected and operate on the authenticated user
@@ -326,6 +327,78 @@ class UserDeviceController
     }
 
     /**
+     * @api {post} /account/device-install-state Report how the PWA runs on this device
+     *
+     * Body: { install_mode: 'browser'|'standalone' }
+     *
+     * Unlike the other routes here, the client does NOT pass a device
+     * id: the target is resolved from the JWT (jwt_device_id -> the
+     * technical smartauth_devices row -> its fk_user_device parent).
+     * The login response never surfaces a "current user_device id", so
+     * asking the client for one would force it to list and guess.
+     *
+     * A technical device with no parent yet (the user has not named the
+     * device) is not an error: there is nothing to record, so 200 with
+     * recorded=false. The device picker creates that parent moments
+     * later and the client reports again.
+     */
+    public function setInstallState($payload)
+    {
+        $userId = $this->resolveUserId($payload);
+        if ($userId <= 0) {
+            return [['error' => 'unauthorized'], 401];
+        }
+        $entity = (int) ($payload['entity'] ?? 1);
+
+        $modeRaw = $payload['install_mode'] ?? null;
+        $mode = SmartAuthUserDevice::normaliseInstallMode($modeRaw);
+        if ($mode === null) {
+            $shown = is_scalar($modeRaw) ? (string) $modeRaw : gettype($modeRaw);
+            dol_syslog("[SmartAuth] UserDeviceController::setInstallState rejected invalid install_mode='$shown' user=$userId", LOG_WARNING);
+            return [['error' => 'invalid_install_mode'], 400];
+        }
+
+        $jwtDeviceId = (int) ($payload['jwt_device_id'] ?? 0);
+        if ($jwtDeviceId <= 0) {
+            dol_syslog("[SmartAuth] UserDeviceController::setInstallState no jwt_device_id user=$userId", LOG_WARNING);
+            return [['id' => 0, 'install_mode' => null, 'recorded' => false], 200];
+        }
+
+        $repo = $this->resolveRepo();
+        $userDeviceId = $repo->findParentOfTechnicalDevice($jwtDeviceId);
+        if ($userDeviceId <= 0) {
+            dol_syslog("[SmartAuth] UserDeviceController::setInstallState technical device=$jwtDeviceId has no parent user=$userId", LOG_INFO);
+            return [['id' => 0, 'install_mode' => null, 'recorded' => false], 200];
+        }
+
+        $row = $repo->findById($userDeviceId, $entity);
+        if ($row === null || (int) $row['fk_user'] !== $userId) {
+            dol_syslog("[SmartAuth] UserDeviceController::setInstallState not_found user_device=$userDeviceId user=$userId", LOG_WARNING);
+            return [['error' => 'not_found'], 404];
+        }
+
+        if (!$repo->setInstallMode($userDeviceId, $userId, $mode, $entity)) {
+            return [['error' => 'update_failed'], 500];
+        }
+
+        // Re-fetch: the repo refuses to downgrade standalone -> browser,
+        // so the stored value is not always the one we just sent.
+        $row = $repo->findById($userDeviceId, $entity);
+
+        dol_syslog("[SmartAuth] UserDeviceController::setInstallState user_device=$userDeviceId user=$userId reported='$mode' stored='" . ($row['install_mode'] ?? '') . "'", LOG_INFO);
+
+        return [
+            [
+                'id' => $userDeviceId,
+                'install_mode' => $row['install_mode'] ?? null,
+                'date_installed' => $row['date_installed'] ?? null,
+                'recorded' => true,
+            ],
+            200,
+        ];
+    }
+
+    /**
      * @api {delete} /account/user-devices/{id} Cascade-revoke
      *
      * Cancels every technical device row that points to this user_device,
@@ -395,6 +468,8 @@ class UserDeviceController
             'label' => (string) $row['label'],
             'icon' => (string) $row['icon'],
             'viewport_mode' => $row['viewport_mode'] ?? null,
+            'install_mode' => $row['install_mode'] ?? null,
+            'date_installed' => $row['date_installed'] ?? null,
             'date_creation' => $row['date_creation'],
             'date_lastseen' => $row['date_lastseen'],
             'session_count' => (int) ($row['session_count'] ?? 0),
