@@ -67,6 +67,15 @@ class PwaController
             'name' => $appName,
             'short_name' => $shortName,
             'description' => getDolGlobalString($constPrefix . '_PWA_DESCRIPTION', ''),
+            // id and scope are both '/' on purpose: that is already their
+            // implicit value (an absent id falls back to start_url, an absent
+            // scope to its directory), so stating them changes nothing for the
+            // applications already installed. What it buys is independence: the
+            // identity the browser keys the installed app on no longer moves if
+            // start_url ever becomes configurable, which would otherwise turn
+            // the app into a different one and break the detection below.
+            'id' => '/',
+            'scope' => '/',
             'start_url' => '/',
             'display' => 'standalone',
             'background_color' => getDolGlobalString($constPrefix . '_PWA_BG_COLOR', '#ffffff'),
@@ -78,11 +87,105 @@ class PwaController
             ]
         ];
 
+        // Declare the application to itself. navigator.getInstalledRelatedApps()
+        // only ever reports applications listed here, so without this entry it
+        // returns an empty list on Android and the install prompt is offered
+        // again to users who already have the app on their home screen.
+        $manifestUrl = $this->manifestUrl();
+        if ($manifestUrl !== '') {
+            $manifest['related_applications'] = [
+                ['platform' => 'webapp', 'url' => $manifestUrl],
+            ];
+            // The point is to get the PWA installed, never to send the user to
+            // an app store.
+            $manifest['prefer_related_applications'] = false;
+        }
+
         $this->closeDb();
         header('Content-Type: application/manifest+json');
         header('Cache-Control: public, max-age=3600');
         echo json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         exit;
+    }
+
+    /**
+     * Absolute URL of the manifest being served, or '' when it cannot be
+     * established safely.
+     *
+     * Built from the live request and NOT from dol_buildpath(): the PWA is
+     * served on its own virtualhost, which Dolibarr does not know about, so
+     * dol_buildpath() would hand back a URL under the ERP instead.
+     *
+     * getInstalledRelatedApps() matches a related web application on its
+     * manifest URL, so a wrong value is not a cosmetic problem: it silently
+     * disables the detection. The Host header being under the client's
+     * control, it is validated rather than trusted, and an unusable one makes
+     * this return '' -- no self-declaration at all is better than one pointing
+     * at an attacker-chosen origin.
+     *
+     * @return string
+     */
+    private function manifestUrl(): string
+    {
+        $host = $this->requestHost();
+        if ($host === '') {
+            dol_syslog('[SmartAuth] PwaController::manifestUrl - no usable Host, related_applications omitted', LOG_WARNING);
+            return '';
+        }
+
+        $scheme = 'http';
+        if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+            $scheme = 'https';
+        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])
+            && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https') {
+            $scheme = 'https';
+        }
+
+        // Query string excluded: the identity of the manifest is its path.
+        $path = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        $separator = strpos($path, '?');
+        if ($separator !== false) {
+            $path = substr($path, 0, $separator);
+        }
+        if ($path === '') {
+            dol_syslog('[SmartAuth] PwaController::manifestUrl - empty REQUEST_URI, related_applications omitted', LOG_WARNING);
+            return '';
+        }
+
+        return $scheme . '://' . $host . $path;
+    }
+
+    /**
+     * Host of the current request, validated, or '' if none is acceptable.
+     *
+     * Accepts a hostname or an IPv4 literal with an optional port. Rejects
+     * everything else, IPv6 literals included: they would need bracket
+     * handling for a case that does not arise on a served PWA, and letting an
+     * unvalidated value through is what turns a client header into a poisoned
+     * URL in the manifest.
+     *
+     * @return string
+     */
+    private function requestHost(): string
+    {
+        $candidates = [
+            $_SERVER['HTTP_HOST'] ?? '',
+            $_SERVER['SERVER_NAME'] ?? '',
+        ];
+
+        foreach ($candidates as $candidate) {
+            $candidate = trim((string) $candidate);
+            if ($candidate === '' || strlen($candidate) > 255) {
+                continue;
+            }
+            if (!preg_match('/^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$/', $candidate)) {
+                dol_syslog('[SmartAuth] PwaController::requestHost - rejected malformed host ' . $candidate, LOG_WARNING);
+                continue;
+            }
+            return $candidate;
+        }
+
+        return '';
     }
 
     /**

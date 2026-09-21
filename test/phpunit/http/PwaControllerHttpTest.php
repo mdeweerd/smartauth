@@ -108,6 +108,117 @@ class PwaControllerHttpTest extends HttpTestCase
     }
 
     // =========================================================================
+    // Self-declaration for getInstalledRelatedApps()
+    //
+    // Without these keys the browser API returns an empty list, and the PWA
+    // offers to install itself to users who already installed it. The checks
+    // below are the automatable half of that verification; the other half
+    // (installing on Android Chrome and reopening from a browser tab) stays
+    // manual by nature.
+    // =========================================================================
+
+    public function testManifestDeclaresItselfAsRelatedApplication(): void
+    {
+        $response = $this->get('/manifest.webmanifest');
+
+        $this->assertJsonHasKey('related_applications', $response);
+        $related = $response['json']['related_applications'];
+
+        $this->assertCount(1, $related, 'The app must declare exactly itself');
+        $this->assertSame('webapp', $related[0]['platform']);
+    }
+
+    public function testRelatedApplicationUrlIsAbsolute(): void
+    {
+        $response = $this->get('/manifest.webmanifest');
+        $url = $response['json']['related_applications'][0]['url'];
+
+        $this->assertNotFalse(
+            filter_var($url, FILTER_VALIDATE_URL),
+            'A relative URL is never matched by getInstalledRelatedApps(): ' . $url
+        );
+        $this->assertMatchesRegularExpression('#^https?://#', $url);
+    }
+
+    /**
+     * The declared URL has to be the manifest the browser actually fetched.
+     * A URL built through dol_buildpath() would point under the ERP instead of
+     * the virtualhost serving the PWA, and the detection would never match.
+     */
+    public function testRelatedApplicationUrlPointsAtThisManifest(): void
+    {
+        $response = $this->get('/manifest.webmanifest');
+        $url = $response['json']['related_applications'][0]['url'];
+
+        $this->assertStringEndsWith('/manifest.webmanifest', parse_url($url, PHP_URL_PATH));
+    }
+
+    public function testPreferRelatedApplicationsIsFalse(): void
+    {
+        $response = $this->get('/manifest.webmanifest');
+
+        $this->assertJsonHasKey('prefer_related_applications', $response);
+        $this->assertFalse(
+            $response['json']['prefer_related_applications'],
+            'True would send the user to an app store instead of installing the PWA'
+        );
+    }
+
+    /**
+     * id and scope pin the identity of the installed application. They must
+     * stay '/' even if start_url moves one day: a changed id makes the browser
+     * treat the app as a new one, which silently breaks the detection above
+     * for everybody who already installed it.
+     */
+    public function testManifestPinsIdentityIndependentlyOfStartUrl(): void
+    {
+        $response = $this->get('/manifest.webmanifest');
+
+        $this->assertJsonEquals('id', '/', $response);
+        $this->assertJsonEquals('scope', '/', $response);
+    }
+
+    /**
+     * The Host header is whatever the client decided to send. A malformed one
+     * must never end up inside the manifest: a URL carrying an attacker-chosen
+     * host would be handed to every visitor as the app's own identity.
+     *
+     * @dataProvider malformedHostProvider
+     */
+    public function testMalformedHostNeverReachesTheManifest(string $host): void
+    {
+        $response = $this->get('/manifest.webmanifest', ['Host' => $host]);
+
+        $this->assertNotNull($response['json'], 'Manifest must still be served');
+
+        if (!isset($response['json']['related_applications'])) {
+            // Fail-closed: no self-declaration at all is the accepted outcome.
+            return;
+        }
+
+        $url = $response['json']['related_applications'][0]['url'];
+        $this->assertStringNotContainsString(
+            'evil',
+            $url,
+            'A client-supplied host leaked into the manifest: ' . $url
+        );
+        $this->assertNotFalse(filter_var($url, FILTER_VALIDATE_URL), 'Malformed URL built: ' . $url);
+    }
+
+    /**
+     * @return array<string,array{0:string}>
+     */
+    public static function malformedHostProvider(): array
+    {
+        return [
+            'injected path' => ['evil.example.com/steal'],
+            'injected scheme' => ['http://evil.example.com'],
+            'credentials' => ['user@evil.example.com'],
+            'space' => ['evil.example.com evil2'],
+        ];
+    }
+
+    // =========================================================================
     // Icon endpoint tests
     // =========================================================================
 
