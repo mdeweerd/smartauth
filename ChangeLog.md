@@ -1,6 +1,6 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
-## 2.0.48 -- 20260922
+## 2.0.50 -- 20260922
 
  - cleanup module builder stuff on admin
  - update phpstan stuff and gitlab for CI
