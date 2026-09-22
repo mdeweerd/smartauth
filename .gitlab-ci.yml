@@ -14,6 +14,7 @@ stages:
   - prepare-dolibarr
   - phpstan
   - test
+  - annonce
 
 cache:
   paths:
@@ -116,4 +117,59 @@ test:lint:
   script:
     - find api/ class/ dolMapping/ -name "*.php" -exec php -l {} \;
   allow_failure: false
+
+# =============================================================================
+# DoliNews release announcement
+#
+# The announcement lives in the repository, under docs/annonces/<tag>.md, and
+# is submitted on its own when the version is tagged. As long as the file does
+# not exist, the job does nothing: a version may ship without an announcement.
+#
+# DOLINEWS_API_TOKEN is set in Settings > CI/CD > Variables, masked. If it is
+# also marked protected, the v* tags must be protected too, otherwise the
+# submission job runs with an empty token. A token grants the right to submit,
+# never the right to publish: what this sends enters the review queue.
+# =============================================================================
+
+# Is the announcement file acceptable? No network, no token, so this also runs
+# on a merge request coming from a fork.
+annonce:verification:
+  tags:
+    - php-82
+  stage: test
+  rules:
+    - changes:
+        - docs/annonces/*.md
+  cache: []
+  dependencies: []
+  script:
+    - |
+      for f in docs/annonces/*.md; do
+        [ -e "$f" ] || continue
+        php build/dolinews/publish-article.php "$f" --check
+      done
+
+# On a version tag: submit the matching announcement.
+annonce:soumission:
+  tags:
+    - php-82
+  stage: annonce
+  rules:
+    - if: $CI_COMMIT_TAG
+  variables:
+    ANNONCE: docs/annonces/$CI_COMMIT_TAG.md
+  cache: []
+  dependencies: []
+  script:
+    - |
+      if [ ! -f "$ANNONCE" ]; then
+        echo "No $ANNONCE, nothing to announce for this version."
+        exit 0
+      fi
+      if [ -z "$DOLINEWS_API_TOKEN" ]; then
+        echo "ERROR: DOLINEWS_API_TOKEN is empty, the announcement was not submitted."
+        echo "       Check the CI/CD variable, and that this tag is protected if the variable is."
+        exit 1
+      fi
+      php build/dolinews/publish-article.php "$ANNONCE"
 
