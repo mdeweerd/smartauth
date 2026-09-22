@@ -24,29 +24,14 @@
         </testsuite> -->
     </testsuites>
 
-    <coverage>
-        <include>
-            <directory suffix=".php">api</directory>
-            <directory suffix=".php">class</directory>
-            <directory suffix=".php">dolMapping</directory>
-        </include>
-        <exclude>
-            <directory>vendor</directory>
-            <directory>test</directory>
-            <file>api/tools.php</file>
-            <file>api/LocalRoutes.php</file>
-            <file>api/RedisRateLimiter.php</file>
-        </exclude>
-        <report>
-            <html outputDirectory=".phpunit.cache/coverage-html"/>
-            <text outputFile="php://stdout"/>
-        </report>
-    </coverage>
+    <!-- Coverage is OFF here on purpose: a <coverage> block scans every included
+         directory and writes the reports on every run, even a filtered one (this
+         suite: 0.076s without, 3.2s with). Use phpunit-coverage.xml instead:
+         php -d pcov.enabled=1 -d pcov.directory=. vendor/bin/phpunit -c phpunit-coverage.xml -->
 
     <php>
         <ini name="error_reporting" value="E_ALL"/>
         <ini name="display_errors" value="true"/>
         <ini name="display_startup_errors" value="true"/>
-        <ini name="pcov.enabled" value="1"/>
     </php>
 </phpunit>

@@ -16,28 +16,11 @@
         </testsuite>
     </testsuites>
 
-    <coverage>
-        <include>
-            <directory suffix=".php">api</directory>
-            <directory suffix=".php">class</directory>
-            <directory suffix=".php">dolMapping</directory>
-        </include>
-        <exclude>
-            <directory>vendor</directory>
-            <directory>test</directory>
-            <file>api/tools.php</file>
-        </exclude>
-        <report>
-            <html outputDirectory=".phpunit.cache/coverage-integration-html"/>
-            <text outputFile="php://stdout"/>
-        </report>
-    </coverage>
+    <!-- No <coverage> block: see phpunit-coverage.xml. -->
 
     <php>
         <ini name="error_reporting" value="E_ALL"/>
         <ini name="display_errors" value="true"/>
         <ini name="display_startup_errors" value="true"/>
-        <ini name="pcov.enabled" value="1"/>
-        <ini name="pcov.directory" value="."/>
     </php>
 </phpunit>

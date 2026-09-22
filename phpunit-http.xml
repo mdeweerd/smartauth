@@ -16,19 +16,8 @@
         </testsuite>
     </testsuites>
 
-    <coverage>
-        <include>
-            <directory suffix=".php">api</directory>
-        </include>
-        <exclude>
-            <directory>vendor</directory>
-            <directory>test</directory>
-        </exclude>
-        <report>
-            <html outputDirectory=".phpunit.cache/coverage-http-html"/>
-            <text outputFile="php://stdout"/>
-        </report>
-    </coverage>
+    <!-- No <coverage> block: see phpunit-coverage.xml. It used to cost two extra
+         seconds of HTML report per run here, for a report that read 0.00%. -->
 
     <php>
         <ini name="error_reporting" value="-1"/>

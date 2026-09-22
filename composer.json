@@ -33,9 +33,9 @@
         "link-local-sqlite-driver": "php test/link-local-sqlite-driver.php",
         "test": "phpunit",
         "test:unit": "phpunit --testsuite unit",
-        "test:integration": "php -d pcov.enabled=1 -d pcov.directory=. vendor/bin/phpunit -c phpunit-integration.xml",
-        "test:integration-dolibarr": "php -d pcov.enabled=1 -d pcov.directory=. vendor/bin/phpunit -c phpunit-integration-dolibarr.xml",
-        "test:coverage": "php -d pcov.enabled=1 -d pcov.directory=. vendor/bin/phpunit",
+        "test:integration": "phpunit -c phpunit-integration.xml",
+        "test:integration-dolibarr": "phpunit -c phpunit-integration-dolibarr.xml",
+        "test:coverage": "php -d pcov.enabled=1 -d pcov.directory=. vendor/bin/phpunit -c phpunit-coverage.xml --coverage-text",
         "test:http": "phpunit -c phpunit-http.xml"
     }
 }

@@ -91,7 +91,9 @@ test:integration-dolibarr:coverage:
     - make cleandevsqlite
     - mkdir -p .phpunit.cache
   script:
-    - php -d pcov.enabled=1 -d pcov.directory="$CI_PROJECT_DIR" vendor/bin/phpunit -c phpunit-integration-dolibarr.xml --coverage-text --coverage-cobertura=.phpunit.cache/coverage.xml --log-junit .phpunit.cache/test-results.xml 2>&1 | tee .phpunit.cache/coverage-output.txt
+    # phpunit-coverage.xml is the only config carrying a <coverage> block: the
+    # others run without it so that a local run stays under a second.
+    - php -d pcov.enabled=1 -d pcov.directory="$CI_PROJECT_DIR" vendor/bin/phpunit -c phpunit-coverage.xml --coverage-text --coverage-cobertura=.phpunit.cache/coverage.xml --log-junit .phpunit.cache/test-results.xml 2>&1 | tee .phpunit.cache/coverage-output.txt
     - COVERAGE=$(grep -oP 'Lines:\s+\K[\d.]+' .phpunit.cache/coverage-output.txt | head -1 || echo "0")
     - echo "Total | ${COVERAGE}%"
   coverage: '/Total \| (\d+\.?\d*)%/'

@@ -19,89 +19,8 @@
         </testsuite>
     </testsuites>
 
-    <coverage>
-        <include>
-            <directory suffix=".php">api</directory>
-            <directory suffix=".php">class</directory>
-            <directory suffix=".php">dolMapping</directory>
-        </include>
-        <exclude>
-            <directory>vendor</directory>
-            <directory>test</directory>
-            <directory>stubs</directory>
-            <file>api/tools.php</file>
-            <file>api/RedisRateLimiter.php</file>
-            <file>api/LocalRoutes.php</file>
-            <!-- Difficult to test in isolation (PHP session handling, file uploads, redirects) -->
-            <file>api/OAuth2/SessionManager.php</file>
-            <file>api/OAuth2/AuthorizationController.php</file>
-            <file>api/SmartFileController.php</file>
-            <!-- Complex mapping trait with many edge cases -->
-            <file>dolMapping/dmTrait.php</file>
-            <!-- JWT key management depends on external files/config -->
-            <file>api/JwtKeyHelper.php</file>
-            <!-- Simple logging class -->
-            <file>class/smartlogs.class.php</file>
-            <!-- Main router with CORS/rate limiting - tested via integration -->
-            <file>api/RouteController.php</file>
-            <!-- Offline sync controller - complex state management -->
-            <file>api/SyncController.php</file>
-            <!-- OAuth entity classes with many CRUD methods -->
-            <file>class/smartauthoauthconsent.class.php</file>
-            <file>class/smartauthoauthtoken.class.php</file>
-            <!-- Exclude mapping configuration files (dm*) - these are simple config with no logic to test -->
-            <file>dolMapping/dmAgendaEvent.php</file>
-            <file>dolMapping/dmBom.php</file>
-            <file>dolMapping/dmCactiontype.php</file>
-            <file>dolMapping/dmCategory.php</file>
-            <file>dolMapping/dmCavailability.php</file>
-            <file>dolMapping/dmCcivility.php</file>
-            <file>dolMapping/dmCcountry.php</file>
-            <file>dolMapping/dmCincoterm.php</file>
-            <file>dolMapping/dmContact.php</file>
-            <file>dolMapping/dmContract.php</file>
-            <file>dolMapping/dmCpaymentterm.php</file>
-            <file>dolMapping/dmCpaymenttype.php</file>
-            <file>dolMapping/dmCprospectstatus.php</file>
-            <file>dolMapping/dmCshipmentmode.php</file>
-            <file>dolMapping/dmCstate.php</file>
-            <file>dolMapping/dmCstcomm.php</file>
-            <file>dolMapping/dmCticketcategory.php</file>
-            <file>dolMapping/dmCticketresolution.php</file>
-            <file>dolMapping/dmCticketseverity.php</file>
-            <file>dolMapping/dmCtickettype.php</file>
-            <file>dolMapping/dmCtypecontact.php</file>
-            <file>dolMapping/dmCtypent.php</file>
-            <file>dolMapping/dmCunits.php</file>
-            <file>dolMapping/dmDonation.php</file>
-            <file>dolMapping/dmExpenseReport.php</file>
-            <file>dolMapping/dmIntervention.php</file>
-            <file>dolMapping/dmInvoice.php</file>
-            <file>dolMapping/dmMember.php</file>
-            <file>dolMapping/dmMemberType.php</file>
-            <file>dolMapping/dmMo.php</file>
-            <file>dolMapping/dmMulticurrency.php</file>
-            <file>dolMapping/dmOrder.php</file>
-            <file>dolMapping/dmProduct.php</file>
-            <file>dolMapping/dmProject.php</file>
-            <file>dolMapping/dmProposal.php</file>
-            <file>dolMapping/dmReception.php</file>
-            <file>dolMapping/dmShipment.php</file>
-            <file>dolMapping/dmSubscription.php</file>
-            <file>dolMapping/dmSupplierInvoice.php</file>
-            <file>dolMapping/dmSupplierOrder.php</file>
-            <file>dolMapping/dmSupplierProposal.php</file>
-            <file>dolMapping/dmTask.php</file>
-            <file>dolMapping/dmThirdparty.php</file>
-            <file>dolMapping/dmTicket.php</file>
-            <file>dolMapping/dmUser.php</file>
-            <file>dolMapping/dmWarehouse.php</file>
-        </exclude>
-        <report>
-            <html outputDirectory=".phpunit.cache/coverage-integration-dolibarr-html"/>
-            <text outputFile="php://stdout"/>
-        </report>
-    </coverage>
+    <!-- No <coverage> block: see phpunit-coverage.xml, which runs the same
+         suites with the reports turned on for the dedicated CI job. -->
 
     <groups>
         <exclude>
@@ -112,6 +31,5 @@
     <php>
         <ini name="error_reporting" value="-1"/>
         <ini name="display_errors" value="On"/>
-        <ini name="pcov.enabled" value="1"/>
     </php>
 </phpunit>
