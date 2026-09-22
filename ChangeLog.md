@@ -1,5 +1,11 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.48 -- 20260922
+
+ - cleanup module builder stuff on admin
+ - update phpstan stuff and gitlab for CI
+ - move code coverage to a specific config file
+
 ## 2.0.46 -- 20260922
 
  - record whether the PWA runs installed on each logical user device
