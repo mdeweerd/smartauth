@@ -53,6 +53,23 @@ test:unit:php82:
   after_script:
     - make cleandevsqlite
 
+# HTTP functional tests: every admin page, every REST route and the OAuth2 front
+# controller are loaded through a real php -S, which is the only thing catching a
+# fatal that neither PHPStan nor the unit suite can see.
+test:http:php82:
+  tags:
+    - php-82
+  <<: *phpunit_template
+  stage: test
+  before_script:
+    - composer require --dev cap-rel/dolibarr-integration-sqlite:18.0.x-dev --no-interaction
+    - make cleandevsqlite
+    - mkdir -p .phpunit.cache
+  script:
+    - php vendor/bin/phpunit -c phpunit-http.xml --colors=never --log-junit .phpunit.cache/test-results.xml
+  after_script:
+    - make cleandevsqlite
+
 # Integration tests with real Dolibarr (PHP 8.2+ required)
 test:integration-dolibarr:php82:
   tags:
@@ -75,7 +92,6 @@ test:integration-dolibarr:php82:
     reports:
       junit: .phpunit.cache/test-results.xml
     expire_in: 1 week
-  allow_failure: true
 
 # Coverage report job (only on default branch or merge requests)
 test:integration-dolibarr:coverage:
@@ -93,9 +109,16 @@ test:integration-dolibarr:coverage:
   script:
     # phpunit-coverage.xml is the only config carrying a <coverage> block: the
     # others run without it so that a local run stays under a second.
-    - php -d pcov.enabled=1 -d pcov.directory="$CI_PROJECT_DIR" vendor/bin/phpunit -c phpunit-coverage.xml --coverage-text --coverage-cobertura=.phpunit.cache/coverage.xml --log-junit .phpunit.cache/test-results.xml 2>&1 | tee .phpunit.cache/coverage-output.txt
-    - COVERAGE=$(grep -oP 'Lines:\s+\K[\d.]+' .phpunit.cache/coverage-output.txt | head -1 || echo "0")
-    - echo "Total | ${COVERAGE}%"
+    # No pipe into tee here: the exit status of a pipeline is tee's, so a failing
+    # suite would be reported green. The output is written, echoed, and the
+    # status propagated by hand.
+    - |
+      php -d pcov.enabled=1 -d pcov.directory="$CI_PROJECT_DIR" vendor/bin/phpunit -c phpunit-coverage.xml --coverage-text --coverage-cobertura=.phpunit.cache/coverage.xml --log-junit .phpunit.cache/test-results.xml > .phpunit.cache/coverage-output.txt 2>&1
+      status=$?
+      cat .phpunit.cache/coverage-output.txt
+      COVERAGE=$(grep -oP 'Lines:\s+\K[\d.]+' .phpunit.cache/coverage-output.txt | head -1 || echo "0")
+      echo "Total | ${COVERAGE}%"
+      exit $status
   coverage: '/Total \| (\d+\.?\d*)%/'
   after_script:
     - make cleandevsqlite
@@ -109,7 +132,6 @@ test:integration-dolibarr:coverage:
         coverage_format: cobertura
         path: .phpunit.cache/coverage.xml
     expire_in: 1 week
-  allow_failure: true
 
 # PHP syntax check
 test:lint:
