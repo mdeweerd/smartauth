@@ -1,5 +1,20 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.46 -- 20260922
+
+ - record whether the PWA runs installed on each logical user device
+ - new manifest
+ - route cache: fix the logging
+ - route cache: the legacy filesystem scan
+ - dmTrait resolves rowid through $id when the Dolibarr class has no $fields
+ - OAuth setup forms guarded against double submit
+ - memcached is flushed last in the module init
+ - announced baseline aligned on Dolibarr 18.0 and PHP 7.4
+ - drop the dead v16 FormSetup backport
+ - module files are included through dol_include_once
+ - cleanup module builder stuff
+ - HTTP test suite covers every admin and list page against fatal errors
+
 ## 2.0.44 -- 20260917
 
  - photo annotations: access follows the owning module, not only the uploader
