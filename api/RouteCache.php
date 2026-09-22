@@ -430,6 +430,14 @@ class RouteCache
                 if ($module === '.' || $module === '..') {
                     continue;
                 }
+                // custom/ also holds plain files (README.md, .htaccess...).
+                // Building a module path out of one makes is_file() probe
+                // custom/README.md/api/LocalRoutes.php, which open_basedir
+                // rejects: a PHP warning in the error log of EVERY request,
+                // on every deployment that enforces it.
+                if (!is_dir($customDir . '/' . $module)) {
+                    continue;
+                }
                 $localRoutesFile = $customDir . '/' . $module . '/api/LocalRoutes.php';
                 if (is_file($localRoutesFile)) {
                     $result[strtolower($module)] = $localRoutesFile;
