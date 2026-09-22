@@ -64,7 +64,12 @@ $listOfModuleContent = [
 $exclude_list = [
 	'/^.git$/',
 	'/.*js.map/',
-	'/DEV.md/',
+	// Internal notes. The list above ships *.md to carry README.md, README-fr.md
+	// and ChangeLog.md, so DEV.md and its variants (DEV-fix.md...) would
+	// otherwise be read by the customer: '/DEV.md/' matched "DEV" plus one
+	// character plus "md", never "DEV-fix.md". is_excluded() is called with a
+	// bare file name inside directories, hence the anchors.
+	'/^DEV(-[^\/]*)?\.md$/',
 	// Any whitelisted directory may host its own npm tree (a Tailwind CLI under
 	// public/, for instance), which has nothing to do in a release.
 	'/(^|\/)node_modules$/',
