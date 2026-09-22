@@ -38,9 +38,18 @@ $backupDbPath = $sqliteVendorPath . '/documents/database_dolibarr.sdb_save';
 // whether initialisation has already happened for this server port. The
 // PHP built-in server forks per request so process-static state would
 // not survive between requests; this on-disk flag does.
+// The marker holds a fingerprint of sql/ and of the module descriptor: a RAM
+// database left behind by a killed run must not be reused against a schema that
+// has changed since. $freshDb then tells the code below whether the module still
+// has to be installed -- doing it on every request costs more than the request.
+require_once __DIR__ . '/schema_fingerprint.php';
+$schemaFingerprint = smartauth_test_schema_fingerprint($projectRoot);
 $markerPath = $ramDbPath . '.ready';
+$freshDb = false;
 
-if (!file_exists($markerPath)) {
+if (!file_exists($markerPath)
+    || !is_file($ramDbPath)
+    || trim((string) @file_get_contents($markerPath)) !== $schemaFingerprint) {
     if (is_dir($sqliteVendorPath . '/.git')) {
         exec('cd ' . escapeshellarg($sqliteVendorPath) . ' && git reset --hard HEAD 2>/dev/null');
     } elseif (is_file($backupDbPath)) {
@@ -59,7 +68,8 @@ if (!file_exists($markerPath)) {
             symlink($ramDbPath, $originalDbPath);
         }
         // Mark as initialised so subsequent requests reuse the same RAM DB.
-        file_put_contents($markerPath, (string) time());
+        file_put_contents($markerPath, $schemaFingerprint);
+        $freshDb = true;
     }
 } else {
     // Subsequent request: ensure the symlink is still in place.
@@ -135,8 +145,13 @@ $conf->file->dol_document_root['alt0'] = smartauth_test_module_root($projectRoot
 // Initialize SmartAuth module
 require_once $projectRoot . '/core/modules/modSmartauth.class.php';
 $previousErrorReporting = error_reporting(E_ALL & ~E_WARNING & ~E_DEPRECATED);
-$moduleSmartAuth = new modSmartauth($db);
-$moduleSmartAuth->init();
+// Only on the request that built the database: init() creates the tables, the
+// extrafields and the constants, and it is re-entrant, so replaying it on every
+// request buys nothing and dominates the runtime of the whole HTTP suite.
+if ($freshDb) {
+    $moduleSmartAuth = new modSmartauth($db);
+    $moduleSmartAuth->init();
+}
 error_reporting($previousErrorReporting);
 
 // Initialize SmartAuth configuration
