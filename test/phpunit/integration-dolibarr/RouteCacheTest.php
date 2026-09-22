@@ -244,6 +244,70 @@ class RouteCacheTest extends DolibarrRealTestCase
         }
     }
 
+    public function testLegacyScanReportsNoMigrationCandidateWhenOnlySmartauthExposesRoutes(): void
+    {
+        global $conf;
+
+        // An install where nothing has module_parts['smartauth'] to declare:
+        // smartauth is the IdP and never declares it for itself, and modules
+        // like offlinepropale register their routes inline in their own
+        // pwa/api.php rather than through api/LocalRoutes.php. The filesystem
+        // scan is the nominal path there, not a pending migration -- warning
+        // asked the admin to re-enable modules that do not exist, once per API
+        // request, for ever.
+        $savedEnabled = $conf->global->MAIN_MODULE_SMARTAUTH ?? null;
+        $conf->global->MAIN_MODULE_SMARTAUTH = 1;
+
+        try {
+            $ref = new \ReflectionMethod(RouteCache::class, 'legacyMigrationCandidates');
+            $ref->setAccessible(true);
+
+            $this->assertSame([], $ref->invoke(null, ['smartauth' => '/custom/smartauth/api/LocalRoutes.php']),
+                'SmartAuth alone must not be reported as a module to migrate');
+        } finally {
+            if ($savedEnabled === null) {
+                unset($conf->global->MAIN_MODULE_SMARTAUTH);
+            } else {
+                $conf->global->MAIN_MODULE_SMARTAUTH = $savedEnabled;
+            }
+        }
+    }
+
+    public function testLegacyScanReportsEnabledConsumerModuleAsMigrationCandidate(): void
+    {
+        global $conf;
+
+        // The case the warning exists for: an enabled module exposes
+        // api/LocalRoutes.php without declaring the part, so the day another
+        // module declares it, its routes silently disappear.
+        $savedCapmail = $conf->global->MAIN_MODULE_CAPMAIL ?? null;
+        $savedDisabled = $conf->global->MAIN_MODULE_TESTMODULE ?? null;
+        $conf->global->MAIN_MODULE_CAPMAIL = 1;
+        unset($conf->global->MAIN_MODULE_TESTMODULE);
+
+        try {
+            $ref = new \ReflectionMethod(RouteCache::class, 'legacyMigrationCandidates');
+            $ref->setAccessible(true);
+            $candidates = $ref->invoke(null, [
+                'smartauth' => '/custom/smartauth/api/LocalRoutes.php',
+                'capmail' => '/custom/capmail/api/LocalRoutes.php',
+                'testmodule' => '/custom/testmodule/api/LocalRoutes.php',
+            ]);
+
+            $this->assertSame(['capmail'], $candidates,
+                'Only the enabled consumer module must be reported, not smartauth nor a disabled module');
+        } finally {
+            if ($savedCapmail === null) {
+                unset($conf->global->MAIN_MODULE_CAPMAIL);
+            } else {
+                $conf->global->MAIN_MODULE_CAPMAIL = $savedCapmail;
+            }
+            if ($savedDisabled !== null) {
+                $conf->global->MAIN_MODULE_TESTMODULE = $savedDisabled;
+            }
+        }
+    }
+
     // ==================== registration mode tests ====================
 
     public function testStartRegistrationEntersRegistrationMode(): void

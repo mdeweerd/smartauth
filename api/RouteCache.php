@@ -56,8 +56,8 @@ class RouteCache
     private static $pluginAutoloadRegistered = false;
 
     /**
-     * Whether the legacy filesystem-scan fallback warning was already logged
-     * this request (avoids spamming the log on every discover call).
+     * Whether the legacy filesystem-scan fallback was already reported this
+     * request (avoids spamming the log on every discover call).
      * @var bool
      */
     private static $legacyScanWarned = false;
@@ -368,9 +368,12 @@ class RouteCache
      * scan. A disabled module is absent and its routes are NOT loaded:
      * enable/disable is the single source of truth.
      *
-     * Legacy fallback: when no module declares the part yet (install upgraded
-     * but modules not re-enabled), scan every configured module root for
-     * api/LocalRoutes.php so routing keeps working during migration.
+     * Legacy fallback: when no module declares the part, scan every configured
+     * module root for api/LocalRoutes.php so routing keeps working. That covers
+     * an install upgraded but whose modules were not re-enabled, and just as
+     * often an install where nothing has the part to declare -- smartauth
+     * alone, or with modules registering their routes inline in their own
+     * pwa/api.php. reportLegacyScan() tells the two apart before logging.
      *
      * IMPORTANT: every module exposing api/LocalRoutes.php MUST declare
      * module_parts['smartauth'] => array('routes' => 1) in its descriptor (and be
@@ -418,15 +421,6 @@ class RouteCache
         }
 
         // Legacy fallback (pre-migration installs only).
-        if (!self::$legacyScanWarned) {
-            self::$legacyScanWarned = true;
-            dol_syslog(
-                "[SmartAuth] RouteCache: no module declares module_parts['smartauth'], "
-                . "falling back to filesystem scan (legacy). Re-enable your SmartMaker "
-                . "modules to migrate to the declarative route registry.",
-                LOG_WARNING
-            );
-        }
         foreach (ModulePathHelper::moduleRootDirs() as $customDir) {
             $modules = scandir($customDir);
             if ($modules === false) {
@@ -442,10 +436,76 @@ class RouteCache
                 }
             }
         }
+        self::reportLegacyScan($result);
+
         dol_syslog("[SmartAuth] RouteCache::discoverLocalRoutesFiles legacy scan included=["
             . implode(',', array_keys($result)) . "]");
 
         return $result;
+    }
+
+    /**
+     * Report the legacy filesystem-scan fallback, at the level the install
+     * deserves.
+     *
+     * The fallback only signals a pending migration when there is a CONSUMER
+     * module to migrate. An install running smartauth alone -- or alongside
+     * modules that register their routes inline in their own pwa/api.php
+     * instead of an api/LocalRoutes.php, like offlinepropale -- declares
+     * nothing and never will: smartauth is the IdP and deliberately does not
+     * declare the part for itself. Warning there asked the admin to re-enable
+     * modules that do not exist, once per API request, for ever.
+     *
+     * @param array<string,string> $scanned [moduleName => LocalRoutes.php path] found on disk
+     * @return void
+     */
+    private static function reportLegacyScan(array $scanned): void
+    {
+        if (self::$legacyScanWarned) {
+            return;
+        }
+        self::$legacyScanWarned = true;
+
+        $candidates = self::legacyMigrationCandidates($scanned);
+        if (empty($candidates)) {
+            SmartAuthLogger::debug("RouteCache: no module declares module_parts['smartauth'] and none installed"
+                . " exposes api/LocalRoutes.php; the filesystem scan is the nominal path on this install");
+            return;
+        }
+
+        dol_syslog(
+            "[SmartAuth] RouteCache: no module declares module_parts['smartauth'], falling back to filesystem"
+            . " scan (legacy). Re-enable these modules to migrate to the declarative route registry: ["
+            . implode(',', $candidates) . "].",
+            LOG_WARNING
+        );
+    }
+
+    /**
+     * Among the modules found by the legacy scan, those that really have a
+     * declaration to add: enabled, exposing api/LocalRoutes.php, and not
+     * smartauth itself (always re-injected by discoverLocalRoutesFiles()).
+     *
+     * @param array<string,string> $scanned [moduleName => LocalRoutes.php path] found on disk
+     * @return string[] Lowercase module names
+     */
+    private static function legacyMigrationCandidates(array $scanned): array
+    {
+        global $conf;
+
+        $candidates = [];
+        foreach (array_keys($scanned) as $module) {
+            if ($module === 'smartauth') {
+                continue;
+            }
+            // Disabled module -> intentionally off, nothing to migrate.
+            if (empty($conf->global->{'MAIN_MODULE_' . strtoupper($module)})) {
+                continue;
+            }
+            $candidates[] = $module;
+        }
+
+        return $candidates;
     }
 
     /**
