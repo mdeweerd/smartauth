@@ -60,7 +60,15 @@ deploy-doc:
 screenshots:
 	php $(MARGINALIAMD)/cli/collect-screenshots.php docs/users/
 
+# Never fall back on .phpstan.dist.neon when the local config is missing: without
+# the Dolibarr stubs the analysis returns thousands of false positives, which is
+# worse than not running at all. Fail with the copy to make instead.
 phpstan:
+	@test -f .phpstan.local.neon || { \
+		echo 'ERROR: .phpstan.local.neon is missing (it is not versioned, it holds the paths of this machine).'; \
+		echo '       cp .phpstan.example.neon .phpstan.local.neon'; \
+		exit 1; \
+	}
 	TMPDIR=$(HOME)/.cache/phpstan-tmp DOLIBARR_VERSION=18 php /usr/local/bin/phpstan.phar analyse -c .phpstan.local.neon --memory-limit=512M
 
 apidoc:

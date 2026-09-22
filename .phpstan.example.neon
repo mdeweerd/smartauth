@@ -1,0 +1,26 @@
+# Template for .phpstan.local.neon, which is NOT versioned: it carries the
+# absolute paths of the machine it runs on, plus a cache directory of its own.
+#
+#     cp .phpstan.example.neon .phpstan.local.neon
+#     DOLIBARR_VERSION=18 make phpstan
+#
+# Keep absolute paths and %env.USER% out of .phpstan.dist.neon: neon MERGES the
+# lists of an included file instead of letting the includer override them, so a
+# path written there is imposed on the CI runner too, which then refuses to start
+# (FileFinder: Path ... does not exist).
+#
+# The stubs live on the shared disk, never under a personal home: the checkouts
+# are shared between accounts, and /home/<someone>/... makes the analysis
+# impossible for everyone else.
+includes:
+	- .phpstan.dist.neon
+parameters:
+	# /tmp/phpstan is shared and owned by another account on this machine
+	tmpDir: /tmp/phpstan-smartauth-%env.USER%
+	scanDirectories:
+		- /home/groups/devs/code/stubs/dolibarr-stubs-all/dolibarr-%env.DOLIBARR_VERSION%/
+	excludePaths:
+		analyse:
+			- /home/groups/devs/code/stubs/dolibarr-stubs-all/dolibarr-%env.DOLIBARR_VERSION%/
+	bootstrapFiles:
+		- .phpstan-bootstrap.php
