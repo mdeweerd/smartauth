@@ -62,8 +62,11 @@ test:http:php82:
   <<: *phpunit_template
   stage: test
   before_script:
-    - composer require --dev cap-rel/dolibarr-integration-sqlite:18.0.x-dev --no-interaction
+    # No composer require here: the harness is pinned in composer.json, so the
+    # template's composer install already brings it. Requiring it again rewrites
+    # composer.json and pays a full dependency resolution on every job.
     - make cleandevsqlite
+    - composer install --prefer-dist --no-progress --no-interaction
     - mkdir -p .phpunit.cache
   script:
     - php vendor/bin/phpunit -c phpunit-http.xml --colors=never --log-junit .phpunit.cache/test-results.xml
@@ -79,8 +82,8 @@ test:integration-dolibarr:php82:
   rules:
     - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "merge_request_event"
   before_script:
-    - composer require --dev cap-rel/dolibarr-integration-sqlite:18.0.x-dev --no-interaction
     - make cleandevsqlite
+    - composer install --prefer-dist --no-progress --no-interaction
     - mkdir -p .phpunit.cache
   script:
     - php vendor/bin/phpunit -c phpunit-integration-dolibarr.xml --colors=never --log-junit .phpunit.cache/test-results.xml
@@ -103,8 +106,8 @@ test:integration-dolibarr:coverage:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   before_script:
     - php -m | grep pcov
-    - composer require --dev cap-rel/dolibarr-integration-sqlite:18.0.x-dev --no-interaction
     - make cleandevsqlite
+    - composer install --prefer-dist --no-progress --no-interaction
     - mkdir -p .phpunit.cache
   script:
     # phpunit-coverage.xml is the only config carrying a <coverage> block: the
