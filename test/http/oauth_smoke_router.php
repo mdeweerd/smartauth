@@ -191,8 +191,10 @@ if (defined('DOL_VERSION')) {
 if (!isset($conf->file->dol_document_root) || !is_array($conf->file->dol_document_root)) {
     $conf->file->dol_document_root = ['main' => DOL_DOCUMENT_ROOT];
 }
-$parentDir = dirname($projectRoot);
-$conf->file->dol_document_root['alt0'] = $parentDir;
+// Not dirname($projectRoot): that assumes the checkout is named 'smartauth',
+// which CI clones as 'plugin-smartauth' (cf. module_root.php).
+require_once __DIR__ . '/module_root.php';
+$conf->file->dol_document_root['alt0'] = smartauth_test_module_root($projectRoot);
 
 require_once $projectRoot . '/core/modules/modSmartauth.class.php';
 $previousErrorReporting = error_reporting(E_ALL & ~E_WARNING & ~E_DEPRECATED);
