@@ -512,7 +512,10 @@ class PasswordResetController
             $row['fk_adherent']
         );
 
-        // Write the new password on the right backing table.
+        // One write, on the subject the token was issued for. Dolibarr's own
+        // setters carry it over to the other identity of the same person when
+        // there is one (llx_user.fk_member links them both ways), so the member
+        // who resets from the mobile application ends up able to log into it.
         if (!$this->writeSubjectPassword($subject, $newPassword)) {
             return [
                 ['error' => 'Failed to update password'],
@@ -520,19 +523,31 @@ class PasswordResetController
             ];
         }
 
+        // Everything below must cover BOTH identities: Dolibarr synchronised
+        // the passwords, but it knows nothing about the sessions smartauth
+        // issued, nor about the force-change flag.
+        $subjects = $this->linkedSubjects($subject);
+
         // Consume the single-use token.
         $tokens->markUsed((int) $row['rowid']);
 
-        // The password is now one the user chose: stop forcing a change at login.
-        if (!empty($row['fk_user'])) {
-            PasswordChangeFlag::clear($db, (int) $row['fk_user'], (int) $conf->entity);
+        // The password is now one the user chose: stop forcing a change at
+        // login. The user id can come from the token record or from the account
+        // linked to the member who just reset.
+        foreach ($subjects as $target) {
+            if ($target->isUser()) {
+                PasswordChangeFlag::clear($db, (int) $target->getId(), (int) $conf->entity);
+            }
         }
 
-        // Invalidate every existing token of THIS subject. Without this, an
+        // Invalidate every existing token of EACH subject. Without this, an
         // attacker who held valid tokens before the password change would keep
         // them. Subject-aware so an external subject (fk_user = 0) does not
-        // wrongly revoke unrelated rows.
-        $this->revokeAllSubjectTokens($subject);
+        // wrongly revoke unrelated rows - and since both identities now share
+        // the password, both must lose their live sessions.
+        foreach ($subjects as $target) {
+            $this->revokeAllSubjectTokens($target);
+        }
 
         SmartAuthLogger::debug("PasswordResetController::confirmReset - Password reset successful for subject " . $subject->toSub());
 
@@ -587,6 +602,78 @@ class PasswordResetController
      * @param string       $newPassword
      * @return bool
      */
+    /**
+     * The subject plus every other identity of the SAME person that carries its
+     * own password column.
+     *
+     * Dolibarr stores a password per connectable identity, not per person:
+     * llx_user.pass_crypted for a staff/user account, llx_adherent.pass_crypted
+     * for the member space, llx_societe_account.pass_crypted for a portal
+     * account. One human can hold two of them at once - a club member with a
+     * user account is the common case, linked by llx_user.fk_member (note the
+     * direction: the link lives on the user row, llx_adherent has no fk_user).
+     *
+     * Those two are kept in step here. They authenticate the same person
+     * against the same email, and the caller that resolves a reset subject
+     * cannot know which one the visitor will actually log in with: the mobile
+     * application signs in through llx_user, the member space through
+     * llx_adherent. Leaving one behind means resetting a password that opens
+     * nothing.
+     *
+     * Portal accounts are NOT paired: llx_societe_account hangs off a company
+     * (fk_soc), which is not an identity link to a user.
+     *
+     * @param  TokenSubject $subject Subject the reset was issued for
+     * @return TokenSubject[]        $subject first, then its linked identity if any
+     */
+    private function linkedSubjects(TokenSubject $subject): array
+    {
+        global $db, $conf;
+
+        $subjects = [$subject];
+
+        if ($subject->isMember()) {
+            $sql = "SELECT rowid, fk_soc FROM " . MAIN_DB_PREFIX . "user";
+            $sql .= " WHERE fk_member = " . ((int) $subject->getId());
+            $sql .= " AND statut = 1";
+            $sql .= " AND entity IN (0, " . ((int) $conf->entity) . ")";
+            $sql .= " LIMIT 1";
+
+            $resql = $db->query($sql);
+            if (!$resql) {
+                dol_syslog('[SmartAuth] PasswordResetController::linkedSubjects - user lookup failed: ' . $db->lasterror(), LOG_ERR);
+                return $subjects;
+            }
+            if ($obj = $db->fetch_object($resql)) {
+                $subjects[] = TokenSubject::user((int) $obj->rowid, (int) $obj->fk_soc);
+            }
+            $db->free($resql);
+
+            return $subjects;
+        }
+
+        if ($subject->isUser()) {
+            $sql = "SELECT a.rowid, a.fk_soc FROM " . MAIN_DB_PREFIX . "adherent as a";
+            $sql .= " INNER JOIN " . MAIN_DB_PREFIX . "user as u ON u.fk_member = a.rowid";
+            $sql .= " WHERE u.rowid = " . ((int) $subject->getId());
+            $sql .= " AND a.statut = 1";
+            $sql .= " AND a.entity IN (0, " . ((int) $conf->entity) . ")";
+            $sql .= " LIMIT 1";
+
+            $resql = $db->query($sql);
+            if (!$resql) {
+                dol_syslog('[SmartAuth] PasswordResetController::linkedSubjects - member lookup failed: ' . $db->lasterror(), LOG_ERR);
+                return $subjects;
+            }
+            if ($obj = $db->fetch_object($resql)) {
+                $subjects[] = TokenSubject::member((int) $obj->rowid, (int) $obj->fk_soc);
+            }
+            $db->free($resql);
+        }
+
+        return $subjects;
+    }
+
     private function writeSubjectPassword(TokenSubject $subject, string $newPassword): bool
     {
         global $db;
@@ -605,17 +692,62 @@ class PasswordResetController
             return true;
         }
 
-        $table = $subject->isAccount() ? 'societe_account' : 'adherent';
+        if ($subject->isMember()) {
+            // Through the object, NOT a raw UPDATE on pass_crypted. Adherent::
+            // setPassword() propagates to the user account linked by
+            // llx_user.fk_member, which is the row the applications actually
+            // authenticate against: writing the member column alone reset a
+            // password that opened nothing, and the member was told it worked.
+            // It also clears the legacy clear-text `pass` column, which
+            // check_user_password_dolibarr() still accepts as a fallback - left
+            // behind, the OLD password would have kept working.
+            require_once DOL_DOCUMENT_ROOT . '/adherents/class/adherent.class.php';
+
+            $member = new \Adherent($db);
+            if ($member->fetch((int) $subject->getId()) <= 0) {
+                dol_syslog('[SmartAuth] PasswordResetController::writeSubjectPassword - member not found ' . $subject->getId(), LOG_ERR);
+                return false;
+            }
+
+            // isencrypted = 1: store the hash only, never the clear text.
+            // notrigger = 1: MEMBER_NEW_PASSWORD is a notification hook, and
+            // this password was chosen by its owner - no need to mail it back.
+            $result = $member->setPassword($this->triggerUser(), $newPassword, 1, 1);
+            if (is_int($result) && $result <= 0) {
+                dol_syslog('[SmartAuth] PasswordResetController::writeSubjectPassword - setPassword failed on member ' . $subject->getId() . ': ' . $member->error, LOG_ERR);
+                return false;
+            }
+            return true;
+        }
+
+        // Portal account: llx_societe_account has no object-level password
+        // setter, and no identity link to synchronise with.
         $hash = dol_hash($newPassword);
-        $sql = "UPDATE " . MAIN_DB_PREFIX . $table;
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "societe_account";
         $sql .= " SET pass_crypted = '" . $db->escape($hash) . "'";
         $sql .= " WHERE rowid = " . ((int) $subject->getId());
 
         if (!$db->query($sql)) {
-            dol_syslog('[SmartAuth] PasswordResetController::writeSubjectPassword - update ' . $table . ' failed: ' . $db->lasterror(), LOG_ERR);
+            dol_syslog('[SmartAuth] PasswordResetController::writeSubjectPassword - update societe_account failed: ' . $db->lasterror(), LOG_ERR);
             return false;
         }
         return true;
+    }
+
+    /**
+     * A User object to hand to Dolibarr as the actor of the change.
+     *
+     * A password reset is unauthenticated by nature, so the global $user can be
+     * empty here; Dolibarr's setters only read ->id off it (logs, triggers), but
+     * they do read it, so it must be an object.
+     *
+     * @return User
+     */
+    private function triggerUser(): User
+    {
+        global $db, $user;
+
+        return ($user instanceof User) ? $user : new User($db);
     }
 
     /**
@@ -730,6 +862,11 @@ class PasswordResetController
                 500
             ];
         }
+
+        // Nothing to mirror here: User::setPassword() is called with its default
+        // $nosyncmember = 0, so Dolibarr already propagates to the linked member
+        // (llx_user.fk_member). The reset path needed a fix precisely because it
+        // wrote the member row in raw SQL instead of going through the object.
 
         // The password is now one the user chose: stop forcing a change at
         // login, otherwise the PWA keeps routing them to /change-password.

@@ -362,6 +362,175 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         $this->assertTrue(dol_verifyHash('MemberNewPass1', (string) $obj->pass_crypted));
     }
 
+    // ============ confirmReset() on linked identities ============
+    //
+    // Dolibarr stores one password per connectable identity, not per person:
+    // llx_adherent.pass_crypted for the member space, llx_user.pass_crypted for
+    // everything authenticating through checkLoginPassEntity() - including the
+    // mobile applications. A club member holding a user account owns both,
+    // linked by llx_user.fk_member.
+    //
+    // The reset used to write the member row in raw SQL, leaving the user row
+    // on the old password: the member chose a new one, was told it worked, and
+    // the application kept answering "bad password". These tests pin the way
+    // out - go through the Dolibarr object, which synchronises the pair.
+
+    public function testConfirmResetOnAMemberAlsoUpdatesTheLinkedUserAccount(): void
+    {
+        $adherentId = $this->createAdherent('linkedmember@example.com', 1);
+        $user = $this->createTestUser(['pass' => 'OldUserPass1']);
+        $this->linkUserToMember((int) $user->id, $adherentId);
+
+        $plain = 'linked-member-token';
+        $this->seedResetToken($plain, 'member', 0, null, $adherentId, 3600);
+
+        $result = $this->controller->confirmReset([
+            'email' => 'linkedmember@example.com',
+            'token' => $plain,
+            'password' => 'LinkedNewPass1',
+        ]);
+        $this->assertEquals(200, $result[1]);
+
+        $this->assertTrue(
+            dol_verifyHash('LinkedNewPass1', $this->storedHash('adherent', $adherentId)),
+            'the member row carries the new password'
+        );
+        $this->assertTrue(
+            dol_verifyHash('LinkedNewPass1', $this->storedHash('user', (int) $user->id)),
+            'the linked user account must carry it too, it is the one the applications check'
+        );
+    }
+
+    public function testAfterAMemberResetTheNewPasswordOpensTheSession(): void
+    {
+        // The end of the story, told the way the login endpoint tells it:
+        // AuthController::login() delegates to checkLoginPassEntity(), so this
+        // is literally what a member gets after clicking the mailed link.
+        // Asserting on hashes alone would have missed the bug - the member hash
+        // was perfectly correct, it just was not the one being read.
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/security2.lib.php';
+
+        $adherentId = $this->createAdherent('loginafterreset@example.com', 1);
+        $user = $this->createTestUser(['pass' => 'OldUserPass1']);
+        $this->linkUserToMember((int) $user->id, $adherentId);
+
+        $plain = 'login-after-reset-token';
+        $this->seedResetToken($plain, 'member', 0, null, $adherentId, 3600);
+
+        $this->assertEquals(200, $this->controller->confirmReset([
+            'email' => 'loginafterreset@example.com',
+            'token' => $plain,
+            'password' => 'AfterResetPass1',
+        ])[1]);
+
+        $this->assertSame(
+            $user->login,
+            checkLoginPassEntity($user->login, 'AfterResetPass1', 1, ['dolibarr'], 'api'),
+            'the password just chosen must open the session'
+        );
+        $this->assertNotSame(
+            $user->login,
+            checkLoginPassEntity($user->login, 'OldUserPass1', 1, ['dolibarr'], 'api'),
+            'and the previous one must stop working'
+        );
+    }
+
+    public function testAMemberResetClearsTheLegacyClearTextPassword(): void
+    {
+        // check_user_password_dolibarr() still accepts the clear-text `pass`
+        // column "for compatibility with very old versions". A reset rewriting
+        // pass_crypted alone therefore leaves the OLD password working on an
+        // installation carrying such values.
+        $adherentId = $this->createAdherent('clearpass@example.com', 1);
+        $this->db->query(
+            "UPDATE " . MAIN_DB_PREFIX . "adherent SET pass = 'OldClearPass1' WHERE rowid = " . (int) $adherentId
+        );
+
+        $plain = 'clear-pass-token';
+        $this->seedResetToken($plain, 'member', 0, null, $adherentId, 3600);
+
+        $this->assertEquals(200, $this->controller->confirmReset([
+            'email' => 'clearpass@example.com',
+            'token' => $plain,
+            'password' => 'ReplacedPass1',
+        ])[1]);
+
+        $obj = $this->db->fetch_object($this->db->query(
+            "SELECT pass FROM " . MAIN_DB_PREFIX . "adherent WHERE rowid = " . (int) $adherentId
+        ));
+        $this->assertEmpty($obj->pass, 'the clear-text column must not keep the old password alive');
+    }
+
+    public function testBothIdentitiesLoseTheirLiveSessions(): void
+    {
+        // Dolibarr synchronised the passwords, but it knows nothing about the
+        // sessions smartauth issued: a token minted for the linked user would
+        // otherwise survive a reset meant to lock an intruder out.
+        $adherentId = $this->createAdherent('sessions@example.com', 1);
+        $user = $this->createTestUser(['pass' => 'OldUserPass1']);
+        $this->linkUserToMember((int) $user->id, $adherentId);
+
+        $this->seedLiveAuth('adherent', $adherentId);
+        $this->seedLiveAuth('user', (int) $user->id);
+
+        $plain = 'sessions-token';
+        $this->seedResetToken($plain, 'member', 0, null, $adherentId, 3600);
+
+        $this->assertEquals(200, $this->controller->confirmReset([
+            'email' => 'sessions@example.com',
+            'token' => $plain,
+            'password' => 'SessionsPass1',
+        ])[1]);
+
+        $this->assertSame(0, $this->countLiveAuth('adherent', $adherentId), 'member sessions revoked');
+        $this->assertSame(0, $this->countLiveAuth('user', (int) $user->id), 'linked user sessions revoked too');
+    }
+
+    public function testConfirmResetOnAUserAlsoUpdatesTheLinkedMember(): void
+    {
+        // Same pair, resolved from the other end: whichever source answered
+        // first, the person ends up with a single password.
+        $adherentId = $this->createAdherent('userside@example.com', 1);
+        $user = $this->createTestUser(['pass' => 'OldUserPass1', 'email' => 'userside@example.com']);
+        $this->linkUserToMember((int) $user->id, $adherentId);
+
+        $plain = 'user-side-token';
+        $this->seedResetToken($plain, 'user', (int) $user->id, null, null, 3600);
+
+        $this->assertEquals(200, $this->controller->confirmReset([
+            'email' => 'userside@example.com',
+            'token' => $plain,
+            'password' => 'UserSidePass1',
+        ])[1]);
+
+        $this->assertTrue(
+            dol_verifyHash('UserSidePass1', $this->storedHash('user', (int) $user->id)),
+            'the user account carries the new password'
+        );
+        $this->assertTrue(
+            dol_verifyHash('UserSidePass1', $this->storedHash('adherent', $adherentId)),
+            'and the member space stops answering to the replaced one'
+        );
+    }
+
+    public function testAMemberWithoutAUserAccountIsUnaffected(): void
+    {
+        // The pairing must not invent an identity: a member with no user
+        // account still resets, alone, without an error.
+        $adherentId = $this->createAdherent('lonemember@example.com', 1);
+
+        $plain = 'lone-member-token';
+        $this->seedResetToken($plain, 'member', 0, null, $adherentId, 3600);
+
+        $this->assertEquals(200, $this->controller->confirmReset([
+            'email' => 'lonemember@example.com',
+            'token' => $plain,
+            'password' => 'LoneMemberPass1',
+        ])[1]);
+
+        $this->assertTrue(dol_verifyHash('LoneMemberPass1', $this->storedHash('adherent', $adherentId)));
+    }
+
     // ==================== changePassword() ====================
 
     public function testChangePasswordWithoutUserReturns401(): void
@@ -467,6 +636,60 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         }
     }
 
+    /**
+     * Link a user account to a member, the way Dolibarr does: the foreign key
+     * lives on the USER row (llx_adherent has no fk_user).
+     */
+    private function linkUserToMember(int $userId, int $adherentId): void
+    {
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "user SET fk_member = " . (int) $adherentId;
+        $sql .= " WHERE rowid = " . (int) $userId;
+        if (!$this->db->query($sql)) {
+            throw new \Exception('Failed to link user to member: ' . $this->db->lasterror());
+        }
+    }
+
+    /**
+     * Stored password hash of an identity.
+     *
+     * @param string $table adherent or user
+     */
+    private function storedHash(string $table, int $id): string
+    {
+        $obj = $this->db->fetch_object($this->db->query(
+            "SELECT pass_crypted FROM " . MAIN_DB_PREFIX . $table . " WHERE rowid = " . (int) $id
+        ));
+
+        return $obj ? (string) $obj->pass_crypted : '';
+    }
+
+    /**
+     * A live mobile session for an identity (llx_smartauth_auth).
+     *
+     * @param string $authElement adherent, user or societe_account
+     */
+    private function seedLiveAuth(string $authElement, int $id): void
+    {
+        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_auth";
+        $sql .= " (fk_authid, auth_element, status, entity, fk_user_creat, fk_device_id, date_creation)";
+        $sql .= " VALUES (" . (int) $id . ", '" . $this->db->escape($authElement) . "', 1, 1,";
+        $sql .= " " . (int) $this->testUser->id . ", 0, '" . $this->db->idate(dol_now()) . "')";
+        if (!$this->db->query($sql)) {
+            throw new \Exception('Failed to seed auth row: ' . $this->db->lasterror());
+        }
+    }
+
+    private function countLiveAuth(string $authElement, int $id): int
+    {
+        $sql = "SELECT COUNT(*) as cnt FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+        $sql .= " WHERE fk_authid = " . (int) $id;
+        $sql .= " AND auth_element = '" . $this->db->escape($authElement) . "'";
+        $sql .= " AND status = 1";
+        $obj = $this->db->fetch_object($this->db->query($sql));
+
+        return (int) $obj->cnt;
+    }
+
     private function createContactWithEmail(string $email): int
     {
         require_once DOL_DOCUMENT_ROOT . '/contact/class/contact.class.php';
@@ -499,13 +722,41 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         return (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'societe_account');
     }
 
+    /**
+     * A member type, created once per run.
+     *
+     * Adherent::fetch() joins llx_adherent_type, so a member pointing at a
+     * type that does not exist cannot be loaded as an object - which the
+     * password reset now does, to let Dolibarr synchronise the linked user.
+     * A member without a valid type does not exist in production (the column
+     * is a NOT NULL foreign key), so the fixture has to carry one.
+     */
+    private function ensureAdherentType(): int
+    {
+        $obj = $this->db->fetch_object($this->db->query(
+            "SELECT rowid FROM " . MAIN_DB_PREFIX . "adherent_type WHERE entity = 1 ORDER BY rowid LIMIT 1"
+        ));
+        if ($obj) {
+            return (int) $obj->rowid;
+        }
+
+        $sql = 'INSERT INTO ' . MAIN_DB_PREFIX . 'adherent_type (entity, libelle, morphy, statut, subscription)';
+        $sql .= " VALUES (1, 'Reset test type', 'phy', 1, 1)";
+        if (!$this->db->query($sql)) {
+            throw new \Exception('Failed to insert adherent_type: ' . $this->db->lasterror());
+        }
+
+        return (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'adherent_type');
+    }
+
     private function createAdherent(string $email, int $statut): int
     {
         $uniq = uniqid();
         $now = $this->db->idate(dol_now());
+        $typeId = $this->ensureAdherentType();
         $sql = 'INSERT INTO ' . MAIN_DB_PREFIX . 'adherent';
         $sql .= ' (ref, entity, fk_adherent_type, morphy, statut, login, email, firstname, lastname, datec)';
-        $sql .= " VALUES ('MBR_" . $uniq . "', 1, 1, 'phy', " . (int) $statut . ",";
+        $sql .= " VALUES ('MBR_" . $uniq . "', 1, " . $typeId . ", 'phy', " . (int) $statut . ",";
         $sql .= " 'login_" . $uniq . "', '" . $this->db->escape($email) . "', 'Test', 'Member', '" . $now . "')";
         if (!$this->db->query($sql)) {
             throw new \Exception('Failed to insert adherent: ' . $this->db->lasterror());
