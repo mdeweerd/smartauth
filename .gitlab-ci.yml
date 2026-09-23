@@ -148,7 +148,7 @@ test:lint:
 # =============================================================================
 # DoliNews release announcement
 #
-# The announcement lives in the repository, under docs/annonces/<tag>.md, and
+# The announcement lives in the repository, under docs/dolinews.md, and
 # is submitted on its own when the version is tagged. As long as the file does
 # not exist, the job does nothing: a version may ship without an announcement.
 #
@@ -166,15 +166,12 @@ annonce:verification:
   stage: test
   rules:
     - changes:
-        - docs/annonces/*.md
+        - docs/dolinews.md
   cache: []
   dependencies: []
   script:
     - |
-      for f in docs/annonces/*.md; do
-        [ -e "$f" ] || continue
-        php build/dolinews/publish-article.php "$f" --check
-      done
+      php build/dolinews/publish-article.php "$ANNONCE" --check
 
 # On a version tag: submit the matching announcement.
 annonce:soumission:
@@ -184,7 +181,7 @@ annonce:soumission:
   rules:
     - if: $CI_COMMIT_TAG
   variables:
-    ANNONCE: docs/annonces/$CI_COMMIT_TAG.md
+    ANNONCE: docs/dolinews.md
   cache: []
   dependencies: []
   script:
@@ -193,6 +190,10 @@ annonce:soumission:
         echo "No $ANNONCE, nothing to announce for this version."
         exit 0
       fi
+      # The file is shared by every release, so it is always there: without this
+      # check, forgetting to rewrite it would resubmit the previous announcement
+      # under the new number, silently. Tag v1.3.0 -> 1.3.0.
+      ./build/check-annonce-version.sh "$ANNONCE" "${CI_COMMIT_TAG#v}" || exit 1
       if [ -z "$DOLINEWS_API_TOKEN" ]; then
         echo "ERROR: DOLINEWS_API_TOKEN is empty, the announcement was not submitted."
         echo "       Check the CI/CD variable, and that this tag is protected if the variable is."
