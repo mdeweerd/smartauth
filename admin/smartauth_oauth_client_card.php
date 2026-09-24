@@ -730,7 +730,7 @@ if ($object->id > 0 && empty($action) || ($action != 'edit' && $action != 'creat
 
 	// Require PKCE
 	print '<tr><td>' . $langs->trans("RequirePKCE") . '</td>';
-	print '<td>' . yn($object->requiresPkce()) . '</td></tr>';
+	print '<td>' . yn((int) $object->requiresPkce()) . '</td></tr>';
 
 	// Access token lifetime
 	print '<tr><td>' . $langs->trans("AccessTokenLifetime") . '</td>';

@@ -214,7 +214,7 @@ class ObjectPaymentController
         // identical for everyone and is addressed by id from a dozen document
         // tables (fk_mode_reglement, fk_paiement): it is global reference data,
         // not tenant data.
-        $payment->paiementcode = dol_getIdFromCode($db, $paymentMode, 'c_paiement', 'id', 'code', 0);
+        $payment->paiementcode = dol_getIdFromCode($db, (string) $paymentMode, 'c_paiement', 'id', 'code', 0);
         if ((string) $payment->paiementcode === '') {
             dol_syslog("[SmartAuth] ObjectPaymentController::store unknown payment_mode " . $paymentMode, LOG_WARNING);
             return [['error' => 'Unknown payment_mode'], 400];

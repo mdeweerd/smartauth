@@ -12,7 +12,6 @@ parameters:
 	# access 295, maybe-undefined variables 1056. Being lifted one at a time,
 	# each with its own round of fixes; the rest of the old block produced zero
 	# reports and has been dropped.
-	checkFunctionArgumentTypes: false
 	checkMaybeUndefinedVariables: false
 	checkThisOnly: true
 	ignoreErrors:
@@ -65,6 +64,14 @@ parameters:
 		# the annotation is what is wrong. Only core classes are listed here:
 		# our own properties were made nullable instead.
 		- '#Property (CommonObject|CommonObjectLine|CMailFile|Categorie|EcmFiles|ActionComm)::\$\w+ \([^)]*\) on left side of \?\? is not nullable#'
+		# Core helpers whose @param contradicts their own body. Verified one by
+		# one against htdocs/core/lib: dol_substr() forwards $start to
+		# mb_substr() (an int), dol_time_plus_duree() compares $duration_unit to
+		# 'd'/'m'/'y' (a string), getCountry() documents "Id or code" then
+		# branches on is_numeric(), dol_dir_list() defaults $sortorder to the
+		# SORT_ASC constant, getTitleFieldOfList() and dolibarr_set_const() take
+		# the 0/1 the whole core passes them.
+		- '#Parameter \#\d+ \$(start|duration_unit|searchkey|withcode|sortorder|disablesortlink|value|entity) of function (dol_substr|dol_time_plus_duree|getCountry|dol_dir_list|getTitleFieldOfList|dolibarr_set_const|dol_check_secure_access_document) expects#'
 		# Adherent::setPassword() is annotated @return string while the same
 		# docblock states it returns 0 or a negative int on failure. Checking
 		# is_int() on the result is exactly the right guard.
