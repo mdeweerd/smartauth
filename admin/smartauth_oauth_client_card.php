@@ -114,8 +114,8 @@ if ($action == 'add') {
 	$object->description = GETPOST('description', 'restricthtml');
 	$object->is_confidential = GETPOST('is_confidential', 'int') ? 1 : 0;
 	$object->require_pkce = GETPOST('require_pkce', 'int') ? 1 : 0;
-	$object->access_token_lifetime = GETPOST('access_token_lifetime', 'int');
-	$object->refresh_token_lifetime = GETPOST('refresh_token_lifetime', 'int');
+	$object->access_token_lifetime = (int) GETPOST('access_token_lifetime', 'int');
+	$object->refresh_token_lifetime = (int) GETPOST('refresh_token_lifetime', 'int');
 
 	// Redirect URIs - one per line
 	$redirectUrisRaw = GETPOST('redirect_uris', 'restricthtml');
@@ -137,7 +137,7 @@ if ($action == 'add') {
 	$object->setAllowedGrantsArray($grants);
 
 	// Service user for client_credentials
-	$fk_service_user = GETPOST('fk_service_user', 'int');
+	$fk_service_user = (int) GETPOST('fk_service_user', 'int');
 	$object->fk_service_user = $fk_service_user > 0 ? $fk_service_user : null;
 
 	// Generate ref from name
@@ -200,8 +200,8 @@ if ($action == 'update' && $id > 0) {
 	$object->name = GETPOST('name', 'alphanohtml');
 	$object->description = GETPOST('description', 'restricthtml');
 	$object->require_pkce = GETPOST('require_pkce', 'int') ? 1 : 0;
-	$object->access_token_lifetime = GETPOST('access_token_lifetime', 'int');
-	$object->refresh_token_lifetime = GETPOST('refresh_token_lifetime', 'int');
+	$object->access_token_lifetime = (int) GETPOST('access_token_lifetime', 'int');
+	$object->refresh_token_lifetime = (int) GETPOST('refresh_token_lifetime', 'int');
 
 	// Redirect URIs
 	$redirectUrisRaw = GETPOST('redirect_uris', 'restricthtml');
@@ -223,7 +223,7 @@ if ($action == 'update' && $id > 0) {
 	$object->setAllowedGrantsArray($grants);
 
 	// Service user for client_credentials
-	$fk_service_user = GETPOST('fk_service_user', 'int');
+	$fk_service_user = (int) GETPOST('fk_service_user', 'int');
 	$object->fk_service_user = $fk_service_user > 0 ? $fk_service_user : null;
 
 	// Validation

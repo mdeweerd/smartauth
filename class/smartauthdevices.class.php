@@ -171,7 +171,7 @@ class SmartAuthDevices extends \CommonObject
 	// protected $childtablesoncascade = array('smartauth_smartauthdevicesdet');
 
 	/**
-	 * @var SmartAuthDevicesLine[]     Array of subtable lines
+	 * @var \CommonObjectLine[]     Array of subtable lines
 	 */
 	public $lines = array();
 
@@ -432,6 +432,12 @@ class SmartAuthDevices extends \CommonObject
 				}
 				// End call triggers
 			}
+		} else {
+			// No ref means getNextNumRef() failed. Falling through left the
+			// object unvalidated while validate() still reported success.
+			$this->error = 'Failed to compute the next reference';
+			dol_syslog("[SmartAuth] " . get_class($this) . "::validate - no reference available, object " . ((int) $this->id) . " left unvalidated", LOG_ERR);
+			$error++;
 		}
 
 		if (!$error) {
@@ -807,8 +813,10 @@ class SmartAuthDevices extends \CommonObject
 				$max = 0;
 			}
 		} else {
-			dol_syslog("[SmartAuth] getNextValue", LOG_DEBUG);
-			return -1;
+			// Returning -1 here handed an int back to a caller expecting a ref:
+			// it passed !empty() and the object got validated as ref "-1".
+			dol_syslog("[SmartAuth] " . get_class($this) . "::getNextNumRef - could not read the max ref: " . $this->db->lasterror(), LOG_ERR);
+			return '';
 		}
 
 		if ($max >= (pow(10, 4) - 1)) {

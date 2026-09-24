@@ -790,7 +790,9 @@ class RegistrationService
         $societe->client = 2;
         $societe->prospect = 1;
         $societe->status = 1;
-        $societe->code_client = -1;
+        // Dolibarr reads this loosely ($code_client == -1), the string keeps
+        // the same meaning while matching the declared type of the property.
+        $societe->code_client = '-1';
 
         $result = $societe->create($admin);
         if ($result <= 0) {

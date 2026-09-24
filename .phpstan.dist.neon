@@ -1,6 +1,6 @@
 parameters:
 	customRulesetUsed: true
-	level: 2
+	level: 3
 	fileExtensions:
 		- php
 	parallel:
@@ -59,6 +59,18 @@ parameters:
 		- '#htmlPrintOnlinePaymentFooter#'
 		# CommonObject inherited properties/methods - PHPStan doesn't resolve inheritance from stubs correctly
 		- '#Access to an undefined property (SmartAuth|SmartAuthDevices|SmartLogs)::\$(newref|oldref|user_creation_id|user_modification_id|user_validation_id|labelStatus|labelStatusShort|output)#'
+		# Dolibarr core documents CommonObject::$oldref as a CommonObject, then
+		# assigns the ref string to it everywhere (including in core itself).
+		# The stub mirrors that wrong annotation, so every correct use reports.
+		- '#::\$oldref \(CommonObject\) does not accept string#'
+		# Same: ActionComm::$userassigned is annotated int[] in core, while
+		# fetchResources() fills it with array(id => array(id, transparency,
+		# mandatory, answer_status)). The nested form is the real one.
+		- '#Property ActionComm::\$userassigned \(array<int>\) does not accept#'
+		# OAuth2 "state" (an opaque anti-CSRF value from the client) collides by
+		# name with CommonObject::$state, which is a province. Both are ours to
+		# keep: the column is named state and the parent property is Dolibarr's.
+		- '#property SmartAuthOAuthCode::\$state is not covariant with PHPDoc type string of overridden property CommonObject::\$state#'
 		- '#Call to an undefined method (SmartAuth|SmartAuthDevices|SmartLogs)::commonGenerateDocument\(\)#'
 	internalErrorsCountLimit: 50
 	cache:

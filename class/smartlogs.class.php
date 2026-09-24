@@ -190,7 +190,7 @@ class SmartLogs extends CommonObject
 	// protected $childtablesoncascade = array('smartauth_logsdet');
 
 	/**
-	 * @var SmartLogsLine[]     Array of subtable lines
+	 * @var \CommonObjectLine[]     Array of subtable lines
 	 */
 	public $lines = array();
 
