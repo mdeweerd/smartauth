@@ -238,7 +238,7 @@ class SmartAuthDevices extends \CommonObject
 	{
 		$resultcreate = $this->createCommon($user, $notrigger);
 
-		$resultvalidate = $this->validate($user, $notrigger);
+		$resultvalidate = $this->validate($user, (int) $notrigger);
 
 		return $resultcreate;
 	}
