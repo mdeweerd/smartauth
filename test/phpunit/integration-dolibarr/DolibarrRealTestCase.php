@@ -68,7 +68,21 @@ abstract class DolibarrRealTestCase extends TestCase
      */
     protected function setUp(): void
     {
-        global $db, $conf, $user;
+        global $db, $conf, $user, $langs;
+
+        // Put back the real Dolibarr globals before anything else. The unit
+        // tests share this process and some of them leave $db holding a
+        // MockDatabase or $conf holding null; inheriting that turns every
+        // assertion here into a TypeError unrelated to what is being tested.
+        if (isset($GLOBALS['smartauth_test_real_db'])) {
+            $db = $GLOBALS['smartauth_test_real_db'];
+        }
+        if (isset($GLOBALS['smartauth_test_real_conf'])) {
+            $conf = $GLOBALS['smartauth_test_real_conf'];
+        }
+        if (isset($GLOBALS['smartauth_test_real_langs'])) {
+            $langs = $GLOBALS['smartauth_test_real_langs'];
+        }
 
         $this->db = $db;
         $this->conf = $conf;

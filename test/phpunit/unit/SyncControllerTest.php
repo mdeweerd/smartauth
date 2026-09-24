@@ -18,15 +18,24 @@ class SyncControllerTest extends TestCase
     private MockDatabase $mockDb;
     private SyncController $controller;
 
+    /** @var array<string, mixed> Globals as they were before setUp() swapped them */
+    private $savedGlobals = [];
+
     protected function setUp(): void
     {
         global $db, $conf, $hookmanager, $user;
 
+        foreach (['db', 'conf', 'hookmanager', 'user'] as $name) {
+            $this->savedGlobals[$name] = $GLOBALS[$name] ?? null;
+        }
+
         $this->mockDb = new MockDatabase();
         $db = $this->mockDb;
 
-        // Mock conf with entity
-        $conf = new \stdClass();
+        // Mock conf with entity. Through the shared helper so the object keeps
+        // the properties Dolibarr core reads ($conf->file, modules_parts...),
+        // which a bare stdClass does not carry.
+        $conf = smartauth_test_reset_conf();
         $conf->entity = 1;
 
         // Mock hookmanager
@@ -51,9 +60,15 @@ class SyncControllerTest extends TestCase
     protected function tearDown(): void
     {
         global $db, $conf, $user;
-        $db = null;
-        $conf = null;
-        $user = null;
+
+        // Put back exactly what setUp() found. Blanking the globals made every
+        // later test reading $conf->cache or calling $db->escape() fail, but
+        // only when the execution order put it after this class -- and
+        // executionOrder="defects" reshuffles that order on every run.
+        $db = $this->savedGlobals['db'] ?? null;
+        $conf = $this->savedGlobals['conf'] ?? null;
+        $user = $this->savedGlobals['user'] ?? null;
+        $GLOBALS['hookmanager'] = $this->savedGlobals['hookmanager'] ?? null;
     }
 
     /**

@@ -155,6 +155,16 @@ if (!$db || !$user) {
     throw new Exception("Dolibarr failed to initialize properly. Ensure cap-rel/dolibarr-integration-sqlite is correctly installed.");
 }
 
+// Keep a handle on the real Dolibarr globals. The unit suite runs in the same
+// process and several of its tests swap $db for a MockDatabase or blank $conf,
+// without putting back what they found. DolibarrRealTestCase::setUp() restores
+// these so an integration test never inherits that state -- which matters
+// because executionOrder="defects" reshuffles the order on every run, so the
+// damage only showed up now and then.
+$GLOBALS['smartauth_test_real_db'] = $db;
+$GLOBALS['smartauth_test_real_conf'] = $conf;
+$GLOBALS['smartauth_test_real_langs'] = $langs;
+
 // Load admin user for tests
 $user->fetch(1);
 
