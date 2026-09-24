@@ -71,7 +71,7 @@ $confirm = GETPOST('confirm', 'alpha');
 $cancel = GETPOST('cancel', 'aZ09');
 $backtopage = GETPOST('backtopage', 'alpha');
 
-$id = GETPOST('id', 'int');
+$id = (int) (GETPOST('id', 'int'));
 $ref = GETPOST('ref', 'alpha');
 
 // Initialize object

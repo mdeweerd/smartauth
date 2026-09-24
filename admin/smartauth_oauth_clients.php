@@ -70,13 +70,13 @@ $confirm = GETPOST('confirm', 'alpha');
 $toselect = GETPOST('toselect', 'array');
 $contextpage = GETPOST('contextpage', 'aZ') ? GETPOST('contextpage', 'aZ') : 'smartauthoauthclientslist';
 
-$id = GETPOST('id', 'int');
+$id = (int) (GETPOST('id', 'int'));
 
 // Pagination
-$limit = GETPOST('limit', 'int') ? GETPOST('limit', 'int') : $conf->liste_limit;
+$limit = (int) (GETPOST('limit', 'int') ? GETPOST('limit', 'int') : $conf->liste_limit);
 $sortfield = GETPOST('sortfield', 'aZ09comma');
 $sortorder = GETPOST('sortorder', 'aZ09comma');
-$page = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : GETPOST("page", 'int');
+$page = (int) (GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : GETPOST("page", 'int'));
 if (empty($page) || $page < 0 || GETPOST('button_search', 'alpha') || GETPOST('button_removefilter', 'alpha')) {
 	$page = 0;
 }
@@ -92,7 +92,7 @@ if (!$sortorder) {
 // Search filters
 $search_name = GETPOST('search_name', 'alpha');
 $search_client_id = GETPOST('search_client_id', 'alpha');
-$search_status = GETPOST('search_status', 'int');
+$search_status = (int) (GETPOST('search_status', 'int'));
 
 // Initialize object
 $object = new SmartAuthOAuthClient($db);

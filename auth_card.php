@@ -84,7 +84,7 @@ dol_include_once('/smartauth/lib/smartauth_auth.lib.php');
 $langs->loadLangs(array("smartauth@smartauth", "other"));
 
 // Get parameters
-$id = GETPOST('id', 'int');
+$id = (int) (GETPOST('id', 'int'));
 $ref = GETPOST('ref', 'alpha');
 $lineid   = GETPOST('lineid', 'int');
 
