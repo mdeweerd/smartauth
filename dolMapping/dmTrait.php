@@ -1410,7 +1410,10 @@ trait dmTrait
 		$ret->note_public = "public note (probably unused)";
 
 		$ecm = new \EcmFiles($db);
-		$res = $ecm->fetch('', '', $img, '', '', $element, $object->id, $object->entity);
+		// fetch() takes 7 parameters: the 8th (entity) was silently dropped by
+		// PHP. Nothing is lost, EcmFiles scopes the lookup with $conf->entity
+		// itself when searching on a relative path.
+		$res = $ecm->fetch('', '', $img, '', '', $element, (string) $object->id);
 		if ($res) {
 			$ret->title = $ecm->cover;
 			$ret->description = $ecm->description;
