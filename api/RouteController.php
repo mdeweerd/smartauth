@@ -1164,7 +1164,9 @@ class RouteController
 	 * @param   int|null    $keyid      JWT token ID (null for unauthenticated requests)
 	 * @param   int         $status     HTTP status code (200, 401, 404, etc.)
 	 * @param   string      $message    Response message or error description
-	 * @param   int         $entity     Dolibarr entity ID
+	 * @param   int|null    $entity     Dolibarr entity ID. Callers that log before
+	 *                                  the entity is resolved pass null, which the
+	 *                                  cast below records as 0 (all entities).
 	 * @param   string      $element    Dolibarr element type (optional)
 	 *
 	 * @return  void
