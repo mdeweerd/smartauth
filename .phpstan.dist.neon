@@ -13,7 +13,6 @@ parameters:
 	# each with its own round of fixes; the rest of the old block produced zero
 	# reports and has been dropped.
 	checkMaybeUndefinedVariables: false
-	checkThisOnly: true
 	ignoreErrors:
 		- '#Undefined variable: \$langs#'
 		- '#Undefined variable: \$user#'
@@ -179,6 +178,14 @@ parameters:
 			# PHP 8 (union types, str_contains, str_starts_with), so the php-74
 			# PHPStan job reports it against a floor that does not apply to it.
 			- build/dolinews/*
+			# Third-party libraries vendored inside the Dolibarr stubs. They
+			# carry their own global class User (flight's test fixture is an
+			# empty one), which wins over Dolibarr's and makes every
+			# $user->fetch() look undefined. Same for the *.php.php duplicates
+			# the stub generator leaves behind.
+			- */includes/*
+			- */obapi/*
+			- *.php.php
 	bootstrapFiles:
 		- .phpstan-bootstrap.php
 	# Fixes applied on top of the Dolibarr stubs, see the file header.
