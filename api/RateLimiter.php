@@ -337,9 +337,12 @@ class RateLimiter
         $sql .= " WHERE name = 'SMARTAUTH_RATELIMIT_LAST_CLEANUP'";
         $sql .= " AND entity = 0";
 
-        $this->db->query($sql);
+        $resql = $this->db->query($sql);
 
-        if ($this->db->affected_rows($this->db) == 0) {
+        // affected_rows() wants the resultset. MySQL ignores the argument and
+        // reads the connection anyway, but SQLite feeds it to getQueryString(),
+        // so handing it the connection broke the update-then-insert there.
+        if ($this->db->affected_rows($resql) == 0) {
             // Insert if not exists
             $sql = "INSERT INTO " . MAIN_DB_PREFIX . "const";
             $sql .= " (name, value, type, visible, entity)";

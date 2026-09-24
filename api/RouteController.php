@@ -1609,9 +1609,10 @@ class RouteController
 				if ($db) {
 					$sql = "UPDATE " . MAIN_DB_PREFIX . "const SET value = '" . time() . "' " .
 						   "WHERE name = 'SMARTAUTH_CORS_WARNING_TIME' AND entity = 0";
-					$db->query($sql);
+					$resql = $db->query($sql);
 
-					if ($db->affected_rows($db) == 0) {
+					// The resultset, not the connection (see JwtKeyHelper).
+					if ($db->affected_rows($resql) == 0) {
 						$sql = "INSERT INTO " . MAIN_DB_PREFIX . "const (name, value, type, visible, entity) " .
 							   "VALUES ('SMARTAUTH_CORS_WARNING_TIME', '" . time() . "', 'chaine', 0, 0)";
 						$db->query($sql);

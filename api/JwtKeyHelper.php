@@ -130,9 +130,11 @@ class JwtKeyHelper
         $sql .= " WHERE name = '" . $configKey . "'";
         $sql .= " AND entity = 0";
 
-        $db->query($sql);
+        $resql = $db->query($sql);
 
-        if ($db->affected_rows($db) == 0) {
+        // The resultset, not the connection: SQLite passes this argument to
+        // getQueryString() instead of ignoring it like MySQL does.
+        if ($db->affected_rows($resql) == 0) {
             // Insert if not exists
             $sql = "INSERT INTO " . MAIN_DB_PREFIX . "const";
             $sql .= " (name, value, type, visible, note, entity)";
