@@ -183,7 +183,7 @@ class InputSanitizer
 			// Sanitize key
 			$cleanKey = self::sanitizeAlphanumeric($key, self::MAX_SHORT_LENGTH);
 			// Note: Don't use empty() here - empty("0") returns true in PHP
-			if ($cleanKey === '' || $cleanKey === null) {
+			if ($cleanKey === '') {
 				continue; // Skip invalid keys
 			}
 

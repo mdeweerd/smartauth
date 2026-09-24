@@ -102,7 +102,7 @@ class SmartAuthOAuthClient extends CommonObject
     public $ref;
 
     /**
-     * @var string Public client identifier
+     * @var string|null Public client identifier, null before fetch
      */
     public $client_id;
 
@@ -112,7 +112,7 @@ class SmartAuthOAuthClient extends CommonObject
     public $client_secret;
 
     /**
-     * @var string Display name
+     * @var string|null Display name, null before fetch
      */
     public $name;
 
@@ -127,17 +127,20 @@ class SmartAuthOAuthClient extends CommonObject
     public $logo_url;
 
     /**
-     * @var string JSON array of redirect URIs
+     * @var string|array JSON string as stored, an array is accepted on input
+     *                   and normalised by create()/update()
      */
     public $redirect_uris;
 
     /**
-     * @var string JSON array of allowed scopes
+     * @var string|array JSON string as stored, an array is accepted on input
+     *                   and normalised by create()/update()
      */
     public $allowed_scopes;
 
     /**
-     * @var string JSON array of allowed grant types
+     * @var string|array JSON string as stored, an array is accepted on input
+     *                   and normalised by create()/update()
      */
     public $allowed_grants;
 

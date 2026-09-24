@@ -328,17 +328,9 @@ class SessionManager
      */
     public function getAuthTime(): ?int
     {
-        // Use cached payload if available
-        if ($this->cachedPayload !== null) {
-            return $this->cachedPayload['auth_time'] ?? null;
-        }
+        $payload = $this->payloadForCurrentSession();
 
-        // Otherwise validate session first
-        if ($this->validateSession() === null) {
-            return null;
-        }
-
-        return $this->cachedPayload['auth_time'] ?? null;
+        return $payload === null ? null : ($payload['auth_time'] ?? null);
     }
 
     /**
@@ -348,15 +340,27 @@ class SessionManager
      */
     public function getExpirationTime(): ?int
     {
-        if ($this->cachedPayload !== null) {
-            return $this->cachedPayload['exp'] ?? null;
+        $payload = $this->payloadForCurrentSession();
+
+        return $payload === null ? null : ($payload['exp'] ?? null);
+    }
+
+    /**
+     * The payload of the current session, validating it once if needed.
+     *
+     * validateSession() returns the subject and fills $cachedPayload as a side
+     * effect; reading the property straight after the call made that coupling
+     * invisible to the reader (and to static analysis).
+     *
+     * @return array|null Session payload, null when there is no valid session
+     */
+    private function payloadForCurrentSession()
+    {
+        if ($this->cachedPayload === null) {
+            $this->validateSession();
         }
 
-        if ($this->validateSession() === null) {
-            return null;
-        }
-
-        return $this->cachedPayload['exp'] ?? null;
+        return $this->cachedPayload;
     }
 
     /**

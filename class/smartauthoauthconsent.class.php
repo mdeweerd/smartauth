@@ -87,7 +87,8 @@ class SmartAuthOAuthConsent extends CommonObject
     public $fk_user;
 
     /**
-     * @var string JSON array of consented scopes
+     * @var string|array JSON string as stored, an array is accepted on input
+     *                   and normalised by create()/update()
      */
     public $scopes;
 

@@ -153,7 +153,7 @@ class ObjectPaymentController
         }
 
         // amount: required, numeric, non-zero.
-        if (!isset($payload['amount']) || $payload['amount'] === '' || $payload['amount'] === null || !is_numeric($payload['amount'])) {
+        if (!isset($payload['amount']) || $payload['amount'] === '' || !is_numeric($payload['amount'])) {
             dol_syslog("[SmartAuth] ObjectPaymentController::store missing/invalid amount for invoice " . ((int) $o->id), LOG_WARNING);
             return [['error' => 'amount is required and must be a number'], 400];
         }

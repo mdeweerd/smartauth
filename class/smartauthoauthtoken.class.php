@@ -131,7 +131,8 @@ class SmartAuthOAuthToken extends CommonObject
     public $fk_adherent = null;
 
     /**
-     * @var string JSON array of scopes
+     * @var string|array JSON string as stored, an array is accepted on input
+     *                   and normalised by create()/update()
      */
     public $scopes;
 

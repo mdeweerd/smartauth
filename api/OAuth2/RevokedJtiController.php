@@ -42,12 +42,6 @@ class RevokedJtiController
     use ResponseTrait;
 
     /**
-     * Database connection
-     * @var \DoliDB
-     */
-    private $db;
-
-    /**
      * Token service (drives the listRevokedJtiSince / purge calls)
      * @var TokenService
      */
@@ -58,7 +52,8 @@ class RevokedJtiController
      */
     public function __construct($db)
     {
-        $this->db = $db;
+        // $db is only forwarded to TokenService; this controller itself
+        // reads the global handle.
         $this->tokenService = new TokenService($db);
     }
 

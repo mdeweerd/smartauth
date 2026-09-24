@@ -30,18 +30,14 @@ dol_include_once('/smartauth/api/OAuth2/HookHelper.php');
 class EmailAlternativeController
 {
     /**
-     * @var \DoliDB
-     */
-    private $db;
-
-    /**
      * @var EmailValidationToken
      */
     private $tokens;
 
     public function __construct($db, ?EmailValidationToken $tokens = null)
     {
-        $this->db = $db;
+        // $db is only forwarded: this controller reads the global handle,
+        // like the rest of the OAuth2 entry points.
         $this->tokens = $tokens ?? new EmailValidationToken($db);
     }
 

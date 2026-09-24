@@ -487,7 +487,7 @@ trait dmTrait
 			unset($input[$reservedKey]);
 		}
 
-		$writableSet = array_flip($this->writableFields ?? []);
+		$writableSet = array_flip($this->writableFields);
 
 		// Extrafields opt-in write allowlist. A mapper exposes writable
 		// extrafields via $extrafieldsRW (attribute names, with or without the

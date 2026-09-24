@@ -72,12 +72,6 @@ class LoginController
     const CSRF_SESSION_KEY = 'smartauth_csrf_token';
 
     /**
-     * Database connection
-     * @var object
-     */
-    private $db;
-
-    /**
      * Session manager
      * @var SessionManager
      */
@@ -114,7 +108,8 @@ class LoginController
      */
     public function __construct($db)
     {
-        $this->db = $db;
+        // $db is only forwarded to the collaborators below; this controller
+        // itself reads the global handle.
         $this->sessionManager = new SessionManager($db);
         $this->rateLimiter = new RateLimiter($db);
         $this->subjectAuthenticator = new SubjectAuthenticator($db);

@@ -667,7 +667,7 @@ class RouteController
 			. ", uri=" . ($_SERVER['REQUEST_URI'] ?? '?')
 			. ", hasAuthHeader=" . ($hasAuthHeader ? 'yes' : 'no'));
 
-		if ($protected === false || $protected === 0) {
+		if ($protected === false) {
 			SmartAuthLogger::debug("SmartAuth handleAuthentication: public route, no auth required");
 			return [$user, $entity, $token_id, $buyer, null, null, null];
 		}

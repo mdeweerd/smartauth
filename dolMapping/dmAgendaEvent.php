@@ -266,11 +266,11 @@ class dmAgendaEvent extends dmBase
 		if ($ownerSent) {
 			$ownerId = (int) $object->userownerid;
 			$object->userassigned = [$ownerId => ['id' => $ownerId, 'transparency' => 0]];
-		} elseif (empty($object->userassigned) || !is_array($object->userassigned) || count($object->userassigned) === 0) {
+		} elseif (empty($object->userassigned) || !is_array($object->userassigned)) {
 			if (method_exists($object, 'fetchResources')) {
 				$object->fetchResources();
 			}
-			if ((empty($object->userassigned) || !is_array($object->userassigned) || count($object->userassigned) === 0)
+			if ((empty($object->userassigned) || !is_array($object->userassigned))
 				&& !empty($object->userownerid)) {
 				$ownerId = (int) $object->userownerid;
 				$object->userassigned = [$ownerId => ['id' => $ownerId, 'transparency' => 0]];

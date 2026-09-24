@@ -54,7 +54,7 @@ abstract class dmBase
      * LogicException if this property is missing or points to a non-existing
      * class. See documentation/MAPPERS_CONVENTIONS.md.
      *
-     * @var string
+     * @var string|null  null until a subclass declares it
      */
     protected $dolibarrClassName;
 
@@ -94,7 +94,7 @@ abstract class dmBase
     /**
      * parent table name for example fichinter
      *
-     * @var string
+     * @var string|null  null until a subclass declares it
      */
     protected $parentTableElementToUseForExtraFields;
 
@@ -118,7 +118,7 @@ abstract class dmBase
      * list of fields you want to publish on front
      * key is dolibarr field name, value is front field name
      *
-     * @var array
+     * @var array|null  null until a subclass declares it
      */
     protected $listOfPublishedFields;
 
@@ -726,7 +726,7 @@ abstract class dmBase
     /**
      * name of class for lines, for exemple FichinterLigne or InventoryLine
      *
-     * @var string
+     * @var string|null  null until a subclass declares it
      */
     protected $parentClassNameForLines;
 
@@ -763,7 +763,7 @@ abstract class dmBase
      * list of fields you want to publish on front for lines
      * key is dolibarr field name, value is front field name
      *
-     * @var array
+     * @var array|null  null until a subclass declares it
      */
     protected $listOfPublishedFieldsForLines;
 

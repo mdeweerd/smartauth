@@ -300,7 +300,7 @@ if (!$handled && strpos($requestPath, '/oauth/') === 0) {
 // Public landing page on the root URL: shows the company branding +
 // 3 action cards (Login / Register / Account). Skipped for non-GET so
 // a stray POST / does not get an HTML response instead of an API error.
-if (!$handled && ($requestPath === '/' || $requestPath === '') && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+if (!$handled && $requestPath === '/' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     $landingController = new LandingController();
     $landingController->handle();
     $handled = true;

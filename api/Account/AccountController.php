@@ -189,6 +189,13 @@ class AccountController
      * only thing standing between this page and a silo crossing. The gate now
      * lives in handle(), explicitly.
      *
+     * The nullable return type is deliberate and asserted by
+     * AccountControllerSessionTest: it must stay identical to what
+     * validateSession() returns, so that a future change there cannot
+     * reintroduce the TypeError described above. PHPStan sees the exit and
+     * reports the null branch as dead; keeping the pair in step is worth more
+     * than dropping a question mark.
+     *
      * @return \SmartAuth\Api\OAuth2\TokenSubject|null
      */
     private function requireSession(): ?TokenSubject

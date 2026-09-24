@@ -386,12 +386,6 @@ class QrPairController
         return $value;
     }
 
-    private function currentEntity(): int
-    {
-        global $conf;
-        return (int) ($conf->entity ?? 1);
-    }
-
     private function resolveDb()
     {
         if ($this->injectedDb !== null) {

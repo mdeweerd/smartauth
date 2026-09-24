@@ -1,6 +1,6 @@
 parameters:
 	customRulesetUsed: true
-	level: 3
+	level: 4
 	fileExtensions:
 		- php
 	parallel:
@@ -72,6 +72,39 @@ parameters:
 		# keep: the column is named state and the parent property is Dolibarr's.
 		- '#property SmartAuthOAuthCode::\$state is not covariant with PHPDoc type string of overridden property CommonObject::\$state#'
 		- '#Call to an undefined method (SmartAuth|SmartAuthDevices|SmartLogs)::commonGenerateDocument\(\)#'
+		# Dolibarr objects annotate their properties as always set, while they
+		# really are null until fetch() fills them. Guarding with ?? is correct,
+		# the annotation is what is wrong. Only core classes are listed here:
+		# our own properties were made nullable instead.
+		- '#Property (CommonObject|CommonObjectLine|CMailFile|Categorie|EcmFiles|ActionComm)::\$\w+ \([^)]*\) on left side of \?\? is not nullable#'
+		# Adherent::setPassword() is annotated @return string while the same
+		# docblock states it returns 0 or a negative int on failure. Checking
+		# is_int() on the result is exactly the right guard.
+		-
+			message: '#Call to function is_int\(\) with string will always evaluate to false#'
+			path: api/PasswordResetController.php
+		# dmHelper dispatches on names built at runtime ("_customFilterAttribute"
+		# . ucfirst($key)), so these handlers have no static call site.
+		-
+			message: '#Method SmartAuth\\DolibarrMapping\\dmHelper::_customFilterAttribute\w+\(\) is unused#'
+			path: dolMapping/dmHelper.php
+		# Only exercised by the test suite, which excludePaths keeps out of the
+		# analysis - so every caller of them is invisible here.
+		-
+			message: '#(Static m|M)ethod SmartAuth\\Api\\AuthController::(_validateUUID|_extractJtiFromToken)\(\) is unused#'
+			path: api/AuthController.php
+		# requireSession() keeps a nullable return type on purpose, so that it
+		# stays identical to validateSession()'s. AccountControllerSessionTest
+		# asserts that pairing after a TypeError once broke /account for every
+		# logged-in user. The redirect exits, hence the "never returns null".
+		-
+			message: '#Method SmartAuth\\Api\\Account\\AccountController::requireSession\(\) never returns null so it can be removed from the return type#'
+			path: api/Account/AccountController.php
+		# openssl_pkey_new() hands back a resource on PHP 7.4, which this module
+		# still supports; PHPStan analyses against the PHP running it (8.2).
+		-
+			message: '#Method SmartAuth\\Api\\WebPushCrypto::newEcKey\(\) never returns resource so it can be removed from the return type#'
+			path: api/WebPushCrypto.php
 	internalErrorsCountLimit: 50
 	cache:
 	    nodesByFileCountMax: 512
@@ -153,5 +186,8 @@ parameters:
 			- build/dolinews/*
 	bootstrapFiles:
 		- .phpstan-bootstrap.php
+	# Fixes applied on top of the Dolibarr stubs, see the file header.
+	stubFiles:
+		- .phpstan-stubs/dolibarr-database.stub
 	errorFormat: table
 	editorUrl: 'vscodium://file/%%file%%:%%line%%'

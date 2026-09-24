@@ -1,0 +1,48 @@
+<?php
+
+/**
+ * Corrections to the Dolibarr stubs, applied on top of them.
+ *
+ * Dolibarr annotates Database::fetch_object() as "@return Object" while the
+ * very same docblock says "Object result line or false if KO or end of
+ * cursor". Taken literally, while ($obj = $db->fetch_object($resql)) never
+ * ends, so PHPStan reports every statement after such a loop as unreachable
+ * (16 of them here, all correct code).
+ *
+ * Declaring the real return type is what PHPStan recommends for third-party
+ * annotations, and it keeps the "unreachable statement" rule available to
+ * catch genuinely dead code.
+ */
+
+interface Database
+{
+	/**
+	 * @param  resource|object $resultset
+	 * @return object|false
+	 */
+	public function fetch_object($resultset);
+
+	/**
+	 * @param  resource|object $resultset
+	 * @return array<string, mixed>|false
+	 */
+	public function fetch_array($resultset);
+
+	/**
+	 * @param  resource|object $resultset
+	 * @return array<int, mixed>|false
+	 */
+	public function fetch_row($resultset);
+}
+
+/**
+ * CommonObject::$name is annotated "@var string" although an object is null on
+ * every property until fetch() runs. Our subclasses cannot narrow it back to
+ * string|null without breaking covariance, so the base declaration is where it
+ * has to be fixed.
+ */
+class CommonObject
+{
+	/** @var string|null */
+	public $name;
+}
