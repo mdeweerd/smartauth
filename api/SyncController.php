@@ -1744,9 +1744,9 @@ class SyncController
      * array_options would silently wipe every custom field the payload did not
      * restate.
      *
-     * @param  object $object
-     * @param  array  $config
-     * @param  string $context  Caller name, for the log line.
+     * @param  \CommonObject $object
+     * @param  array         $config
+     * @param  string        $context  Caller name, for the log line.
      * @return bool             False when persisting failed (already logged).
      */
     private function persistExtrafields($object, array $config, $context)
@@ -1776,9 +1776,9 @@ class SyncController
      * Load the existing extrafields of a fetched object, so a partial push
      * cannot erase the ones it does not restate (see persistExtrafields).
      *
-     * @param  object $object
-     * @param  array  $config
-     * @param  string $context  Caller name, for the log line.
+     * @param  \CommonObject $object
+     * @param  array         $config
+     * @param  string        $context  Caller name, for the log line.
      * @return void
      */
     private function loadExistingExtrafields($object, array $config, $context)

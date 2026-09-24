@@ -240,7 +240,7 @@ class ThirdpartyMediaController
      *   <multidir_output[entity]>/<id>/logos/<logo>          (full)
      *   <multidir_output[entity]>/<id>/logos/thumbs/<mini>   (mini)
      *
-     * @param object   $soc      Minimal stand-in carrying id, entity and logo
+     * @param \stdClass $soc      Minimal stand-in carrying id, entity and logo
      * @param string  $variant 'full' or 'mini'
      * @return array {fullpath, mimetype, filesize} or {error, status}
      */

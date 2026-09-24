@@ -38,6 +38,9 @@ class CrudInvoker
      * method existence.
      *
      * @param  object $object  Dolibarr object with its properties already set.
+     *                        Left untyped on purpose: create() is declared by
+     *                        each concrete class, not by CommonObject, and this
+     *                        invoker calls it on whatever it is handed.
      * @param  \User  $user    Authenticated user.
      * @return int             Dolibarr create() result (>0 = new id).
      */
@@ -49,7 +52,7 @@ class CrudInvoker
     /**
      * Update an existing object, adapting to id-first vs user-first signatures.
      *
-     * @param  object $object  Fetched Dolibarr object with mutated properties.
+     * @param  \CommonObject $object  Fetched Dolibarr object with mutated properties.
      * @param  \User  $user    Authenticated user.
      * @return int             Dolibarr update() result (>0 = ok).
      */

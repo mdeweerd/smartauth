@@ -62,7 +62,28 @@ parameters:
 		# really are null until fetch() fills them. Guarding with ?? is correct,
 		# the annotation is what is wrong. Only core classes are listed here:
 		# our own properties were made nullable instead.
-		- '#Property (CommonObject|CommonObjectLine|CMailFile|Categorie|EcmFiles|ActionComm)::\$\w+ \([^)]*\) on left side of \?\? is not nullable#'
+		- '#Property (CommonObject|CommonObjectLine|CMailFile|Categorie|EcmFiles|ActionComm|User)::\$\w+ \([^)]*\) on left side of \?\? is not nullable#'
+		# Our own stub above states the truth about fetch_object(): it returns
+		# false at the end of a cursor. Every reader below either guards with
+		# num_rows() first or reads an aggregate row that always exists, which
+		# PHPStan cannot tie back to the call.
+		- '#Cannot access property \$\w+ on object\|false#'
+		# Core methods whose @param is narrower than what their own body accepts.
+		# Checked against htdocs/core: textwithpicto() turns a 0/1 $type into
+		# 'info'/'warning' itself, showOutputField() documents "numeric value"
+		# under a string $value, selectDate() only tests $fullday for
+		# truthiness, select_dolusers() compares $force_entity loosely,
+		# hasRight()/fetch() take the module code and the login/email strings
+		# every caller passes, DDLAddField() indexes $field_desc as the array
+		# its own description describes.
+		- '#Parameter \#\d+ \$\w+ of method (Form|CommonObject|User|Database|ExtraFields)::(textwithpicto|showOutputField|selectDate|select_dolusers|hasRight|fetch|setValueFrom|setProject|printObjectLines|DDLAddField|addExtraField|showLinkToObjectBlock)\(\) expects#'
+		# Module builder boilerplate for objects that own detail lines. Neither
+		# class declares $table_element_line, so it stays at the empty string
+		# CommonObject defaults to and the guarded block never runs -- which is
+		# just as well, since getLinesArray() exists on no Dolibarr class.
+		# Reported here rather than deleted: the block is a large chunk of the
+		# card template, and removing it is an editorial call.
+		- '#Call to an undefined method (SmartAuth|SmartAuthDevices)::getLinesArray\(\)#'
 		# Core helpers whose @param contradicts their own body. Verified one by
 		# one against htdocs/core/lib: dol_substr() forwards $start to
 		# mb_substr() (an int), dol_time_plus_duree() compares $duration_unit to
