@@ -1064,7 +1064,7 @@ class AuthController
 	 * create a new salt stored into database and a key for thirdpart account
 	 *
 	 * @param   int  $socid     dolibarr Societe id
-	 * @param   strning $socmail Societe emali addr
+	 * @param   string  $socmail Societe email address
 	 * @param   int  $entity     dolibarr entity
 	 *
 	 * @return  [type]           [return description]

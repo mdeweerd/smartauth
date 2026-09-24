@@ -24,7 +24,7 @@
 /**
  * Prepare array of tabs for Auth
  *
- * @param	Auth	$object		Auth
+ * @param	SmartAuth	$object		SmartAuth token record
  * @return 	array					Array of tabs
  */
 function authPrepareHead($object)

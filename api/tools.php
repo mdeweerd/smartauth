@@ -56,7 +56,8 @@ function json_reply($message, $code)
 	ob_start();
 	ob_clean();
 
-	if(substr($code,0,1) == "4") {
+	// $code is an int: substr() worked through a silent coercion.
+	if ($code >= 400 && $code < 500) {
 		RouteController::insertLogs(null, $code, $message, null);
 	}
 
