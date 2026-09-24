@@ -2752,7 +2752,11 @@ class SyncController
         $firstParamType = $firstParam->getType();
 
         $isIdFirst = ($firstParamName === 'id')
-            || ($firstParamType && in_array($firstParamType->getName(), ['int', 'integer']));
+            // getName() only exists on ReflectionNamedType: a union type
+            // (int|string, which recent Dolibarr signatures may use) would
+            // have raised "Call to undefined method" here.
+            || ($firstParamType instanceof \ReflectionNamedType
+                && in_array($firstParamType->getName(), ['int', 'integer'], true));
 
         // Analyze trigger parameter (2nd for user-first, 3rd for id-first)
         $triggerParamIndex = $isIdFirst ? 2 : 1;
@@ -2812,7 +2816,11 @@ class SyncController
         $firstParamType = $firstParam->getType();
 
         $isIdFirst = ($firstParamName === 'id')
-            || ($firstParamType && in_array($firstParamType->getName(), ['int', 'integer']));
+            // getName() only exists on ReflectionNamedType: a union type
+            // (int|string, which recent Dolibarr signatures may use) would
+            // have raised "Call to undefined method" here.
+            || ($firstParamType instanceof \ReflectionNamedType
+                && in_array($firstParamType->getName(), ['int', 'integer'], true));
 
         if ($isIdFirst) {
             // Signature: delete($id, User $fuser?, $call_trigger?)
