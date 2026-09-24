@@ -1613,7 +1613,7 @@ class AuthController
 
 	/**
 	 * Check token family validity (detect replay attacks)
-	 * @param string $family_id Token family identifier
+	 * @param int $family_id Token family row id
 	 * @param int $user_id Dolibarr user id
 	 */
 	private function _checkTokenFamily($family_id, $user_id)
@@ -1645,7 +1645,7 @@ class AuthController
 
 	/**
 	 * Update token family after successful refresh
-	 * @param string $family_id Token family identifier
+	 * @param int $family_id Token family row id
 	 * @param int $new_count New refresh counter
 	 */
 	private function _updateTokenFamily($family_id, $new_count)
@@ -1906,7 +1906,7 @@ class AuthController
 	}
 
 	/**
-	 * @param string $family_id Token family identifier
+	 * @param int $family_id Token family row id
 	 * @param string $reason Revocation reason stored on the tokens
 	 */
 	private static function _revokeTokenFamily($family_id, $reason = 'family_revoked')

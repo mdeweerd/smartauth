@@ -189,7 +189,7 @@ class SmartAuth extends CommonObject
 	public $fk_authid; //id of auth element, it depends on auth_element value (user/societe_account)
 	/** @var string */
 	public $auth_element; //user or societe_account for the moment
-	/** @var string */
+	/** @var int */
 	public $family_id;
 	/** @var string */
 	public $ip;
