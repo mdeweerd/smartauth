@@ -45,7 +45,8 @@ trait ObjectFacadeTrait
      * dm* mapper.
      *
      * @param  array|null $payload
-     * @return array{0:?array,1:?object,2:?array}  [cfg, mapper, errorTuple]. On
+     * @return array{0:?array,1:?\SmartAuth\DolibarrMapping\dmBase,2:?array}  [cfg,
+     *         mapper, errorTuple]. On
      *         failure cfg/mapper are null and errorTuple is a [body,code] pair.
      */
     protected function resolve($payload)

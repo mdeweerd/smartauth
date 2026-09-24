@@ -247,7 +247,7 @@ class SmartAuthDevices extends \CommonObject
 	/**
 	 * Load object in memory from the database
 	 *
-	 * @param int    $id   Id object
+	 * @param int|null $id  Id object, null when looking up by ref or uuid
 	 * @param string $ref  Ref
 	 * @return int         <0 if KO, 0 if not found, >0 if OK
 	 * @param string|null $uuid Device UUID to look up

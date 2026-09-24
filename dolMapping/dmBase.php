@@ -1428,7 +1428,8 @@ abstract class dmBase
         $allowedSet['id'] = true;
 
         $out = new \stdClass();
-        foreach ($full as $k => $v) {
+        // $full is a stdClass: iterate its properties explicitly.
+        foreach (get_object_vars($full) as $k => $v) {
             if (isset($allowedSet[$k]) || in_array($k, $structuralKeys, true)) {
                 $out->{$k} = $v;
             }

@@ -178,12 +178,11 @@ parameters:
 			# PHP 8 (union types, str_contains, str_starts_with), so the php-74
 			# PHPStan job reports it against a floor that does not apply to it.
 			- build/dolinews/*
-			# Third-party libraries vendored inside the Dolibarr stubs. They
-			# carry their own global class User (flight's test fixture is an
-			# empty one), which wins over Dolibarr's and makes every
-			# $user->fetch() look undefined. Same for the *.php.php duplicates
-			# the stub generator leaves behind.
-			- */includes/*
+			# obapi vendors mikecao/flight, whose test fixture declares an empty
+			# global "class User". It shadowed Dolibarr's and made every
+			# $user->fetch() look undefined. The Sabre and Restler copies are
+			# namespaced, so they never collided and stay in scope. Same clean-up
+			# for the *.php.php duplicates the stub generator leaves behind.
 			- */obapi/*
 			- *.php.php
 	bootstrapFiles:

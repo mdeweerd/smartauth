@@ -1046,7 +1046,7 @@ class RouteController
 	 * @param   User|null   $user               Authenticated user or null
 	 * @param   int|null    $entity             Dolibarr entity ID
 	 * @param   int|null    $token_id           JWT token ID for logging
-	 * @param   Societe     $buyer              Third-party object
+	 * @param   \Societe    $buyer              Third-party object
 	 * @param   int|null    $family_id          Token family
 	 * @param   int|null    $device_id          Device ID
 	 * @param   array|null  $oauthContext       OAuth2 context (client_id, scopes, grant_type) or null

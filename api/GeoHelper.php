@@ -55,6 +55,7 @@ class GeoHelper
      */
     public static function set($ecmFileId, $lat, $lon, $userId, $resultCode = ''): bool
     {
+        /** @var \DoliDB $db */
         global $db;
 
         $ecmFileId = (int) $ecmFileId;

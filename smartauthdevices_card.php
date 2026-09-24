@@ -562,7 +562,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'crea
 		// The dedicated Documents tab still allows uploading attachments.
 
 		// Show links to link elements
-		$linktoelem = $form->showLinkToObjectBlock($object, null, array('smartauthdevices'));
+		$linktoelem = $form->showLinkToObjectBlock($object, array(), array('smartauthdevices'));
 		$somethingshown = $form->showLinkedObjectBlock($object, $linktoelem);
 
 
