@@ -56,6 +56,9 @@ class NewLoginNotifier
      */
     private $emailSender;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct($db, ?callable $emailSender = null)
     {
         $this->db = $db;
@@ -279,6 +282,7 @@ class NewLoginNotifier
     /**
      * Render the email templates and dispatch via Dolibarr CMailFile (or
      * the injected callable for tests).
+     * @param \User $user Dolibarr user to notify
      */
     private function sendNotification($user, string $ip, string $deviceLabel, string $reason): bool
     {

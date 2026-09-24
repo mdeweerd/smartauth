@@ -26,6 +26,7 @@ class dmCcivility extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'CGenericDic';
 

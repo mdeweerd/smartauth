@@ -34,6 +34,9 @@ class EmailAlternativeController
      */
     private $tokens;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct($db, ?EmailValidationToken $tokens = null)
     {
         // $db is only forwarded: this controller reads the global handle,

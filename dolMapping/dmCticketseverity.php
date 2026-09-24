@@ -27,6 +27,7 @@ class dmCticketseverity extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "dict";
 
 	// Dolibarr field => Front field

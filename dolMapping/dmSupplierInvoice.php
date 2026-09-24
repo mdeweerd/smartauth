@@ -31,6 +31,7 @@ class dmSupplierInvoice extends dmBase
 	use dmTrait;
 	use dmLinesTrait;
 
+	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'FactureFournisseur';
 	protected $parentTableElementToUseForExtraFields = 'facture_fourn';

@@ -25,6 +25,8 @@ class RefreshTokenMonitoring
 {
     /**
      * Get refresh statistics
+     * @param \DoliDB $db Database handle
+     * @param int $days Window in days
      */
     public static function getRefreshStats($db, $days = 7)
     {
@@ -62,6 +64,8 @@ class RefreshTokenMonitoring
 
     /**
      * Detect suspicious refresh patterns
+     * @param \DoliDB $db Database handle
+     * @param int $user_id Dolibarr user id
      */
     public static function detectAnomalies($db, $user_id)
     {

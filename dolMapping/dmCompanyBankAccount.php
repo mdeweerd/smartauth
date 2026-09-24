@@ -35,6 +35,7 @@ class dmCompanyBankAccount extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'CompanyBankAccount';
 

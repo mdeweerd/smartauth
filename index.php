@@ -382,6 +382,7 @@ print '</div>'; // End fichehalfright
 
 /**
  * Get dashboard statistics
+ * @param \DoliDB $db Database handle
  */
 function getDashboardStats($db)
 {
@@ -493,6 +494,7 @@ function getDashboardStats($db)
 
 /**
  * Get security alerts
+ * @param \DoliDB $db Database handle
  */
 function getSecurityAlerts($db)
 {
@@ -566,6 +568,7 @@ function getSecurityAlerts($db)
 
 /**
  * Get alert icon
+ * @param string $type Alert type
  */
 function getAlertIcon($type)
 {
@@ -580,6 +583,8 @@ function getAlertIcon($type)
 
 /**
  * Get top users by token count
+ * @param \DoliDB $db Database handle
+ * @param int $limit Maximum number of rows
  */
 function getTopUsers($db, $limit = 10)
 {
@@ -614,6 +619,8 @@ function getTopUsers($db, $limit = 10)
 
 /**
  * Get recent rate limit blocks
+ * @param \DoliDB $db Database handle
+ * @param int $limit Maximum number of rows
  */
 function getRecentRateLimitBlocks($db, $limit = 5)
 {
@@ -647,6 +654,7 @@ function getRecentRateLimitBlocks($db, $limit = 5)
 
 /**
  * Get token family statistics
+ * @param \DoliDB $db Database handle
  */
 function getTokenFamilyStats($db)
 {

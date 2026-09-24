@@ -27,6 +27,7 @@ class dmCcountry extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'Ccountry';
 

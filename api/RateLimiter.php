@@ -22,6 +22,7 @@ namespace SmartAuth\Api;
 
 class RateLimiter
 {
+    /** @var \DoliDB */
     protected $db;
 
     /**
@@ -41,6 +42,9 @@ class RateLimiter
      */
     const MAX_ENTRY_AGE = 86400;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct($db)
     {
         $this->db = $db;
@@ -193,6 +197,9 @@ class RateLimiter
 
     /**
      * Record an attempt
+     * @param string $identifier Caller identity, IP or user key
+     * @param string $action Rate-limited action name
+     * @param bool $success Whether the attempt succeeded
      */
     public function recordAttempt($identifier, $action, $success = false)
     {
@@ -213,6 +220,8 @@ class RateLimiter
 
     /**
      * Reset rate limit for identifier (e.g., after successful login)
+     * @param string $identifier Caller identity, IP or user key
+     * @param string $action Rate-limited action name
      */
     public function reset($identifier, $action)
     {

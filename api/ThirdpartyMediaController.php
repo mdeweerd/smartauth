@@ -39,6 +39,7 @@ class ThirdpartyMediaController
     // MIME whitelist. Anything else returns 415. Path traversal defence
     // happens before this check, so an unsupported extension here means
     // the Dolibarr DB recorded a logo filename that we cannot serve.
+    /** @var array<string, string> */
     private static $mimemap = [
         'jpg'  => 'image/jpeg',
         'jpeg' => 'image/jpeg',

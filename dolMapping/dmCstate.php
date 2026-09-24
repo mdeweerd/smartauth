@@ -26,6 +26,7 @@ class dmCstate extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'Cstate';
 

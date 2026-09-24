@@ -236,6 +236,7 @@ class UploadController
      * tests with a NullDolibarrAdapter), $db can be missing or invalid.
      * In that case we silently fall back to the legacy path rather than
      * crash on a CREATE TABLE that does not exist.
+     * @param \DoliDB $db Database handle
      */
     private function idempotencyEnabled($db): bool
     {

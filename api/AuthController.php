@@ -79,6 +79,7 @@ class AuthController
 	 *         {"id": 2, "label": "Branch Office"}
 	 *     ]
 	 * }
+	 * @param array $arr Request payload
 	 */
 	public function index($arr = null)
 	{
@@ -205,6 +206,7 @@ class AuthController
 	 *
 	 * @apiHeader {String} Authorization Bearer token
 	 * @apiHeader {String} X-DeviceId Unique device identifier
+	 * @param array $arr Request payload
 	 */
 	public function ping($arr = null)
 	{
@@ -243,6 +245,7 @@ class AuthController
 	 * @apiError (401) InvalidTokenPayload Token payload is invalid
 	 * @apiError (401) SecurityViolation Token replay attack detected, all sessions revoked
 	 * @apiError (401) MaxRefreshExceeded Maximum refresh limit reached, login required
+	 * @param array $arr Request payload
 	 */
 	public function refresh($arr = null)
 	{
@@ -468,6 +471,7 @@ class AuthController
 	 *     "error": "Too many attempts. Please try again later.",
 	 *     "retry_after": 180
 	 * }
+	 * @param array $payload Request payload
 	 */
 	public function login($payload)
 	{
@@ -760,6 +764,7 @@ class AuthController
 	 *     "user": "",
 	 *     "token": ""
 	 * }
+	 * @param array $payload Request payload
 	 */
 	public function logout($payload)
 	{
@@ -847,6 +852,7 @@ class AuthController
 	 *     "token_type": "Bearer",
 	 *     "message": "please use this new token"
 	 * }
+	 * @param array $payload Request payload
 	 */
 	public function device($payload = null)
 	{
@@ -1237,6 +1243,7 @@ class AuthController
 	 * return entity for that login
 	 *
 	 * @return  [type]  [return description]
+	 * @param string $login Dolibarr login
 	 */
 	private function _findEntityForUser($login)
 	{
@@ -1341,6 +1348,7 @@ class AuthController
 	 * 2. User-Agent hash (fallback)
 	 *
 	 * @return string 16-character salt for key derivation
+	 * @param string $device_uuid Device UUID, empty when unknown
 	 */
 	private static function _getSalt2($device_uuid = '')
 	{
@@ -1426,6 +1434,7 @@ class AuthController
 
 	/**
 	 * Create a new token family for tracking refresh chain
+	 * @param int $user_id Dolibarr user id
 	 */
 	private function _createTokenFamily($user_id)
 	{
@@ -1457,6 +1466,7 @@ class AuthController
 	 * @param   String 	$device_uuid device uuid (in case of previous is null and we don't want to use http header value)
 	 *
 	 * @return  array               two token (access & refresh)
+	 * @param int $refresh_count Number of refreshes already done in the family
 	 */
 	private function _generateTokenPair($element, $element_id, $user_id, $login, $entity, $family_id, $device_id, $device_uuid = '', $refresh_count = 0)
 	{
@@ -1515,6 +1525,7 @@ class AuthController
 	 * @param string|null $device_uuid  Optional device UUID for additional identification
 	 *
 	 * @return string|null The generated token in format "rowid|jwt_token", or null on failure
+	 * @param int $refresh_count Number of refreshes already done in the family
 	 */
 	private function _generateToken($element, $element_id, $user_id, $login, $entity, $token_type, $lifetime, $family_id, $device_id,  $device_uuid = null, $refresh_count = 0)
 	{
@@ -1602,6 +1613,8 @@ class AuthController
 
 	/**
 	 * Check token family validity (detect replay attacks)
+	 * @param string $family_id Token family identifier
+	 * @param int $user_id Dolibarr user id
 	 */
 	private function _checkTokenFamily($family_id, $user_id)
 	{
@@ -1632,6 +1645,8 @@ class AuthController
 
 	/**
 	 * Update token family after successful refresh
+	 * @param string $family_id Token family identifier
+	 * @param int $new_count New refresh counter
 	 */
 	private function _updateTokenFamily($family_id, $new_count)
 	{
@@ -1890,6 +1905,10 @@ class AuthController
 		return self::_revokeTokenFamily($familyId, 'refresh_token_reuse');
 	}
 
+	/**
+	 * @param string $family_id Token family identifier
+	 * @param string $reason Revocation reason stored on the tokens
+	 */
 	private static function _revokeTokenFamily($family_id, $reason = 'family_revoked')
 	{
 		global $db;
@@ -1934,6 +1953,8 @@ class AuthController
 
 	/**
 	 * Revoke single token
+	 * @param int $token_id Token row id
+	 * @param string $reason Revocation reason stored on the token
 	 */
 	private function _revokeToken($token_id, $reason = 'manual')
 	{
@@ -2085,6 +2106,9 @@ class AuthController
 	 * search the name of a device
 	 *
 	 * @return  int     <= 0 in error, > 0 : rowid on success
+	 * @param int|null $id Device row id
+	 * @param string|null $uuid Device UUID
+	 * @param int|null $userId Owning user id
 	 */
 	public static function getDeviceName($id = null, $uuid = null, $userId = null)
 	{
@@ -2168,6 +2192,10 @@ class AuthController
 	}
 
 
+	/**
+	 * @param int $user_id Dolibarr user id
+	 * @param string $device_uuid Device UUID, empty when unknown
+	 */
 	private function _createDeviceIdIfNeeded($user_id, $device_uuid = '')
 	{
 		global $db, $user, $conf;

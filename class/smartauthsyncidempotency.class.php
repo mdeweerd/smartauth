@@ -37,6 +37,9 @@ class SmartAuthSyncIdempotency
      */
     private $db;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct($db)
     {
         $this->db = $db;

@@ -29,6 +29,7 @@ class dmMulticurrency extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'MultiCurrency';
 

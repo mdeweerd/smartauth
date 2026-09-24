@@ -55,6 +55,9 @@ class RegisterController
      */
     private $service;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct($db, ?RegistrationService $service = null)
     {
         $this->db = $db;

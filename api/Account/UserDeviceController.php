@@ -55,6 +55,9 @@ class UserDeviceController
      */
     private $injectedRepo;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct($db = null, ?SmartAuthUserDevice $repo = null)
     {
         $this->injectedDb = $db;
@@ -63,6 +66,7 @@ class UserDeviceController
 
     /**
      * @api {get} /account/user-devices List logical devices of the authenticated user
+     * @param array $payload Request payload
      */
     public function index($payload)
     {
@@ -102,6 +106,7 @@ class UserDeviceController
      * default derived from `icon` (phone -> mobile, tablet -> tablet,
      * laptop/desktop -> desktop). An explicit but unrecognized value
      * yields a 400 rather than a silent fallback.
+     * @param array $payload Request payload
      */
     public function create($payload)
     {
@@ -167,6 +172,7 @@ class UserDeviceController
 
     /**
      * @api {post} /account/user-devices/{id}/link Attach the current JWT device to an existing user_device
+     * @param array $payload Request payload
      */
     public function link($payload)
     {
@@ -215,6 +221,7 @@ class UserDeviceController
 
     /**
      * @api {post} /account/user-devices/{id}/rename
+     * @param array $payload Request payload
      */
     public function rename($payload)
     {
@@ -275,6 +282,7 @@ class UserDeviceController
      * set" state). Anything else not in the allowed list -> 400.
      * Scoped to the authenticated user; a device that belongs to
      * another user 404s.
+     * @param array $payload Request payload
      */
     public function setViewportMode($payload)
     {
@@ -341,6 +349,7 @@ class UserDeviceController
      * device) is not an error: there is nothing to record, so 200 with
      * recorded=false. The device picker creates that parent moments
      * later and the client reports again.
+     * @param array $payload Request payload
      */
     public function setInstallState($payload)
     {
@@ -406,6 +415,7 @@ class UserDeviceController
      * itself revoked. The currently-authenticated session is therefore
      * killed too if the caller asks to revoke the device it is logged in
      * from. That is the expected behaviour ("I lost my phone").
+     * @param array $payload Request payload
      */
     public function revoke($payload)
     {
@@ -469,6 +479,9 @@ class UserDeviceController
             'icon' => (string) $row['icon'],
             'viewport_mode' => $row['viewport_mode'] ?? null,
             'install_mode' => $row['install_mode'] ?? null,
+            /**
+             * @param array $payload Request payload
+             */
             'date_installed' => $row['date_installed'] ?? null,
             'date_creation' => $row['date_creation'],
             'date_lastseen' => $row['date_lastseen'],
@@ -476,6 +489,9 @@ class UserDeviceController
         ];
     }
 
+    /**
+     * @param array $payload Request payload
+     */
     private function resolveUserId($payload): int
     {
         if (!is_array($payload)) {

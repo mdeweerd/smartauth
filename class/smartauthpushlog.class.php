@@ -85,21 +85,35 @@ class SmartAuthPushLog extends CommonObject
 		'tms' => array('type'=>'timestamp', 'label'=>'DateModification', 'enabled'=>'1', 'position'=>500, 'notnull'=>0, 'visible'=>0),
 	);
 
+	/** @var int */
 	public $rowid;
 	public $date_creation;
+	/** @var string */
 	public $subject_type;
+	/** @var int */
 	public $fk_user;
+	/** @var int */
 	public $fk_societe_account;
+	/** @var int */
 	public $fk_adherent;
 	public $entity;
+	/** @var string */
 	public $notification_type;
+	/** @var string */
 	public $notification_title;
+	/** @var string */
 	public $notification_body;
+	/** @var string */
 	public $notification_data;
+	/** @var int */
 	public $http_status;
+	/** @var int */
 	public $success;
+	/** @var string */
 	public $error_message;
+	/** @var int */
 	public $fk_subscription;
+	/** @var int|string */
 	public $tms;
 
 	/**

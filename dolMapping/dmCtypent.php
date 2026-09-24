@@ -29,6 +29,7 @@ class dmCtypent extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'Ctypent';
 

@@ -26,6 +26,7 @@ class dmProduct extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Product';
 	protected $parentTableElementToUseForExtraFields = 'product';
@@ -123,6 +124,7 @@ class dmProduct extends dmBase
 	 * Map a Dolibarr product type int to the front-side string alias.
 	 * Unknown ints fall back to TYPE_PRODUCT (safer default than a null
 	 * that would surface as a missing field on the wire).
+	 * @param int|string $doliType Dolibarr product type
 	 */
 	public static function mapTypeToFront($doliType): string
 	{
@@ -139,6 +141,7 @@ class dmProduct extends dmBase
 	 * Inverse of mapTypeToFront(). Accepts the canonical string alias OR
 	 * the raw int / numeric string so the import path is forgiving with
 	 * older clients that still send the Dolibarr int.
+	 * @param string $frontType Front-side product type
 	 */
 	public static function mapTypeFromFront($frontType): int
 	{
@@ -156,6 +159,8 @@ class dmProduct extends dmBase
 	 * exportMappedData() hook: convert the Dolibarr int type to its front
 	 * string alias. Invoked automatically by dmTrait::exportMappedData()
 	 * when the 'type' field is published.
+	 * @param object $obj Dolibarr product
+	 * @param mixed $doliVal Raw type value
 	 */
 	public function fieldFilterValueType($obj, $doliVal): string
 	{

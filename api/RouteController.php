@@ -841,6 +841,7 @@ class RouteController
 	 * @param  \DoliDB   $db
 	 * @param  string|int $familyId
 	 * @return bool
+	 * @param string $saltMarker Marker written in place of the salt
 	 */
 	private static function revokeTokenFamily($db, $familyId, $saltMarker = 'subject_disabled')
 	{
@@ -1051,6 +1052,7 @@ class RouteController
 	 * @param   array|null  $oauthContext       OAuth2 context (client_id, scopes, grant_type) or null
 	 *
 	 * @return  void                            Outputs JSON and exits
+	 * @param array $routeParams Parameters captured from the route pattern
 	 */
 	private static function executeAction($targetClass, $redirectFunction, $data, $user, $entity, $token_id, $buyer, $family_id, $device_id, $oauthContext = null, $routeParams = array())
 	{

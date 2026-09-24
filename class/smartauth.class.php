@@ -34,8 +34,11 @@ require_once 'smartauthdevices.class.php';
  */
 class SmartAuth extends CommonObject
 {
+	/** @var int */
 	public $socid;
+	/** @var string[] */
 	public $labelStatusShort;
+	/** @var string[] */
 	public $labelStatus;
 	public $output;
 	public $user_validation;
@@ -84,6 +87,7 @@ class SmartAuth extends CommonObject
 	public const STATUS_DISABLED = 10;
 
 	//cache
+	/** @var array<string, string> */
 	private $_appNameUIDCache = [];
 
 	/**
@@ -160,21 +164,36 @@ class SmartAuth extends CommonObject
 		// scope tokens to the creating entity. See the constructor.
 		'entity' => array('type' => 'integer', 'label' => 'Entity', 'enabled' => '1', 'position' => 3000, 'notnull' => 1, 'visible' => 0,),
 	);
+	/** @var int */
 	public $rowid;
+	/** @var string */
 	public $appuid;
+	/** @var string */
 	public $salt;
+	/** @var int */
 	public $refresh_count;
 	public $date_creation;
+	/** @var int|string */
 	public $date_lastused;
+	/** @var int|string */
 	public $date_eol;
+	/** @var int|string */
 	public $tms;
+	/** @var int */
 	public $fk_user_creat;
+	/** @var int */
 	public $fk_user_modif;
+	/** @var int */
 	public $fk_device_id;
+	/** @var int */
 	public $fk_authid; //id of auth element, it depends on auth_element value (user/societe_account)
+	/** @var string */
 	public $auth_element; //user or societe_account for the moment
+	/** @var string */
 	public $family_id;
+	/** @var string */
 	public $ip;
+	/** @var string */
 	public $token_type;
 	public $status;
 	public $entity;
@@ -1099,6 +1118,9 @@ class SmartAuth extends CommonObject
 		return $error;
 	}
 
+	/**
+	 * @param int $id Module row id
+	 */
 	public function getModuleName($id)
 	{
 		global $db;

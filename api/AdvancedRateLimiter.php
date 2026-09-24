@@ -29,6 +29,8 @@ class AdvancedRateLimiter extends RateLimiter
      * - 4-5 failures: 30 seconds
      * - 6-10 failures: 5 minutes
      * - 11+ failures: 1 hour
+     * @param string $identifier Caller identity, IP or user key
+     * @param string $action Rate-limited action name
      */
     public function checkLimitProgressive($identifier, $action)
     {

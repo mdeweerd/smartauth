@@ -68,6 +68,9 @@ class RegistrationService
      */
     private $emailSender;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct($db, ?callable $emailSender = null)
     {
         $this->db = $db;

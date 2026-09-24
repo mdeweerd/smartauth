@@ -31,6 +31,7 @@ class dmProposal extends dmBase
 	use dmTrait;
 	use dmLinesTrait;
 
+	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Propal';
 	protected $parentTableElementToUseForExtraFields = 'propal';

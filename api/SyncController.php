@@ -284,6 +284,7 @@ class SyncController
      * @apiSuccess {Boolean}  objects.module_enabled  Dolibarr module active
      * @apiSuccess {Object}   objects.rights    Per-action permission of the caller
      * @apiSuccess {String}   server_time       Current server timestamp
+     * @param array $payload Request payload
      */
     public function objects($payload)
     {
@@ -354,6 +355,7 @@ class SyncController
      *         "product": true
      *     }
      * }
+     * @param array $payload Request payload
      */
     public function register($payload)
     {
@@ -499,6 +501,7 @@ class SyncController
      *     "has_more": false,
      *     "server_time": "2025-01-19T10:30:00+00:00"
      * }
+     * @param array $payload Request payload
      */
     public function pull($payload)
     {
@@ -769,6 +772,7 @@ class SyncController
      * @apiSuccess {Object[]} errors Changes that failed
      * @apiSuccess {Object} id_mapping Mapping of temp_id to server_id for creates
      * @apiSuccess {String} server_time Current server timestamp
+     * @param array $payload Request payload
      */
     public function push($payload)
     {
@@ -971,6 +975,7 @@ class SyncController
      * @apiSuccess {Number} pending_conflicts Number of unresolved conflicts
      * @apiSuccess {String} server_time Current server time
      * @apiSuccess {Object} sync_scope Enabled sync types
+     * @param array $payload Request payload
      */
     public function status($payload)
     {
@@ -1021,6 +1026,7 @@ class SyncController
      * @apiQuery {String} client_uuid Client UUID
      *
      * @apiSuccess {Object[]} conflicts List of pending conflicts
+     * @param array $payload Request payload
      */
     public function conflicts($payload)
     {
@@ -1079,6 +1085,7 @@ class SyncController
      *
      * @apiSuccess {Boolean} success Whether resolution was applied
      * @apiSuccess {String} message Result message
+     * @param array $payload Request payload
      */
     public function resolveConflict($payload)
     {
@@ -1197,6 +1204,7 @@ class SyncController
 
     /**
      * Determine sync scope from request or defaults
+     * @param mixed $requested_scope Scope asked by the client, null when absent
      */
     private function determineSyncScope($requested_scope)
     {
@@ -1300,6 +1308,9 @@ class SyncController
      * items that adds ~1000 queries. Acceptable for the current scope;
      * a future optimisation could batch-fetch or feed the mapper a
      * fetched-like object directly from the raw row.
+     * @param object $obj Database row
+     * @param string $object_type Registry type key
+     * @param bool $withFiles Include the linked files list
      */
     private function formatObjectForSync($obj, $object_type, $withFiles = false)
     {
@@ -1577,6 +1588,8 @@ class SyncController
      *   - audit-trail forgery (datec, fk_user_creat, fk_user_modif)
      *   - password / authentication tampering (pass*, password*, salt, ...)
      *   - rowid spoofing
+     *
+     * @var string[]
      */
     private static $sensitiveFieldsDenylist = [
         'rowid', 'id', 'tms', 'datec', 'date_creation', 'date_modification',
@@ -1591,6 +1604,8 @@ class SyncController
      * Matches any property whose name starts with 'pass', equals 'password',
      * starts with 'salt', or equals 'api_key' / 'token'. Catches Dolibarr's
      * pass / pass_indatabase / pass_crypted / password / api_key conventions.
+     *
+     * @var string
      */
     private static $sensitiveFieldsDenylistRegex = '/^(pass|password|salt|api_key|token|secret)/i';
 
@@ -1606,6 +1621,8 @@ class SyncController
      *
      * If a hook-registered object_type exposes additional FKs, extend
      * this map or fall back to the legacy applyDataLegacy() path.
+     *
+     * @var array<string, mixed>
      */
     private static $fkValidationMap = [
         'fk_soc'         => 'societe',
@@ -1791,6 +1808,8 @@ class SyncController
      *
      * @param bool $extrafieldsApplied Out: true when at least one extrafield was set
      * @return string[] Names of rejected keys
+     * @param object $object Loaded Dolibarr object
+     * @param string $mapperClass Mapper class name
      */
     private function applyDataViaMapper($object, array $data, array $config, $mapperClass, &$extrafieldsApplied = false): array
     {
@@ -1941,6 +1960,7 @@ class SyncController
      * the 'options_' branch below.
      *
      * @return string[] Names of rejected keys
+     * @param object $object Loaded Dolibarr object
      */
     private function applyDataLegacy($object, array $data, array $config): array
     {
@@ -2212,6 +2232,9 @@ class SyncController
 
     /**
      * Process a CREATE operation
+     * @param array $config Registry entry of the object type
+     * @param array $data Fields sent by the client
+     * @param \User $user Acting Dolibarr user
      */
     private function processCreate($config, $data, $user)
     {
@@ -2245,6 +2268,12 @@ class SyncController
 
     /**
      * Process an UPDATE operation with conflict detection
+     * @param array $config Registry entry of the object type
+     * @param int $id Object row id
+     * @param array $data Fields sent by the client
+     * @param mixed $base_tms tms the client based its change on, null when absent
+     * @param int $client_id Sync client row id
+     * @param \User $user Acting Dolibarr user
      */
     private function processUpdate($config, $id, $data, $base_tms, $client_id, $user)
     {
@@ -2464,6 +2493,7 @@ class SyncController
 
     /**
      * Normalize value for comparison
+     * @param mixed $value Raw field value
      */
     private function normalizeValue($value)
     {
@@ -2556,6 +2586,10 @@ class SyncController
 
     /**
      * Process a DELETE operation
+     * @param array $config Registry entry of the object type
+     * @param int $id Object row id
+     * @param mixed $base_tms tms the client based its change on, null when absent
+     * @param \User $user Acting Dolibarr user
      */
     private function processDelete($config, $id, $base_tms, $user)
     {
@@ -2640,6 +2674,10 @@ class SyncController
 
     /**
      * Apply resolved conflict data to database
+     * @param array $config Registry entry of the object type
+     * @param int $id Object row id
+     * @param array $data Resolved fields to write
+     * @param \User $user Acting Dolibarr user
      */
     private function applyResolvedData($config, $id, $data, $user)
     {
@@ -2791,6 +2829,7 @@ class SyncController
 
     /**
      * Get object type from table name
+     * @param string $table SQL table name, prefix excluded
      */
     private function getObjectTypeFromTable($table)
     {
@@ -2804,6 +2843,7 @@ class SyncController
 
     /**
      * Update client's last sync timestamp
+     * @param int $client_id Sync client row id
      */
     private function updateClientSyncTimestamp($client_id)
     {
@@ -2816,6 +2856,11 @@ class SyncController
 
     /**
      * Log a sync event for audit
+     * @param int $client_id Sync client row id
+     * @param string $event_type register, pull or push
+     * @param string|null $table_name SQL table the event is about
+     * @param int|null $object_id Object row id the event is about
+     * @param mixed $event_data Extra payload stored as JSON
      */
     private function logSyncEvent($client_id, $event_type, $table_name = null, $object_id = null, $event_data = null)
     {

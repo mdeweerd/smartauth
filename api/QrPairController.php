@@ -69,6 +69,9 @@ class QrPairController
      */
     private $injectedAuth;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct(
         $db = null,
         ?SmartAuthQrPairing $repo = null,
@@ -91,6 +94,7 @@ class QrPairController
      *
      * @apiSuccess {String} claim_token Plain claim token (mobile must keep it)
      * @apiSuccess {String} status      Always 'claimed' on success
+     * @param array $payload Request payload
      */
     public function claim($payload)
     {
@@ -187,6 +191,7 @@ class QrPairController
      * @apiSuccess {String} [access_token] Present when status='consumed'
      * @apiSuccess {String} [refresh_token] Present when status='consumed'
      * @apiSuccess {Number} [expires_in]   Present when status='consumed'
+     * @param array $payload Request payload
      */
     public function poll($payload)
     {
@@ -282,6 +287,7 @@ class QrPairController
     /**
      * @param array<string,mixed> $row
      * @return array{0:array<string,mixed>,1:int}
+     * @param \DoliDB $db Database handle
      */
     private function issueTokensAndConsume($db, SmartAuthQrPairing $repo, array $row): array
     {
@@ -374,6 +380,9 @@ class QrPairController
         ];
     }
 
+    /**
+     * @param mixed $value Raw pairing id from the request
+     */
     private function normalisePairingId($value): ?string
     {
         if (!is_string($value)) {
@@ -392,9 +401,15 @@ class QrPairController
             return $this->injectedDb;
         }
         global $db;
+        /**
+         * @param \DoliDB $db Database handle
+         */
         return $db;
     }
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     private function resolveRepo($db): SmartAuthQrPairing
     {
         if ($this->injectedRepo !== null) {

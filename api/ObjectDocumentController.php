@@ -150,6 +150,7 @@ class ObjectDocumentController
      *     ],
      *     "server_time": "2026-02-18T14:00:00+00:00"
      * }
+     * @param array $payload Request payload
      */
     public function index($payload)
     {
@@ -260,6 +261,7 @@ class ObjectDocumentController
      * @apiSuccess {Number} filesize File size in bytes
      * @apiSuccess {String} content Base64-encoded file content
      * @apiSuccess {String} encoding Always "base64"
+     * @param array $payload Request payload
      */
     public function download($payload)
     {
@@ -316,6 +318,7 @@ class ObjectDocumentController
      * @apiDescription Downloads a document as binary stream.
      * More efficient for large files.
      * Supports both legacy path mode and share hash mode (see download endpoint).
+     * @param array $payload Request payload
      */
     public function downloadBinary($payload)
     {
@@ -1115,6 +1118,7 @@ class ObjectDocumentController
      * @apiSuccess {String} documents.type image|pdf|other
      * @apiSuccess {Number[]} unavailable_ids Object IDs no longer accessible (for cleanup)
      * @apiSuccess {Number} server_time Current server unix timestamp
+     * @param array $payload Request payload
      */
     public function batchIndex($payload)
     {
@@ -1267,6 +1271,7 @@ class ObjectDocumentController
      * @apiBody {Number} [max_file_size] Max individual file size in bytes (capped at server limit)
      *
      * @apiSuccess {File} ZIP archive containing manifest.json + files/{share}
+     * @param array $payload Request payload
      */
     public function bundle($payload)
     {

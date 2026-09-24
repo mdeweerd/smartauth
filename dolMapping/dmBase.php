@@ -33,6 +33,7 @@ abstract class dmBase
     // defaults/visibility, no collision) and left untouched on purpose.
     use dmTrait;
 
+    /** @var string 'object' for a business object, 'dict' for a dictionary */
     protected $type;
 
     /**
@@ -803,6 +804,11 @@ abstract class dmBase
         'fk_mode_reglement' => 'mode_reglement_id',
     ];
 
+    /**
+     * @param object    $object     Dolibarr object to write into
+     * @param \stdClass $sanitized  Output of importMappedData(), already
+     *                              filtered by the allowlist
+     */
     public function applyImportedFields($object, $sanitized)
     {
         foreach (get_object_vars($sanitized) as $field => $value) {

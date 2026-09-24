@@ -32,6 +32,7 @@ class dmReception extends dmBase
 	use dmTrait;
 	use dmLinesTrait;
 
+	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Reception';
 

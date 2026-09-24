@@ -57,6 +57,7 @@ class dmProject extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Project';
 
@@ -96,6 +97,7 @@ class dmProject extends dmBase
 	// the front FkPicker (fk_projet lookups inside documents) shows a readable
 	// entry, and the legacy front `label` key stays populated. Not in
 	// listOfPublishedFields -> never appears in the column catalog / describe.
+	/** @var array<string, string> */
 	protected $listOfDerivedFields = [
 		'label' => 'label',
 	];

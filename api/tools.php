@@ -33,6 +33,10 @@ class JsonReplyEmittedError extends \Error
 {
 }
 
+/**
+ * @param mixed $message Body to encode as JSON
+ * @param int $code HTTP status code
+ */
 function json_reply($message, $code)
 {
 	// Trace every reply with its HTTP status AND the exact caller (file:line +

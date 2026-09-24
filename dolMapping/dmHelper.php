@@ -23,6 +23,7 @@ namespace SmartAuth\DolibarrMapping;
 
 class dmHelper
 {
+	/** @var array<string, mixed> */
 	private $listOfForeignKeys = [];
 
 	/** @var int Maximum depth for FK resolution to prevent infinite recursion */
@@ -32,6 +33,7 @@ class dmHelper
 	private static $fkRecursionDepth = 0;
 
 	//dolibarr < - > application mapping for main attributes
+	/** @var array<string, mixed> */
 	private $_mappingAttributes = [
 		'name' 				=> 'name',
 		'type' 				=> 'type',
@@ -63,6 +65,7 @@ class dmHelper
 	];
 
 	//dolibarr < - > application mapping for extrafields attributes
+	/** @var array<string, mixed> */
 	private $_mappingExtrafieldsAttributes = [
 		'type' 				=> 'type',
 		'label' 			=> 'label',
@@ -94,6 +97,7 @@ class dmHelper
 	];
 
 	// smartmaker add new soft of objects type : photo, audio, video, files and signs
+	/** @var array<string, mixed> */
 	public $smartNewObjectsTypes = ['smartphoto_' => 'photos', 'smartaudio_' => 'audios', 'smartvideo_' => 'videos', 'smartfile_' => 'files', 'smartsignature_' => 'signature'];
 
 
@@ -632,6 +636,9 @@ class dmHelper
 	/**
 	 * get cache value for $key
 	 * @return  [type]            [return description]
+	 * @param string $key Cache bucket name
+	 * @param string $property Key inside the bucket
+	 * @param mixed $default Value returned when the key is absent
 	 */
 	private function _getCacheValue($key, $property, $default)
 	{

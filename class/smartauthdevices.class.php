@@ -127,14 +127,21 @@ class SmartAuthDevices extends \CommonObject
 		'status' => array('type' => 'integer', 'label' => 'Status', 'enabled' => '1', 'position' => 2000, 'notnull' => 1, 'visible' => 1, 'index' => 1, 'arrayofkeyval' => array('0' => 'Brouillon', '1' => 'Valid&eacute;', '9' => 'Annul&eacute;'), 'validate' => '1',),
 		'entity' => array('type' => 'integer', 'label' => 'Entity', 'enabled' => '1', 'position' => 3000, 'notnull' => 1, 'visible' => 0,),
 	);
+	/** @var int */
 	public $rowid;
 	public $ref;
+	/** @var string */
 	public $label;
+	/** @var string */
 	public $uuid;
+	/** @var string */
 	public $description;
 	public $date_creation;
+	/** @var int|string */
 	public $tms;
+	/** @var int */
 	public $fk_user_creat;
+	/** @var int */
 	public $fk_user_modif;
 	public $status;
 	public $entity;
@@ -243,6 +250,7 @@ class SmartAuthDevices extends \CommonObject
 	 * @param int    $id   Id object
 	 * @param string $ref  Ref
 	 * @return int         <0 if KO, 0 if not found, >0 if OK
+	 * @param string|null $uuid Device UUID to look up
 	 */
 	public function fetch($id, $ref = null, $uuid = null)
 	{

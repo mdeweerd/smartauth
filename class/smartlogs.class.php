@@ -37,7 +37,9 @@ class SmartLogs extends CommonObject
 {
 
 	public $output;
+	/** @var string[] */
 	public $labelStatusShort;
+	/** @var string[] */
 	public $labelStatus;
 	public $oldref;
 	public $user_creation_id;
@@ -142,20 +144,34 @@ class SmartLogs extends CommonObject
 		'referer' => array('type'=>'varchar(255)', 'label'=>'refered', 'enabled'=>'1', 'position'=>120, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
 		'tms' => array('type'=>'timestamp', 'label'=>'DateHour', 'enabled'=>'1', 'position'=>2, 'notnull'=>0, 'visible'=>2,),
 	);
+	/** @var int */
 	public $rowid;
+	/** @var string */
 	public $appuid;
+	/** @var int */
 	public $fk_key;
 	public $entity;
+	/** @var string */
 	public $dol_element;
+	/** @var string */
 	public $ip;
+	/** @var string */
 	public $method;
+	/** @var int */
 	public $http_status;
+	/** @var int */
 	public $bytes_sent;
+	/** @var string */
 	public $content_type;
+	/** @var string */
 	public $url_requested;
+	/** @var string */
 	public $user_agent;
+	/** @var int */
 	public $fk_device_id;
+	/** @var string */
 	public $referer;
+	/** @var int|string */
 	public $tms;
 	// END MODULEBUILDER PROPERTIES
 

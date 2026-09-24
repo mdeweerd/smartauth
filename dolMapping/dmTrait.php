@@ -27,12 +27,22 @@ require_once DOL_DOCUMENT_ROOT . '/ecm/class/ecmfiles.class.php';
 
 trait dmTrait
 {
+	/** @var dmHelper Shared mapping helper */
 	private $_dolmapping;
+
+	/** @var string Mapper class name, without the namespace */
 	private $_dolmapclassname;
+
+	/** @var string Name of the Dolibarr class this mapper wraps */
 	private $_dolobjectclassname;
+
+	/** @var \DoliDB Database handle */
 	private $_db;
 
+	/** @var array<string, mixed> Foreign keys resolved for the current export */
 	private $listOfForeignKeys = [];
+
+	/** @var \stdClass|null Cached object description, built once per instance */
 	private $_cacheDesc;
 
 	/** @var bool Whether to include full linked files list in export */
@@ -62,6 +72,8 @@ trait dmTrait
 	/**
 	 * Mapping from Dolibarr element to category type(s)
 	 * Some elements can have multiple category types (e.g. societe can be customer and/or supplier)
+	 *
+	 * @var array<string, string[]>
 	 */
 	private static $MAP_ELEMENT_TO_CATEGORY_TYPE = [
 		'product'       => ['product'],
@@ -237,7 +249,7 @@ trait dmTrait
 				// dol_syslog("[SmartAuth] ".get_class($this) . " _objectDesc : do not call propertiesFilter for that extrafield");
 				continue;
 			}
-			if (isset($this->_dolmapping) && !empty($this->_dolmapping)) {
+			if (isset($this->_dolmapping)) {
 				// dol_syslog("[SmartAuth] ".get_class($this) . " _objectDesc : call propertiesFilter ...");
 
 				// Get field definition from $fields array or generate from property
@@ -339,8 +351,10 @@ trait dmTrait
 	 * Some Dolibarr classes don't declare all their fields in the $fields array,
 	 * but the fields exist as object properties. This method handles both cases.
 	 *
-	 * @param   object  $doliObject  Dolibarr object instance
-	 * @param   string  $fieldName   Field name to look up
+	 * @param   object  $doliObject           Dolibarr object instance
+	 * @param   string  $fieldName            Field name to look up
+	 * @param   bool    $applyNameHeuristics  Guess a type from the field name when
+	 *                                        the class declares none
 	 *
 	 * @return  array|null  Field definition array or null if field doesn't exist
 	 */

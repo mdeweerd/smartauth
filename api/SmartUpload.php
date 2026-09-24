@@ -352,6 +352,8 @@ class SmartUpload
     /**
      * Detect MIME from disk content. Prefers finfo when available, falls
      * back to Dolibarr's dol_mimetype on the filename.
+     * @param string $path Absolute path of the stored file
+     * @param string $filename Original file name
      */
     private static function detectMime($path, $filename)
     {
@@ -376,6 +378,7 @@ class SmartUpload
 
     /**
      * Resolve max upload size, with config override.
+     * @param array $options Call options
      */
     private static function resolveMaxBytes($options)
     {
@@ -393,6 +396,7 @@ class SmartUpload
 
     /**
      * Resolve allowed MIME whitelist, with config override.
+     * @param array $options Call options
      */
     private static function resolveAllowedMime($options)
     {
@@ -413,6 +417,7 @@ class SmartUpload
 
     /**
      * Clamp a TTL into the supported [60s, MAX_TTL] range.
+     * @param int|null $ttl Requested TTL in seconds
      */
     private static function clampTtl($ttl)
     {
@@ -455,6 +460,8 @@ class SmartUpload
      * TODO-SECURITY-01). Each occurrence in the filename - including in
      * multi-extension shapes like "evil.php.jpg" - is rewritten to ".bin"
      * so a misconfigured webserver cannot execute the staged file.
+     *
+     * @var string[]
      */
     private static $executableExtensionDenylist = [
         'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'phps', 'phar',
@@ -484,6 +491,9 @@ class SmartUpload
         return self::sanitizeFilename($name);
     }
 
+    /**
+     * @param string $name Raw file name
+     */
     private static function sanitizeFilename($name)
     {
         if (function_exists('dol_sanitizeFileName')) {
@@ -539,6 +549,7 @@ class SmartUpload
 
     /**
      * Translate a PHP UPLOAD_ERR_* code into a human string.
+     * @param int $code PHP UPLOAD_ERR_* code
      */
     private static function translateUploadError($code)
     {

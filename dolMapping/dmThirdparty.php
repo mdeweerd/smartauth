@@ -30,6 +30,7 @@ class dmThirdparty extends dmBase
 {
 	use dmTrait;
 
+	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Societe';
 	protected $parentTableElementToUseForExtraFields = 'societe';
@@ -107,6 +108,7 @@ class dmThirdparty extends dmBase
 	//   logo          -> relative URL to the JWT binary route (full size)
 	//   logo_mini     -> relative URL to the JWT binary route (mini)
 	//   logo_data_url -> DEPRECATED inline base64 (will be removed in 2.2.0)
+	/** @var array<string, string> */
 	protected $listOfDerivedFields = [
 		'logo'          => 'logo',
 		'logo_mini'     => 'logo_mini',

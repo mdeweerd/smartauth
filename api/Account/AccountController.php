@@ -62,6 +62,9 @@ class AccountController
      */
     private $registrationService;
 
+    /**
+     * @param \DoliDB $db Database handle
+     */
     public function __construct(
         $db,
         ?AccountService $accountService = null,
