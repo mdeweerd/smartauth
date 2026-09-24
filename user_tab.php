@@ -207,7 +207,7 @@ if (empty($reshook)) {
 // Handle revoke action. Token ops are delegated to SmartAuthUserTokenAdmin so
 // they stay testable in isolation; the page only maps the result to a message.
 if ($action == 'revoke' && $permtoedit) {
-	$token_id = GETPOST('token_id', 'int');
+	$token_id = (int) GETPOST('token_id', 'int');
 
 	if ($token_id > 0) {
 		$tokenAdmin = new SmartAuthUserTokenAdmin($db);
@@ -227,7 +227,7 @@ if ($action == 'revoke' && $permtoedit) {
 // Handle delete action -- a REAL row delete, distinct from "revoke" which only
 // flips status to STATUS_REVOKED (disable). Same ownership check as revoke.
 if ($action == 'delete_token' && $permtoedit) {
-	$token_id = GETPOST('token_id', 'int');
+	$token_id = (int) GETPOST('token_id', 'int');
 
 	if ($token_id > 0) {
 		$tokenAdmin = new SmartAuthUserTokenAdmin($db);
@@ -261,7 +261,7 @@ if (in_array($action, array('masstokenrevoke', 'masstokendelete'), true) && $per
 
 // Handle rename device action
 if ($action == 'rename' && $permtoedit) {
-	$token_id = GETPOST('token_id', 'int');
+	$token_id = (int) GETPOST('token_id', 'int');
 	$device_label = GETPOST('device_label', 'restricthtml');
 
 	if ($token_id > 0) {

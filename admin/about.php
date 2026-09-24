@@ -73,7 +73,7 @@ $backtopage = GETPOST('backtopage', 'alpha');
  */
 
 if ($action == 'send_feedback') {
-	$rating = GETPOST('rating', 'int');
+	$rating = (int) GETPOST('rating', 'int');
 	$feedback = GETPOST('feedback', 'restricthtml');
 	$email = GETPOST('email', 'email');
 

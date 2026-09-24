@@ -991,8 +991,15 @@ class AuthController
 	 *     family_id: int,
 	 *     device_id: int,
 	 *     refresh_count: int,
-	 *     exp: int
+	 *     exp: int,
+	 *     jti?: string,
+	 *     socid?: int,
+	 *     sub?: string
 	 * }|null Decoded token payload object with user info, or null on failure (calls json_reply on error)
+	 *
+	 * The last three are optional: _generateToken() does not emit them. jti
+	 * comes with the anti-replay claims, socid with the thirdparty tokens
+	 * obapi issues, sub from the OAuth2 side. Every reader guards them.
 	 */
 	public static function check()
 	{
@@ -2283,8 +2290,15 @@ class AuthController
 	 *     family_id: int,
 	 *     device_id: int,
 	 *     refresh_count: int,
-	 *     exp: int
+	 *     exp: int,
+	 *     jti?: string,
+	 *     socid?: int,
+	 *     sub?: string
 	 * }|null Decoded token payload object with user info, or null on failure (calls json_reply on error)
+	 *
+	 * The last three are optional: _generateToken() does not emit them. jti
+	 * comes with the anti-replay claims, socid with the thirdparty tokens
+	 * obapi issues, sub from the OAuth2 side. Every reader guards them.
 	 */
 	private static function _decodeJWT($token, $checktype)
 	{

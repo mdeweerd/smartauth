@@ -177,9 +177,9 @@ if ($action == 'test_connection') {
 if ($action == 'update') {
 	$oauthEnabled = GETPOST('oauth_enabled', 'int') ? 1 : 0;
 	$oauthIssuer = GETPOST('oauth_issuer', 'alphanohtml');
-	$accessTtl = GETPOST('access_ttl', 'int');
-	$refreshTtl = GETPOST('refresh_ttl', 'int');
-	$codeTtl = GETPOST('code_ttl', 'int');
+	$accessTtl = (int) GETPOST('access_ttl', 'int');
+	$refreshTtl = (int) GETPOST('refresh_ttl', 'int');
+	$codeTtl = (int) GETPOST('code_ttl', 'int');
 	$requirePkce = GETPOST('require_pkce', 'int') ? 1 : 0;
 	$consentRemember = GETPOST('consent_remember', 'int') ? 1 : 0;
 
