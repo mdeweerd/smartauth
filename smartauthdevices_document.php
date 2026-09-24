@@ -92,7 +92,7 @@ $ref = GETPOST('ref', 'alpha');
 $limit = (int) (GETPOST('limit', 'int') ? GETPOST('limit', 'int') : $conf->liste_limit);
 $sortfield = GETPOST('sortfield', 'aZ09comma');
 $sortorder = GETPOST('sortorder', 'aZ09comma');
-$page = (int) (GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : GETPOST("page", 'int'));
+$page = (int) (GETPOSTISSET('pageplusone') ? ((int) GETPOST('pageplusone') - 1) : GETPOST("page", 'int'));
 if (empty($page) || $page == -1) {
 	$page = 0;
 }     // If $page is not defined, or '' or -1
