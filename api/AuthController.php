@@ -1269,9 +1269,9 @@ class AuthController
 	/**
 	 * fetch a dolibarr user and load its rights
 	 *
-	 * @param   \User|null  current dolibarr user
+	 * @param   \User|null  $u  current dolibarr user, a fresh one when null
 	 *
-	 * @return  \User    	dolibarr user
+	 * @return  \User           dolibarr user
 	 */
 	private function _FetchUserWithRights($u = null)
 	{
@@ -2232,9 +2232,9 @@ class AuthController
 	 * get all devices for a user, then user can choose his device or
 	 * give a name to the new one
 	 *
-	 * @param   [type]  $user_id  [$user_id description]
+	 * @param   int  $user_id  dolibarr user the devices belong to
 	 *
-	 * @return  [type]            [return description]
+	 * @return  array          one entry per known device of that user
 	 */
 	private function _getAllDevicesForUser($user_id)
 	{

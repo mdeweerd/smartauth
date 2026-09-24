@@ -584,9 +584,9 @@ trait dmTrait
 	/**
 	 * export object data mapped thanks to _listOfPublishedFields
 	 *
-	 * @param   [type]  $obj  [$obj description]
+	 * @param   object  $obj  Dolibarr object to export
 	 *
-	 * @return  stdClass       object
+	 * @return  \stdClass     mapped object
 	 */
 	public function exportMappedData($obj)
 	{
@@ -765,10 +765,10 @@ trait dmTrait
 	 * and definition is 'options'=>array('c_actioncomm:libelle:id'=>null)
 	 * so we have to get values ...
 	 *
-	 * @param   [type]  $name   [$name description]
-	 * @param   [type]  $objectid  [$objectid description]
+	 * @param   string  $name      Dolibarr side field name, 'options_' prefix included
+	 * @param   mixed   $objectid  Raw extrafield value, a linked object id for link types
 	 *
-	 * @return  [type]          [return description]
+	 * @return  mixed              Resolved value, an array for a multi-valued link
 	 */
 	public function exportExtrafieldData($name, $objectid)
 	{
@@ -1036,10 +1036,10 @@ trait dmTrait
 	 * fk_soc is a int so we get Societe object
 	 * in bief : follow foreign keys and grab data
 	 *
-	 * @param   [type]  $name   [$name description]
-	 * @param   [type]  $objectid  [$objectid description]
+	 * @param   string  $name      Dolibarr side field name
+	 * @param   mixed   $objectid  Raw field value, a foreign key for a linked object
 	 *
-	 * @return  [type]          [return description]
+	 * @return  mixed              Nested mapped object, or the raw value when it is not a link
 	 */
 	public function exportData($name, $objectid)
 	{
@@ -1310,7 +1310,7 @@ trait dmTrait
 	 * @param   bool $relativepath   if true return only the last part relative to DOL_DATA_ROOT
 	 * 								 if false, return full file path with /home/server/www/ part
 	 *
-	 * @return  array           file path, element
+	 * @return  array|null      file path and element, null when the object carries no element
 	 */
 	public function getStoragePath($object, $relativepath = true)
 	{
@@ -1331,6 +1331,7 @@ trait dmTrait
 		}
 
 		if (empty($elementpath)) {
+			dol_syslog('[SmartAuth] dmTrait::getStoragePath - no element on ' . get_class($object) . ', cannot resolve a storage path', LOG_ERR);
 			return null;
 		}
 
@@ -1354,15 +1355,25 @@ trait dmTrait
 	/**
 	 * photo is stored as varchar dolibarr side (file name) but app need a base64 encoded data
 	 *
-	 * @param   [type]  $societe  [dolibarr $societe]
+	 * @param   \CommonObject $object    dolibarr object carrying the photo extrafield
+	 * @param   string        $doliside  extrafield key inside $object->array_options
 	 *
-	 * @return  [type]        [return description]
+	 * @return  \stdClass|null           photo descriptor, ECM metadata when available,
+	 *                                   null when the object has no storage path
 	 */
 	public function fieldFilterValueSmartPhoto($object, $doliside)
 	{
 		global $conf, $db;
 		// dol_syslog("[SmartAuth] dmHelper : call for fieldFilterValueSmartPhoto for $doliside"); // . json_encode($object));
-		list($dir, $element) = $this->getStoragePath($object);
+		// getStoragePath() returns null for an object carrying no element:
+		// destructuring that directly yielded two nulls and a path rooted at
+		// "/", then an ECM lookup on it, instead of saying what went wrong.
+		$storage = $this->getStoragePath($object);
+		if ($storage === null) {
+			dol_syslog('[SmartAuth] dmTrait::fieldFilterValueSmartPhoto - no storage path for ' . get_class($object) . ' id=' . ($object->id ?? '?') . ', photo ' . $doliside . ' left empty', LOG_ERR);
+			return null;
+		}
+		list($dir, $element) = $storage;
 		// dol_syslog("[SmartAuth] dmHelper : call for fieldFilterValueSmartPhoto dir=$dir");
 
 		$img = $dir . "/" . dol_sanitizeFileName($object->array_options[$doliside]);

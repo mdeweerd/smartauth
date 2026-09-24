@@ -259,9 +259,9 @@ class dmThirdparty extends dmBase
 	/**
 	 * return mini logo file
 	 *
-	 * @param   [type]  $logoFileName  [$logoFileName description]
+	 * @param   string  $logoFileName  logo file name
 	 *
-	 * @return  [type]                 [return description]
+	 * @return  string                 same name with the mini suffix
 	 */
 	private function _miniLogoFileName($logoFileName)
 	{

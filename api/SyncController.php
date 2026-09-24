@@ -2758,7 +2758,7 @@ class SyncController
      *
      * @param object $object Loaded Dolibarr business object
      * @param User   $user   Acting Dolibarr user
-     * @return int|int<0,negative> delete() return value
+     * @return int delete() return value, <= 0 on failure
      */
     private function callDeleteMethod($object, $user)
     {

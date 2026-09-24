@@ -100,9 +100,9 @@ class dmHelper
 	/**
 	 * Filter attribute type integer
 	 *
-	 * @param   [type]  $str  [$str description]
+	 * @param   string  $str  dolibarr "type" string, "integer:Class:path" form included
 	 *
-	 * @return  array        [return description]
+	 * @return  array         filtered attribute descriptor
 	 */
 	private function _customFilterAttributeTypeInteger($str)
 	{
@@ -246,9 +246,9 @@ class dmHelper
 	/**
 	 * Filter attribute type list of selection
 	 *
-	 * @param   [type]  $str  [$str description]
+	 * @param   mixed  $arr  raw dolibarr option list, only arrays carry options
 	 *
-	 * @return  array        [return description]
+	 * @return  array        filtered attribute descriptor
 	 */
 	private function _customFilterAttributeOptions($arr)
 	{
@@ -275,9 +275,9 @@ class dmHelper
 	 *     varchar(30)
 	 *     ...
 	 *
-	 * @param   [type]  $str  dolibarr "type" string
+	 * @param   string  $str  dolibarr "type" string
 	 *
-	 * @return  array        [return description]
+	 * @return  array         filtered attribute descriptor
 	 */
 	private function _customFilterAttributeType($str)
 	{
@@ -359,9 +359,9 @@ class dmHelper
 	 *	5=Visible on list and view only (not create/not update).
 	 *	Using a negative value means field is not shown by default on list but can be selected for viewing)
 	 *
-	 * @param   [type]  $val  [$val description]
+	 * @param   mixed  $val  the raw dolibarr visibility code (0..5 or negative)
 	 *
-	 * @return  array        [return description]
+	 * @return  array        ['visible' => [...contexts]]
 	 */
 	public function _customFilterAttributeVisible($val)
 	{
@@ -417,11 +417,12 @@ class dmHelper
 	 * filter all dolibarr properties to make beautifull objects
 	 * definitions for smart app
 	 *
-	 * @param   [type]  $input     input data
-	 * @param   [type]  $dolikey   key name "dolibarr side"
-	 * @param   [type]  $frontkey  key name "front / react side"
+	 * @param   array        $input           dolibarr field definition
+	 * @param   string|null  $dolikey         key name "dolibarr side"
+	 * @param   string|null  $frontkey        key name "front / react side"
+	 * @param   array|null   $parentOverride  parent field definitions overriding $input
 	 *
-	 * @return  array             [return description]
+	 * @return  array                         filtered definition for the front
 	 */
 	public function propertiesFilter($input, $dolikey = null, $frontkey = null, $parentOverride = null)
 	{
@@ -525,9 +526,12 @@ class dmHelper
 	 * filter all dolibarr extrafields to make beautifull objects front side
 	 * definitions for smart app
 	 *
-	 * @param   [type]  $array  [$array description]
+	 * @param   string        $objectElement  dolibarr element owning the extrafields
+	 * @param   string        $dolikey        key name "dolibarr side"
+	 * @param   string        $frontkey       key name "front / react side"
+	 * @param   \ExtraFields  $extrafields    loaded extrafield definitions
 	 *
-	 * @return  array          [return description]
+	 * @return  array                         filtered definition for the front
 	 */
 	public function extrafieldsFilter($objectElement, $dolikey, $frontkey, $extrafields)
 	{
@@ -641,9 +645,9 @@ class dmHelper
 	/**
 	 * set values to cache object
 	 *
-	 * @param   [type]  $maxWidth   [$maxWidth description]
-	 * @param   [type]  $maxHeight  [$maxHeight description]
-	 * @param   [type]  $quality    [$quality description]
+	 * @param   int  $maxWidth   max width in pixels
+	 * @param   int  $maxHeight  max height in pixels, -1 to keep the ratio
+	 * @param   int  $quality    jpeg quality, 0 to 100
 	 *
 	 * @return  void
 	 */
