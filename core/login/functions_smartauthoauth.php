@@ -207,10 +207,16 @@ function smartauth_handle_callback($db, $conf, $entity)
         return false;
     }
 
-    // Check entity access if multi-entity is enabled
+    // Check entity access if multi-entity is enabled.
+    //
+    // This used to call $user->getListOfEntities(), a method no version of
+    // Dolibarr defines: reaching this branch raised "Call to undefined method"
+    // and broke the whole SSO login instead of rejecting one entity. The check
+    // now follows the rule the rest of Dolibarr applies, entity IN (0, current):
+    // entity 0 is the shared/superadmin scope, anything else must match.
     if (isModEnabled('multicompany')) {
-        if ($entity > 0 && !in_array($entity, $user->getListOfEntities())) {
-            dol_syslog("[SmartAuth] OAuth: User " . $userinfo['sub'] . " has no access to entity " . $entity, LOG_WARNING);
+        if (!smartauth_user_can_access_entity($user, $entity)) {
+            dol_syslog("[SmartAuth] OAuth: User " . $userinfo['sub'] . " belongs to entity " . ((int) $user->entity) . ", no access to entity " . $entity, LOG_WARNING);
             smartauth_clear_session();
             return false;
         }
@@ -231,6 +237,34 @@ function smartauth_handle_callback($db, $conf, $entity)
     dol_syslog("[SmartAuth] OAuth: User " . $user->login . " (ID: " . $user->id . ") authenticated successfully", LOG_INFO);
 
     return $user;
+}
+
+/**
+ * Whether a user may sign in on the given entity.
+ *
+ * Applies the rule the rest of Dolibarr uses, entity IN (0, current): entity 0
+ * is the shared scope (superadmin and cross-entity users), any other value has
+ * to match the entity being logged into. A non-positive $entity means no entity
+ * was requested, so nothing is restricted.
+ *
+ * Kept out of smartauth_handle_callback() so the rule can be tested without a
+ * full OAuth2 round trip -- the branch it replaces called a method that does
+ * not exist, and nothing caught it.
+ *
+ * @param  \User $user   Fetched Dolibarr user
+ * @param  int   $entity Entity the login targets
+ * @return bool          True when access is allowed
+ */
+function smartauth_user_can_access_entity($user, $entity)
+{
+    $entity = (int) $entity;
+    if ($entity <= 0) {
+        return true;
+    }
+
+    $userEntity = (int) $user->entity;
+
+    return $userEntity === 0 || $userEntity === $entity;
 }
 
 /**
