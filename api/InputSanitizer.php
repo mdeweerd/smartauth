@@ -597,7 +597,7 @@ class InputSanitizer
 	 *
 	 * @param mixed    $value  Raw value
 	 * @param int      $maxLen Maximum length
-	 * @param Database $db     Dolibarr database object for escaping
+	 * @param \DoliDB  $db     Dolibarr database object for escaping
 	 *
 	 * @return string Sanitized and escaped string
 	 */

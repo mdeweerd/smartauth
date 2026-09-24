@@ -2734,7 +2734,7 @@ class SyncController
      * - Facture:  update(User $user, $notrigger = 0)
      *
      * @param object $object The Dolibarr object to update
-     * @param User $user The user performing the update
+     * @param \User $user The user performing the update
      * @return int Result of the update operation
      */
     private function callUpdateMethod($object, $user)
@@ -2795,7 +2795,7 @@ class SyncController
      * the User first. Same reflection trick as callUpdateMethod().
      *
      * @param object $object Loaded Dolibarr business object
-     * @param User   $user   Acting Dolibarr user
+     * @param \User  $user   Acting Dolibarr user
      * @return int delete() return value, <= 0 on failure
      */
     private function callDeleteMethod($object, $user)
