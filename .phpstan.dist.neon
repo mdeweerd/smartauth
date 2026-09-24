@@ -7,26 +7,14 @@ parameters:
 		jobSize: 2
 		maximumNumberOfProcesses: 2
 		minimumNumberOfJobsPerProcess: 2
-	checkAlwaysTrueCheckTypeFunctionCall: false
-	checkAlwaysTrueInstanceof: false
-	checkAlwaysTrueStrictComparison: false
-	checkClassCaseSensitivity: false
+	# The three switches left from the 0.12-era ruleset that still do something
+	# here. Measured at level 6: argument types 129 reports, non-$this property
+	# access 295, maybe-undefined variables 1056. Being lifted one at a time,
+	# each with its own round of fixes; the rest of the old block produced zero
+	# reports and has been dropped.
 	checkFunctionArgumentTypes: false
-	checkFunctionNameCase: false
-	checkArgumentsPassedByReference: false
 	checkMaybeUndefinedVariables: false
-	checkNullables: false
 	checkThisOnly: true
-	checkUnionTypes: false
-	checkExplicitMixedMissingReturn: false
-	checkPhpDocMissingReturn: false
-	reportMaybes: false
-	reportMaybesInMethodSignatures: false
-	reportStaticMethodSignatures: false
-	polluteScopeWithLoopInitialAssignments: true
-	polluteScopeWithAlwaysIterableForeach: true
-	reportMagicMethods: false
-	reportMagicProperties: false
 	ignoreErrors:
 		- '#Undefined variable: \$langs#'
 		- '#Undefined variable: \$user#'
