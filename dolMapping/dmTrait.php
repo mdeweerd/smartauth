@@ -286,7 +286,10 @@ trait dmTrait
 			}
 			//search for mapping
 			$appside = $this->listOfPublishedFields["options_" . $extrakey];
-			if (trim($appside == '')) {
+			// The parenthesis used to close after the comparison, so trim() was
+			// handed a bool. It happened to behave the same way (trim(true) is
+			// "1", trim(false) is ""), but the test read as its own opposite.
+			if (trim((string) $appside) === '') {
 				$appside = $extrakey;
 			}
 			// dol_syslog("[SmartAuth] ".get_class($this) . " _objectDesc : call extrafieldsFilter ...");
