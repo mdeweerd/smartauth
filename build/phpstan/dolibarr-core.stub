@@ -67,6 +67,27 @@ abstract class CommonObject
 	public $statut;
 
 	/**
+	 * @var int|null The object's status. Dolibarr 20 annotates it
+	 *               "int|array<int, string>" one line after calling it "an int",
+	 *               which turns every "$this->status == self::STATUS_X" into
+	 *               "Comparison between array<int, string>|int and 1".
+	 */
+	public $status;
+
+	/**
+	 * @var int|string 0, 1, or 'field@table' for the entity-aware variants.
+	 *                 Annotated int<0, 1>|string from Dolibarr 20 on, which no
+	 *                 module builder class can restate without breaking
+	 *                 covariance.
+	 */
+	public $ismultientitymanaged;
+
+	/**
+	 * @var int Same story, annotated int<0, 1> from Dolibarr 20 on.
+	 */
+	public $isextrafieldmanaged;
+
+	/**
 	 * @var string|null
 	 */
 	public $model_pdf;
@@ -87,11 +108,33 @@ abstract class CommonObject
 	public $thirdparty;
 
 	/**
+	 * @var Contact|null A related contact, null until fetch_contact()
+	 */
+	public $contact;
+
+	/**
 	 * @var string|null Label of the object, null until it is fetched. Declared
 	 *                  "@var string" upstream, which forbids a subclass from
 	 *                  narrowing it back to string|null (covariance).
 	 */
 	public $name;
+
+	/**
+	 * @var string|null The object's reference, null until it is fetched and on
+	 *                  the objects that number themselves on validation only.
+	 */
+	public $ref;
+
+	/**
+	 * @var string|null ISO country code on 2 chars, null until the object or its
+	 *                  country is fetched.
+	 */
+	public $country_code;
+
+	/**
+	 * @var User|null A related user, null until fetch_user()
+	 */
+	public $user;
 }
 
 /**
@@ -100,6 +143,72 @@ abstract class CommonObject
  * adds nothing, the real Societe keeps its own members.
  */
 class Societe extends CommonObject
+{
+	/**
+	 * @var string|null Professional ID 1 (Siren in France), null when the
+	 *                  thirdparty carries none: the column is nullable.
+	 */
+	public $idprof1;
+
+	/**
+	 * @var string|null Professional ID 2 (Siret in France), same as idprof1
+	 */
+	public $idprof2;
+
+	/**
+	 * @var float|null Capital, null when the thirdparty carries none
+	 */
+	public $capital;
+}
+
+/**
+ * Same as Societe: named by the properties below, so it must exist here.
+ */
+abstract class CommonInvoice extends CommonObject
+{
+}
+
+class Facture extends CommonInvoice
+{
+	/**
+	 * @var string|null Customer reference of the invoice, null when the user
+	 *                  left the field empty: the column is nullable.
+	 */
+	public $ref_client;
+}
+
+abstract class CommonObjectLine
+{
+	/**
+	 * @var string|null Unit code of the line ('km', 'm', 'p', ...), null on a
+	 *                  line that carries no unit.
+	 */
+	public $fk_unit;
+}
+
+abstract class CommonInvoiceLine extends CommonObjectLine
+{
+	/**
+	 * @var float|null VAT rate, null until the line is fetched
+	 */
+	public $tva_tx;
+}
+
+class CMailFile
+{
+	/**
+	 * @var string|null Message id of the mail just sent, null when the transport
+	 *                  did not return one. Carries no PHPDoc at all upstream, so
+	 *                  PHPStan infers "string" from the constructor and calls the
+	 *                  guards around it redundant.
+	 */
+	public $msgid;
+}
+
+/**
+ * Same as Societe: named by a property above, so it must exist here.
+ */
+class Contact extends CommonObject
 {
 }
 
