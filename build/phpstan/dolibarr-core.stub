@@ -88,6 +88,15 @@ abstract class CommonObject
 	public $isextrafieldmanaged;
 
 	/**
+	 * @var array<string, array<string, mixed>> Field descriptors. Dolibarr 21
+	 *      annotates this with a closed shape listing the keys it knows, while
+	 *      the core itself reads others ('helplist', 'comment', 'csslist'...)
+	 *      and every module builder class declares some. Keeping the shape open
+	 *      is what matches the runtime contract.
+	 */
+	public $fields;
+
+	/**
 	 * @var string|null
 	 */
 	public $model_pdf;

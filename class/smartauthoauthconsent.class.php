@@ -59,7 +59,7 @@ class SmartAuthOAuthConsent extends CommonObject
     public $picto = 'fa-check-circle';
 
     /**
-     * @var array Array with all fields and their property
+     *  Array with all fields and their property
      */
     public $fields = array(
         'rowid' => array('type' => 'integer', 'label' => 'TechnicalID', 'enabled' => 1, 'position' => 1, 'notnull' => 1, 'visible' => 0, 'noteditable' => 1, 'index' => 1, 'comment' => 'Id'),

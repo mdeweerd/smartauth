@@ -68,6 +68,12 @@ parameters:
 		# Categorie::$MAP_ID is protected up to Dolibarr 20 and public from 21 on.
 		# The branch reading it only runs when MAP_ID_TO_CODE is gone, which
 		# happens in 23 -- so the older analysis sees code it will never execute.
+		# The list page swaps the raw fk_authid for the rendered getNomUrl() link
+		# before printing the row, through a dynamic property name. Deliberate,
+		# and confined to display: the object is never saved afterwards.
+		-
+			message: '#Property SmartAuth::\$fk_authid \(int\) does not accept string#'
+			path: auth_list.php
 		# EcmFiles::fetch() changed across the supported range: $src_object_id is
 		# annotated string up to Dolibarr 19 and int from 20 on, and an $entity
 		# parameter appeared in 22. The call is written for the recent signature;

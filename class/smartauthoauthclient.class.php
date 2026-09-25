@@ -65,7 +65,7 @@ class SmartAuthOAuthClient extends CommonObject
     public const STATUS_ENABLED = 1;
 
     /**
-     * @var array Array with all fields and their property
+     *  Array with all fields and their property
      */
     public $fields = array(
         'rowid' => array('type' => 'integer', 'label' => 'TechnicalID', 'enabled' => 1, 'position' => 1, 'notnull' => 1, 'visible' => 0, 'noteditable' => 1, 'index' => 1, 'css' => 'left', 'comment' => 'Id'),
