@@ -56,6 +56,11 @@ parameters:
 		# every caller passes, DDLAddField() indexes $field_desc as the array
 		# its own description describes.
 		- '#Parameter \#\d+ \$\w+ of method (Form|CommonObject|User|Database|ExtraFields)::(textwithpicto|showOutputField|selectDate|select_dolusers|hasRight|fetch|setValueFrom|setProject|printObjectLines|DDLAddField|addExtraField|showLinkToObjectBlock)\(\) expects#'
+		# CommonObject::createCommon()/updateCommon()/deleteCommon() default
+		# $notrigger to false up to Dolibarr 19 and to 0 from 20 on, while the
+		# docblock has always said int. The calls pass an int, which is what the
+		# supported range converges on; 18 and 19 report the bool they declare.
+		- '#Parameter \#2 \$notrigger of method CommonObject::(create|update|delete)Common\(\) expects bool, int given#'
 		# EcmFiles::fetch() changed across the supported range: $src_object_id is
 		# annotated string up to Dolibarr 19 and int from 20 on, and an $entity
 		# parameter appeared in 22. The call is written for the recent signature;

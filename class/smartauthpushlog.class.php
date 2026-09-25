@@ -322,7 +322,7 @@ class SmartAuthPushLog extends CommonObject
 	 */
 	public function create(User $user, $notrigger = false)
 	{
-		return $this->createCommon($user, $notrigger);
+		return $this->createCommon($user, (int) $notrigger);
 	}
 
 	/**
@@ -334,7 +334,7 @@ class SmartAuthPushLog extends CommonObject
 	 */
 	public function update(User $user, $notrigger = false)
 	{
-		return $this->updateCommon($user, $notrigger);
+		return $this->updateCommon($user, (int) $notrigger);
 	}
 
 	/**
@@ -346,7 +346,7 @@ class SmartAuthPushLog extends CommonObject
 	 */
 	public function delete(User $user, $notrigger = false)
 	{
-		return $this->deleteCommon($user, $notrigger);
+		return $this->deleteCommon($user, (int) $notrigger);
 	}
 
 	/**

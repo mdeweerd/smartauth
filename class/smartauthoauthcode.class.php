@@ -245,7 +245,7 @@ class SmartAuthOAuthCode extends CommonObject
             $this->scopes = json_encode($this->scopes);
         }
 
-        return $this->createCommon($user, $notrigger);
+        return $this->createCommon($user, (int) $notrigger);
     }
 
     /**
@@ -309,7 +309,7 @@ class SmartAuthOAuthCode extends CommonObject
             $this->scopes = json_encode($this->scopes);
         }
 
-        return $this->updateCommon($user, $notrigger);
+        return $this->updateCommon($user, (int) $notrigger);
     }
 
     /**
@@ -321,7 +321,7 @@ class SmartAuthOAuthCode extends CommonObject
      */
     public function delete(User $user, $notrigger = false)
     {
-        return $this->deleteCommon($user, $notrigger);
+        return $this->deleteCommon($user, (int) $notrigger);
     }
 
     /**

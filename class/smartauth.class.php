@@ -254,7 +254,7 @@ class SmartAuth extends CommonObject
 	 */
 	public function create(User $user, $notrigger = false)
 	{
-		$resultcreate = $this->createCommon($user, $notrigger);
+		$resultcreate = $this->createCommon($user, (int) $notrigger);
 
 		//$resultvalidate = $this->validate($user, $notrigger);
 
@@ -362,7 +362,7 @@ class SmartAuth extends CommonObject
 	 */
 	public function update(User $user, $notrigger = false)
 	{
-		return $this->updateCommon($user, $notrigger);
+		return $this->updateCommon($user, (int) $notrigger);
 	}
 
 	/**
@@ -374,7 +374,7 @@ class SmartAuth extends CommonObject
 	 */
 	public function delete(User $user, $notrigger = false)
 	{
-		return $this->deleteCommon($user, $notrigger);
+		return $this->deleteCommon($user, (int) $notrigger);
 		//return $this->deleteCommon($user, $notrigger, 1);
 	}
 

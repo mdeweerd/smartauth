@@ -261,7 +261,7 @@ class SmartAuthOAuthToken extends CommonObject
             $this->user_agent = substr($_SERVER['HTTP_USER_AGENT'], 0, 512);
         }
 
-        return $this->createCommon($user, $notrigger);
+        return $this->createCommon($user, (int) $notrigger);
     }
 
     /**
@@ -422,7 +422,7 @@ class SmartAuthOAuthToken extends CommonObject
             $this->scopes = json_encode($this->scopes);
         }
 
-        return $this->updateCommon($user, $notrigger);
+        return $this->updateCommon($user, (int) $notrigger);
     }
 
     /**
@@ -434,7 +434,7 @@ class SmartAuthOAuthToken extends CommonObject
      */
     public function delete(User $user, $notrigger = false)
     {
-        return $this->deleteCommon($user, $notrigger);
+        return $this->deleteCommon($user, (int) $notrigger);
     }
 
     /**

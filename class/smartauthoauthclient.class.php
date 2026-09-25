@@ -288,7 +288,7 @@ class SmartAuthOAuthClient extends CommonObject
             $this->allowed_grants = json_encode($this->allowed_grants);
         }
 
-        return $this->createCommon($user, $notrigger);
+        return $this->createCommon($user, (int) $notrigger);
     }
 
     /**
@@ -415,7 +415,7 @@ class SmartAuthOAuthClient extends CommonObject
             $this->allowed_grants = json_encode($this->allowed_grants);
         }
 
-        return $this->updateCommon($user, $notrigger);
+        return $this->updateCommon($user, (int) $notrigger);
     }
 
     /**
@@ -427,7 +427,7 @@ class SmartAuthOAuthClient extends CommonObject
      */
     public function delete(User $user, $notrigger = false)
     {
-        return $this->deleteCommon($user, $notrigger);
+        return $this->deleteCommon($user, (int) $notrigger);
     }
 
     /**
