@@ -9,7 +9,7 @@ DOC_PATH     ?= /home/webs/doc.cap-rel.fr/marginaliamd/data/documents/$(MODULE)
 MARGINALIAMD ?= $(HOME)/dev/marginaliamd
 
 .DEFAULT_GOAL := help
-.PHONY: help zip check-zip deploy-doc screenshots phpstan phpstan-stub-check phpstan-stub-sync
+.PHONY: help zip check-zip deploy-doc screenshots phpstan phpstan-stub-check phpstan-stub-sync annonce annonce-check
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
 # keeps using this file instead of falling back to the Makefile wrapper.
@@ -19,6 +19,13 @@ THIS_MAKEFILE := $(firstword $(MAKEFILE_LIST))
 # accounts package on the same machine without fighting over /tmp/module_*.zip,
 # which is owned by whoever built first.
 RELEASE_DIR ?= $(if $(TMPDIR),$(TMPDIR),/tmp)
+
+# Release announcement: one file per repository, rewritten for each version
+# (convention and rationale in ~/docs/DOLINEWS.md). The version is read from the
+# module descriptor, the same source buildzip.php uses, so "make annonce-check"
+# compares the announcement against the version actually about to ship.
+ANNONCE ?= docs/dolinews.md
+VERSION ?= $(shell php -r '$$f = glob("core/modules/mod*.class.php"); preg_match("/this->version\s*=\s*.([0-9][^\x27\"]*)/", file_get_contents($$f[0]), $$m); echo $$m[1] ?? "";')
 
 help:
 	@echo ''
@@ -83,6 +90,33 @@ phpstan-stub-check:
 
 phpstan-stub-sync:
 	cp $(PHPSTAN_STUB_REF) build/phpstan/dolibarr-core.stub
+
+# Reads the file, nothing else: no network, no token. Safe on a fork.
+# The version check comes first: the file is shared by every release, so an
+# outdated one must not reach the submission step.
+annonce-check:
+	@if [ -f "$(ANNONCE)" ]; then \
+		./build/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" && \
+		php build/dolinews/publish-article.php "$(ANNONCE)" --check; \
+	else \
+		echo "no $(ANNONCE), this version goes out without an announcement"; \
+	fi
+
+# A token grants the right to submit, never the right to publish: what this
+# sends enters the review queue of the service.
+annonce:
+	@if [ ! -f "$(ANNONCE)" ]; then \
+		echo "no $(ANNONCE), nothing to announce for this version"; \
+		exit 0; \
+	fi; \
+	./build/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" || exit 1; \
+	if [ -z "$$DOLINEWS_API_TOKEN" ]; then \
+		echo "ERROR: DOLINEWS_API_TOKEN is empty, the announcement was not submitted."; \
+		echo "       Create the token from your contributor account (Jetons d'API), then:"; \
+		echo "       export DOLINEWS_API_TOKEN=... && make annonce"; \
+		exit 1; \
+	fi; \
+	php build/dolinews/publish-article.php "$(ANNONCE)"
 
 apidoc:
 	# apidoc -i api/ -o ./documentation -c api/apidoc.json -f ".*.php"
