@@ -1025,7 +1025,7 @@ trait dmTrait
 					}
 				} else {
 					require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
-					$data = $form->select_all_categories(\Categorie::$MAP_ID_TO_CODE[(int) $InfoFieldList[5]], '', 'parent', 64, $InfoFieldList[6], 1, 1);
+					$data = $form->select_all_categories($this->categoryCodeFromId((int) $InfoFieldList[5]), '', 'parent', 64, $InfoFieldList[6], 1, 1);
 					if (is_array($data)) {
 						foreach ($data as $data_key => $data_value) {
 							if ($objectid == $data_key) {
@@ -1318,6 +1318,38 @@ trait dmTrait
 		] as $domain) {
 			$langs->load($domain);
 		}
+	}
+
+	/**
+	 * Category type code ("product", "member"...) for a type id.
+	 *
+	 * Categorie::$MAP_ID_TO_CODE carried that mapping up to Dolibarr 22, where
+	 * it is annotated deprecated; Dolibarr 23 comments it out and points to
+	 * array_flip($categ->MAP_ID) instead. But MAP_ID only appeared in 21, so
+	 * neither alone covers the supported range: reading the static one directly
+	 * was a fatal "undefined static property" on 23.
+	 *
+	 * @param  int $typeId Dolibarr category type id
+	 * @return string      Type code, empty when the id is unknown
+	 */
+	private function categoryCodeFromId($typeId)
+	{
+		// Reached through reflection rather than named directly: the static one
+		// does not exist on 23, the instance one is protected before 21, so
+		// either spelling is an error on part of the range even though the
+		// guard keeps it unreachable there.
+		if (property_exists('Categorie', 'MAP_ID_TO_CODE')) {
+			$map = (new \ReflectionProperty('Categorie', 'MAP_ID_TO_CODE'))->getValue();
+
+			return is_array($map) ? ($map[$typeId] ?? '') : '';
+		}
+
+		$categ = new \Categorie($this->_db);
+		$mapId = new \ReflectionProperty($categ, 'MAP_ID');
+		$mapId->setAccessible(true);
+		$map = $mapId->getValue($categ);
+
+		return is_array($map) ? (array_flip($map)[$typeId] ?? '') : '';
 	}
 
 	/**

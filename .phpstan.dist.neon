@@ -65,6 +65,9 @@ parameters:
 		# dol_print_error() takes DoliDB|string up to Dolibarr 19 and DoliDB|null
 		# from 20 on. null is the shape the recent core documents and uses.
 		- '#Parameter \#1 \$db of function dol_print_error expects DoliDB\|string, null given#'
+		# Categorie::$MAP_ID is protected up to Dolibarr 20 and public from 21 on.
+		# The branch reading it only runs when MAP_ID_TO_CODE is gone, which
+		# happens in 23 -- so the older analysis sees code it will never execute.
 		# EcmFiles::fetch() changed across the supported range: $src_object_id is
 		# annotated string up to Dolibarr 19 and int from 20 on, and an $entity
 		# parameter appeared in 22. The call is written for the recent signature;
