@@ -9,7 +9,7 @@ DOC_PATH     ?= /home/webs/doc.cap-rel.fr/marginaliamd/data/documents/$(MODULE)
 MARGINALIAMD ?= $(HOME)/dev/marginaliamd
 
 .DEFAULT_GOAL := help
-.PHONY: help zip check-zip deploy-doc screenshots phpstan
+.PHONY: help zip check-zip deploy-doc screenshots phpstan phpstan-stub-check phpstan-stub-sync
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
 # keeps using this file instead of falling back to the Makefile wrapper.
@@ -63,13 +63,26 @@ screenshots:
 # Never fall back on .phpstan.dist.neon when the local config is missing: without
 # the Dolibarr stubs the analysis returns thousands of false positives, which is
 # worse than not running at all. Fail with the copy to make instead.
-phpstan:
+PHPSTAN_STUB_REF ?= /home/groups/devs/code/stubs/phpstan/dolibarr-core.stub
+
+phpstan: phpstan-stub-check
 	@test -f .phpstan.local.neon || { \
 		echo 'ERROR: .phpstan.local.neon is missing (it is not versioned, it holds the paths of this machine).'; \
 		echo '       cp .phpstan.example.neon .phpstan.local.neon'; \
 		exit 1; \
 	}
 	TMPDIR=$(HOME)/.cache/phpstan-tmp DOLIBARR_VERSION=18 php /usr/local/bin/phpstan.phar analyse -c .phpstan.local.neon --memory-limit=512M
+
+# Warns without failing: the reference is not mounted on the CI runner, so an
+# exit 1 there would break the pipeline for nothing.
+phpstan-stub-check:
+	@if [ -f $(PHPSTAN_STUB_REF) ] && ! cmp -s build/phpstan/dolibarr-core.stub $(PHPSTAN_STUB_REF); then \
+		echo 'WARNING: build/phpstan/dolibarr-core.stub differs from $(PHPSTAN_STUB_REF)'; \
+		echo '         run "make phpstan-stub-sync" after checking which one is right'; \
+	fi
+
+phpstan-stub-sync:
+	cp $(PHPSTAN_STUB_REF) build/phpstan/dolibarr-core.stub
 
 apidoc:
 	# apidoc -i api/ -o ./documentation -c api/apidoc.json -f ".*.php"

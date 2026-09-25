@@ -1,6 +1,9 @@
 parameters:
 	customRulesetUsed: true
 	level: 6
+	# The core PHPDoc is demonstrably wrong (see the stub below), so a type
+	# coming from a docblock must not be treated as a certainty.
+	treatPhpDocTypesAsCertain: false
 	fileExtensions:
 		- php
 	parallel:
@@ -14,19 +17,7 @@ parameters:
 	# reports and has been dropped.
 	checkMaybeUndefinedVariables: false
 	ignoreErrors:
-		- '#Undefined variable: \$langs#'
-		- '#Undefined variable: \$user#'
-		- '#Undefined variable: \$db#'
-		- '#Undefined variable: \$conf#'
-		- '#Undefined variable: \$hookmanager#'
-		- '#Undefined variable: \$mysoc#'
-		- '#Undefined variable: \$error#'
-		- '#Undefined variable: \$errors#'
-		- '#Undefined variable: \$form#'
-		- '#Result of function fieldList#'
-		- '#Caught class Stripe#'
 		- '#Function llxHeader invoked with#'
-		- '#Function llxHeaderVierge invoked with#'
 		- '#If condition is always true#'
 		- '#always exists and is not falsy#'
 		- '#has no return type specified#'
@@ -38,17 +29,6 @@ parameters:
 		- '#with no value type specified in iterable type array#'
 		- '#Empty array passed to foreach#'
 		- '#in isset\(\) is not nullable#'
-		- '#Function GET#'
-		- '#Function llx#'
-		- '#Function dol#'
-		- '#class uptosignCore not found#'
-		- '#htmlPrintOnlinePaymentFooter#'
-		# CommonObject inherited properties/methods - PHPStan doesn't resolve inheritance from stubs correctly
-		- '#Access to an undefined property (SmartAuth|SmartAuthDevices|SmartLogs)::\$(newref|oldref|user_creation_id|user_modification_id|user_validation_id|labelStatus|labelStatusShort|output)#'
-		# Dolibarr core documents CommonObject::$oldref as a CommonObject, then
-		# assigns the ref string to it everywhere (including in core itself).
-		# The stub mirrors that wrong annotation, so every correct use reports.
-		- '#::\$oldref \(CommonObject\) does not accept string#'
 		# Same: ActionComm::$userassigned is annotated int[] in core, while
 		# fetchResources() fills it with array(id => array(id, transparency,
 		# mandatory, answer_status)). The nested form is the real one.
@@ -57,7 +37,6 @@ parameters:
 		# name with CommonObject::$state, which is a province. Both are ours to
 		# keep: the column is named state and the parent property is Dolibarr's.
 		- '#property SmartAuthOAuthCode::\$state is not covariant with PHPDoc type string of overridden property CommonObject::\$state#'
-		- '#Call to an undefined method (SmartAuth|SmartAuthDevices|SmartLogs)::commonGenerateDocument\(\)#'
 		# Dolibarr objects annotate their properties as always set, while they
 		# really are null until fetch() fills them. Guarding with ?? is correct,
 		# the annotation is what is wrong. Only core classes are listed here:
@@ -92,12 +71,6 @@ parameters:
 		# SORT_ASC constant, getTitleFieldOfList() and dolibarr_set_const() take
 		# the 0/1 the whole core passes them.
 		- '#Parameter \#\d+ \$(start|duration_unit|searchkey|withcode|sortorder|disablesortlink|value|entity) of function (dol_substr|dol_time_plus_duree|getCountry|dol_dir_list|getTitleFieldOfList|dolibarr_set_const|dol_check_secure_access_document) expects#'
-		# Adherent::setPassword() is annotated @return string while the same
-		# docblock states it returns 0 or a negative int on failure. Checking
-		# is_int() on the result is exactly the right guard.
-		-
-			message: '#Call to function is_int\(\) with string will always evaluate to false#'
-			path: api/PasswordResetController.php
 		# dmHelper dispatches on names built at runtime ("_customFilterAttribute"
 		# . ucfirst($key)), so these handlers have no static call site.
 		-
@@ -124,7 +97,7 @@ parameters:
 	cache:
 	    nodesByFileCountMax: 512
 	    nodesByStringCountMax: 512
-	reportUnmatchedIgnoredErrors: false
+	reportUnmatchedIgnoredErrors: true
 	universalObjectCratesClasses:
 		- stdClass
 		- SimpleXMLElement
@@ -208,8 +181,11 @@ parameters:
 			- *.php.php
 	bootstrapFiles:
 		- .phpstan-bootstrap.php
-	# Fixes applied on top of the Dolibarr stubs, see the file header.
+	# Shared PHPDoc corrections for the Dolibarr core, copied from
+	# /home/groups/devs/code/stubs/phpstan/dolibarr-core.stub (see
+	# ~/docs/PHPSTAN_DOLIBARR.md section 1). "make phpstan" warns when the copy
+	# and the reference drift apart.
 	stubFiles:
-		- .phpstan-stubs/dolibarr-database.stub
+		- build/phpstan/dolibarr-core.stub
 	errorFormat: table
 	editorUrl: 'vscodium://file/%%file%%:%%line%%'

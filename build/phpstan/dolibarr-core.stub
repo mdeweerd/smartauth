@@ -1,0 +1,120 @@
+<?php
+
+/*
+ * PHPDoc corrections for the Dolibarr core classes analysed through the stubs.
+ *
+ * Shared between modules: the reference lives in
+ * /home/groups/devs/code/stubs/phpstan/dolibarr-core.stub and this is a copy, because
+ * the CI runner does not mount that disk and .phpstan.dist.neon carries no absolute
+ * path. Fix the reference first, then "make phpstan-stub-sync" in each module.
+ * "make phpstan" warns when the two drift apart.
+ *
+ * The types below are wrong upstream and make PHPStan reject correct code from
+ * level 4 up:
+ *  - Database::fetch_object() is documented "@return Object" while it returns
+ *    null at the end of the cursor, so "while ($obj = $db->fetch_object($resql))"
+ *    looks like an endless loop and everything after it looks unreachable.
+ *  - the CommonObject properties below are declared without a value and stay null
+ *    until an explicit fetch (fetch_thirdparty(), setDocModel(), ...), so the
+ *    empty() and ?? guards written around them are not redundant.
+ *  - Conf::$entity defaults to 1 in the class body but holds the current entity
+ *    at runtime, so comparing it to 1 is not a constant expression.
+ *
+ * Only the PHPDoc is read from this file, the bodies are never analysed.
+ */
+
+interface Database
+{
+	/**
+	 * @param	resource|object		$resultset	Handler of the request
+	 * @return	object|null						Result line, or null at the end of the cursor
+	 */
+	public function fetch_object($resultset);
+
+	/**
+	 * @param	resource|object		$resultset			Handler of the request
+	 * @return	array<int|string, mixed>|null			Result line, or null at the end of the cursor
+	 */
+	public function fetch_array($resultset);
+
+	/**
+	 * @param	resource|object		$resultset			Handler of the request
+	 * @return	array<int|string, mixed>|null			Result line, or null at the end of the cursor
+	 */
+	public function fetch_row($resultset);
+}
+
+abstract class CommonObject
+{
+	/**
+	 * @var string|null ID to identify managed object
+	 */
+	public $element;
+
+	/**
+	 * @var string|null Key value used to track if data is coming from import wizard
+	 */
+	public $import_key;
+
+	/**
+	 * @var string|null Old value of a modified ref
+	 */
+	public $oldref;
+
+	/**
+	 * @var int|null The object's status
+	 */
+	public $statut;
+
+	/**
+	 * @var string|null
+	 */
+	public $model_pdf;
+
+	/**
+	 * @var string|null
+	 */
+	public $modelpdf;
+
+	/**
+	 * @var int|string|null
+	 */
+	public $date_modification;
+
+	/**
+	 * @var Societe|null A related thirdparty object, null until fetch_thirdparty()
+	 */
+	public $thirdparty;
+
+	/**
+	 * @var string|null Label of the object, null until it is fetched. Declared
+	 *                  "@var string" upstream, which forbids a subclass from
+	 *                  narrowing it back to string|null (covariance).
+	 */
+	public $name;
+}
+
+/**
+ * Declared only so the @var above can name it: a stub file resolves class names
+ * against the stubs, not against the scanned Dolibarr sources. The empty body
+ * adds nothing, the real Societe keeps its own members.
+ */
+class Societe extends CommonObject
+{
+}
+
+class User
+{
+	/**
+	 * @var string|null user login
+	 */
+	public $login;
+}
+
+class Conf
+{
+	/**
+	 * @var int Current entity, not the 1 the class body defaults to
+	 */
+	public $entity;
+}
