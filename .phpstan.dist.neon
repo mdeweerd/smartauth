@@ -1,6 +1,11 @@
 parameters:
 	customRulesetUsed: true
 	level: 6
+	# The module floor, and what the CI runners use (phpstan-php-74-doli-*).
+	# Without it the analysis follows the PHP running it -- 8.2 on a dev box --
+	# and misses everything that only breaks on 7.4, where OpenSSLAsymmetricKey
+	# does not exist yet. See ~/docs/DOLINEWS.md on the same trap.
+	phpVersion: 70400
 	# The core PHPDoc is demonstrably wrong (see the stub below), so a type
 	# coming from a docblock must not be treated as a certainty.
 	treatPhpDocTypesAsCertain: false
@@ -128,11 +133,19 @@ parameters:
 		-
 			message: '#Method SmartAuth\\Api\\Account\\AccountController::requireSession\(\) never returns null so it can be removed from the return type#'
 			path: api/Account/AccountController.php
-		# openssl_pkey_new() hands back a resource on PHP 7.4, which this module
-		# still supports; PHPStan analyses against the PHP running it (8.2).
+		# openssl_pkey_derive() takes a PEM string as its peer key, which the PHP
+		# documentation states and the code relies on; the 7.4 stub only lists
+		# resource. Analysed against 7.4 because that is the module floor and
+		# what the CI runners use.
 		-
-			message: '#Method SmartAuth\\Api\\WebPushCrypto::newEcKey\(\) never returns resource so it can be removed from the return type#'
+			message: '#Parameter \#1 \$pub_key of function openssl_pkey_derive expects resource, string given#'
 			path: api/WebPushCrypto.php
+		# openssl_pkey_new() returns a resource on 7.4 and an OpenSSLAsymmetricKey
+		# object from 8.0 on. "resource|object" is the only annotation true on
+		# both, and whichever half does not apply to the analysed version is
+		# reported as never returned. Naming the class instead would be an
+		# "invalid type" on 7.4, which is worse: non-ignorable.
+		- '#Method SmartAuth\\Api\\WebPushCrypto::newEcKey\(\) never returns (resource|object) so it can be removed from the return type#'
 	internalErrorsCountLimit: 50
 	cache:
 	    nodesByFileCountMax: 512

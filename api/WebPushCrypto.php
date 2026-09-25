@@ -201,7 +201,7 @@ class WebPushCrypto
      * Generate a fresh P-256 key pair, retrying with a minimal OpenSSL config if
      * the host openssl.cnf is broken/templated (same robustness as VapidKeyHelper).
      *
-     * @return \OpenSSLAsymmetricKey|resource
+     * @return resource|object
      */
     private static function newEcKey()
     {
@@ -235,7 +235,7 @@ class WebPushCrypto
     /**
      * Extract the uncompressed public point (65 bytes: 0x04 || X || Y) from a key.
      *
-     * @param \OpenSSLAsymmetricKey|resource $key
+     * @param resource|object $key
      * @return string
      */
     private static function publicPointFromKey($key): string

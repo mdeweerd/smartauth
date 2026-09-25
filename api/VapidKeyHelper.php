@@ -132,7 +132,7 @@ class VapidKeyHelper
     /**
      * Extract VAPID-format keys (base64url) from an OpenSSL EC key resource.
      *
-     * @param \OpenSSLAsymmetricKey|resource $res
+     * @param resource|object $res
      * @return array{publicKey:string, privateKey:string}
      */
     private static function extractVapidKeys($res)
