@@ -687,7 +687,7 @@ class SmartLogs extends CommonObject
 			// $mybool is built with |=, so it holds 0 or 1, never false: the
 			// strict test never fired and a missing addon went unreported.
 			if (empty($mybool)) {
-				dol_print_error('', "Failed to include file ".$file);
+				dol_print_error(null, "Failed to include file ".$file);
 				return '';
 			}
 

@@ -60,7 +60,11 @@ parameters:
 		# $notrigger to false up to Dolibarr 19 and to 0 from 20 on, while the
 		# docblock has always said int. The calls pass an int, which is what the
 		# supported range converges on; 18 and 19 report the bool they declare.
-		- '#Parameter \#2 \$notrigger of method CommonObject::(create|update|delete)Common\(\) expects bool, int given#'
+		- '#Parameter \#\d+ \$notrigger of method CommonObject::(create|update|delete)Common\(\) expects bool, int given#'
+		- '#Parameter \#3 \$notrigger of method CommonObject::deleteLineCommon\(\) expects bool, int given#'
+		# dol_print_error() takes DoliDB|string up to Dolibarr 19 and DoliDB|null
+		# from 20 on. null is the shape the recent core documents and uses.
+		- '#Parameter \#1 \$db of function dol_print_error expects DoliDB\|string, null given#'
 		# EcmFiles::fetch() changed across the supported range: $src_object_id is
 		# annotated string up to Dolibarr 19 and int from 20 on, and an $entity
 		# parameter appeared in 22. The call is written for the recent signature;

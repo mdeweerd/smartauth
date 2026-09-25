@@ -223,7 +223,7 @@ class ObjectDocumentController
                 'relative_path' => $relativePath,
                 'mime_type' => $mimeType,
                 'size' => (int) $file['size'],
-                'updated_at' => date('c', $file['date']),
+                'updated_at' => date('c', (int) $file['date']),
                 'type' => $this->getDocumentType($mimeType),
             ];
         }
