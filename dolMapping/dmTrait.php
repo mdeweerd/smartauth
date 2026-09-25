@@ -1410,10 +1410,12 @@ trait dmTrait
 		$ret->note_public = "public note (probably unused)";
 
 		$ecm = new \EcmFiles($db);
-		// fetch() takes 7 parameters: the 8th (entity) was silently dropped by
-		// PHP. Nothing is lost, EcmFiles scopes the lookup with $conf->entity
-		// itself when searching on a relative path.
-		$res = $ecm->fetch(0, '', $img, '', '', $element, (string) $object->id);
+		// The 8th argument is deliberate and version-dependent: fetch() gained
+		// an $entity parameter in Dolibarr 22. Older versions take 7 parameters
+		// and PHP drops the extra one, which costs nothing because they scope
+		// the lookup with $conf->entity themselves when searching on a relative
+		// path. Passing it keeps the call correct on 22+ without a version test.
+		$res = $ecm->fetch(0, '', $img, '', '', $element, (int) $object->id, (int) $object->entity);
 		if ($res) {
 			$ret->title = $ecm->cover;
 			$ret->description = $ecm->description;

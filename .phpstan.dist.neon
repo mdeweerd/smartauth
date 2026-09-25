@@ -56,6 +56,13 @@ parameters:
 		# every caller passes, DDLAddField() indexes $field_desc as the array
 		# its own description describes.
 		- '#Parameter \#\d+ \$\w+ of method (Form|CommonObject|User|Database|ExtraFields)::(textwithpicto|showOutputField|selectDate|select_dolusers|hasRight|fetch|setValueFrom|setProject|printObjectLines|DDLAddField|addExtraField|showLinkToObjectBlock)\(\) expects#'
+		# EcmFiles::fetch() changed across the supported range: $src_object_id is
+		# annotated string up to Dolibarr 19 and int from 20 on, and an $entity
+		# parameter appeared in 22. The call is written for the recent signature;
+		# older versions drop the extra argument, which costs nothing because
+		# they scope the lookup with $conf->entity themselves.
+		- '#Method EcmFiles::fetch\(\) invoked with 8 parameters, 1-7 required#'
+		- '#Parameter \#7 \$src_object_id of method EcmFiles::fetch\(\) expects string, int given#'
 		# Module builder boilerplate for objects that own detail lines. Neither
 		# class declares $table_element_line, so it stays at the empty string
 		# CommonObject defaults to and the guarded block never runs -- which is
