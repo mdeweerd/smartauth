@@ -1,5 +1,25 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.52 -- 20260925
+
+ - password reset now goes through the Dolibarr object
+ - the legacy clear-text password column is cleared on reset
+ - live sessions of both linked identities are revoked on reset
+ - ship composer.lock
+ - update phpunit to 9.6.37 (development dependency)
+ - a device whose reference could not be computed
+ - photo extrafield on an object with no storage path no longer builds a path
+ - missing numbering addon is reported again
+ - SSO login on a multi-entity instance no longer dies
+ - the last-cleanup and JWT key rows are written again
+ - the attached-files counter no longer counts .meta files and thumbnails
+ - the sync push survives a Dolibarr method declaring a union type
+ - ids and paging values read from the request are cast
+ - category extrafields no longer break on Dolibarr 23
+ - the dashboard no longer passes an array where llxHeader expects
+ - object creation, update and deletion pass the trigger flag
+ - static analysis raised from level 1 to level 6
+
 ## 2.0.50 -- 20260922
 
  - cleanup module builder stuff on admin
