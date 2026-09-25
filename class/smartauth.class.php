@@ -36,9 +36,9 @@ class SmartAuth extends CommonObject
 {
 	/** @var int */
 	public $socid;
-	/** @var string[] */
+	/** @var array<int, string> */
 	public $labelStatusShort;
-	/** @var string[] */
+	/** @var array<int, string> */
 	public $labelStatus;
 	public $output;
 	public $user_validation;
@@ -71,7 +71,7 @@ class SmartAuth extends CommonObject
 	public $ismultientitymanaged = 1;
 
 	/**
-	 * @var int  Does object support extrafields ? 0=No, 1=Yes
+	 * @var int<0, 1>  Does object support extrafields ? 0=No, 1=Yes
 	 */
 	public $isextrafieldmanaged = 1;
 
@@ -131,7 +131,7 @@ class SmartAuth extends CommonObject
 
 	// BEGIN MODULEBUILDER PROPERTIES
 	/**
-	 * @var array  Array with all fields and their property. Do not use it as a static var. It may be modified by constructor.
+	 *   Array with all fields and their property. Do not use it as a static var. It may be modified by constructor.
 	 */
 	public $fields = array(
 		'rowid' => array('type' => 'integer', 'label' => 'TechnicalID', 'enabled' => '1', 'position' => 10, 'notnull' => 1, 'visible' => -1, 'showoncombobox' => 1),
@@ -177,7 +177,7 @@ class SmartAuth extends CommonObject
 	public $date_lastused;
 	/** @var int|string */
 	public $date_eol;
-	/** @var int|string */
+	/** @var int */
 	public $tms;
 	/** @var int */
 	public $fk_user_creat;

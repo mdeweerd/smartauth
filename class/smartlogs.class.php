@@ -37,9 +37,9 @@ class SmartLogs extends CommonObject
 {
 
 	public $output;
-	/** @var string[] */
+	/** @var array<int, string> */
 	public $labelStatusShort;
-	/** @var string[] */
+	/** @var array<int, string> */
 	public $labelStatus;
 	public $oldref;
 	public $user_creation_id;
@@ -69,7 +69,7 @@ class SmartLogs extends CommonObject
 	public $ismultientitymanaged = 0;
 
 	/**
-	 * @var int  Does object support extrafields ? 0=No, 1=Yes
+	 * @var int<0, 1>  Does object support extrafields ? 0=No, 1=Yes
 	 */
 	public $isextrafieldmanaged = 0;
 
@@ -125,7 +125,7 @@ class SmartLogs extends CommonObject
 
 	// BEGIN MODULEBUILDER PROPERTIES
 	/**
-	 * @var array  Array with all fields and their property. Do not use it as a static var. It may be modified by constructor.
+	 *   Array with all fields and their property. Do not use it as a static var. It may be modified by constructor.
 	 */
 	public $fields=array(
 		'rowid' => array('type'=>'integer', 'label'=>'TechnicalID', 'enabled'=>'1', 'position'=>1, 'notnull'=>1, 'visible'=>0, 'noteditable'=>'1', 'index'=>1, 'css'=>'left', 'comment'=>"Id"),
@@ -171,7 +171,7 @@ class SmartLogs extends CommonObject
 	public $fk_device_id;
 	/** @var string */
 	public $referer;
-	/** @var int|string */
+	/** @var int */
 	public $tms;
 	// END MODULEBUILDER PROPERTIES
 

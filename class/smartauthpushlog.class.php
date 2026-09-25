@@ -54,7 +54,7 @@ class SmartAuthPushLog extends CommonObject
 	public $ismultientitymanaged = 0;
 
 	/**
-	 * @var int  Does object support extrafields ? 0=No, 1=Yes
+	 * @var int<0, 1>  Does object support extrafields ? 0=No, 1=Yes
 	 */
 	public $isextrafieldmanaged = 0;
 
@@ -64,7 +64,7 @@ class SmartAuthPushLog extends CommonObject
 	public $picto = 'fa-bell';
 
 	/**
-	 * @var array  Array with all fields and their property.
+	 *   Array with all fields and their property.
 	 */
 	public $fields = array(
 		'rowid' => array('type'=>'integer', 'label'=>'TechnicalID', 'enabled'=>'1', 'position'=>1, 'notnull'=>1, 'visible'=>0, 'noteditable'=>'1', 'index'=>1, 'css'=>'left', 'comment'=>"Id"),
@@ -113,7 +113,7 @@ class SmartAuthPushLog extends CommonObject
 	public $error_message;
 	/** @var int */
 	public $fk_subscription;
-	/** @var int|string */
+	/** @var int */
 	public $tms;
 
 	/**
