@@ -190,7 +190,7 @@ class SmartAuthOAuthClient extends CommonObject
     public $datec;
 
     /**
-     * @var int|string Modification timestamp
+     * @var int Modification timestamp
      */
     public $tms;
 

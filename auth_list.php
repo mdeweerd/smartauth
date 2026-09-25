@@ -266,7 +266,7 @@ if (empty($reshook)) {
 	if ($massaction == 'disable') {
 		$objToDisable = new SmartAuth($db);
 		foreach ($toselect as $keytodisable) {
-			$resToDisable = $objToDisable->fetch($keytodisable);
+			$resToDisable = $objToDisable->fetch((int) $keytodisable);
 			if ($resToDisable > 0) {
 				$objToDisable->setDisabled($user);
 			} else {

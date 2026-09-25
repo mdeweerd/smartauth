@@ -77,7 +77,9 @@ if (isset($user->socid) && $user->socid > 0) {
 $form = new Form($db);
 $formfile = new FormFile($db);
 
-llxHeader("", $langs->trans("SmartAuthDashboard"), '', '', 0, 0, [], [], [], 'mod-smartauth page-index');
+// 9th argument is $morequerystring, a string: an array there ends up in the
+// URL as "Array" on the branches that concatenate it.
+llxHeader("", $langs->trans("SmartAuthDashboard"), '', '', 0, 0, [], [], '', 'mod-smartauth page-index');
 
 print load_fiche_titre($langs->trans("SmartAuthDashboard"), '', 'smartauth.png@smartauth');
 

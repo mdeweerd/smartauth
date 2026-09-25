@@ -74,6 +74,21 @@ parameters:
 		-
 			message: '#Property SmartAuth::\$fk_authid \(int\) does not accept string#'
 			path: auth_list.php
+		# CommonObject::$user_validation is declared from Dolibarr 20 on and
+		# absent before, so neither annotating it nor leaving it bare satisfies
+		# the whole range.
+		-
+			message: '#Property SmartAuth::\$user_validation has no type specified#'
+			path: class/smartauth.class.php
+		# Form::selectarray() annotates $array with the shape its own richest
+		# caller uses; a plain id => label map is what the core passes elsewhere.
+		-
+			message: '#Parameter \#2 \$array of method Form::selectarray\(\) expects#'
+			path: admin/smartauth_oauth_clients.php
+		# FormSetupItem::setAsSelect() same story, with the admin setup page.
+		-
+			message: '#Parameter \#1 \$fieldOptions of method FormSetupItem::setAsSelect\(\) expects#'
+			path: admin/setup.php
 		# EcmFiles::fetch() changed across the supported range: $src_object_id is
 		# annotated string up to Dolibarr 19 and int from 20 on, and an $entity
 		# parameter appeared in 22. The call is written for the recent signature;
@@ -122,7 +137,13 @@ parameters:
 	cache:
 	    nodesByFileCountMax: 512
 	    nodesByStringCountMax: 512
-	reportUnmatchedIgnoredErrors: true
+	# Off on purpose: several ignores below only match on part of the supported
+	# Dolibarr range (a core signature that changed, a property that appeared
+	# in 20), so "unmatched" is the normal state on the other versions. Turn it
+	# on for a clean-up pass, cross the results over every version, and drop
+	# only the patterns unmatched everywhere -- recipe in
+	# ~/docs/PHPSTAN_DOLIBARR.md section 5.
+	reportUnmatchedIgnoredErrors: false
 	universalObjectCratesClasses:
 		- stdClass
 		- SimpleXMLElement
