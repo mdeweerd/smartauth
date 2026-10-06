@@ -240,11 +240,7 @@ parameters:
 			- *.php.php
 	bootstrapFiles:
 		- .phpstan-bootstrap.php
-	# Shared PHPDoc corrections for the Dolibarr core, copied from
-	# /home/groups/devs/code/stubs/phpstan/dolibarr-core.stub (see
-	# ~/docs/PHPSTAN_DOLIBARR.md section 1). "make phpstan" warns when the copy
-	# and the reference drift apart.
-	stubFiles:
-		- build/phpstan/dolibarr-core.stub
+	# The Dolibarr core PHPDoc corrections are loaded by .phpstan.local.neon and
+	# .phpstan.gitlab.neon from the stubs clone: dolibarr-stubs-all/phpstan/dolibarr-core.stub
 	errorFormat: table
 	editorUrl: 'vscodium://file/%%file%%:%%line%%'

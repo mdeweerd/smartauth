@@ -24,3 +24,6 @@ parameters:
 			- /home/groups/devs/code/stubs/dolibarr-stubs-all/dolibarr-%env.DOLIBARR_VERSION%/
 	bootstrapFiles:
 		- .phpstan-bootstrap.php
+	# PHPDoc corrections for the Dolibarr core, versioned next to the stubs
+	stubFiles:
+		- /home/groups/devs/code/stubs/dolibarr-stubs-all/phpstan/dolibarr-core.stub
