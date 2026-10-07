@@ -102,4 +102,32 @@ class SqlFilesConventionTest extends TestCase
         }
         $this->assertSame([], $offenders);
     }
+
+    /**
+     * Columns read on every authenticated request, and by the log purge,
+     * are indexed; the primary key is not indexed a second time.
+     */
+    public function testHotColumnsAreIndexed(): void
+    {
+        $expected = [
+            'llx_smartauth_auth.key.sql' => ['fk_authid', 'family_id', 'fk_device_id', 'status', 'date_eol'],
+            'llx_smartauth_logs.key.sql' => ['tms', 'entity'],
+        ];
+        foreach ($expected as $file => $columns) {
+            $sql = implode(";\n", $this->statements($this->sqlDir() . '/' . $file));
+            foreach ($columns as $column) {
+                $this->assertMatchesRegularExpression('/ADD INDEX \w+ \(' . $column . '\b/i', $sql, $file . ' misses an index on ' . $column);
+            }
+            $this->assertDoesNotMatchRegularExpression('/ADD INDEX \w+ \(rowid\)/i', $sql, $file . ' indexes the primary key again');
+        }
+    }
+
+    /**
+     * An IPv6 address takes up to 45 characters.
+     */
+    public function testLoggedAddressesFitIpv6(): void
+    {
+        $sql = implode("\n", $this->statements($this->sqlDir() . '/llx_smartauth_logs.sql'));
+        $this->assertMatchesRegularExpression('/\bip varchar\(45\)/i', $sql);
+    }
 }

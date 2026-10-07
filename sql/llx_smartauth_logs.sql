@@ -23,7 +23,7 @@ CREATE TABLE llx_smartauth_logs(
 	fk_key integer, -- link to smartauth_auth rowid
 	entity INTEGER,
 	dol_element varchar(32),
-	ip varchar(20),
+	ip varchar(45),
 	method varchar(8),
     http_status smallint(6),
     bytes_sent int(11),

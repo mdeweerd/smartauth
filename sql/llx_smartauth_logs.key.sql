@@ -15,10 +15,12 @@
 
 
 -- BEGIN MODULEBUILDER INDEXES
-ALTER TABLE llx_smartauth_logs ADD INDEX idx_smartauth_logs_rowid (rowid);
 ALTER TABLE llx_smartauth_logs ADD INDEX idx_smartauth_logs_appuid (appuid);
 ALTER TABLE llx_smartauth_logs ADD INDEX idx_smartauth_logs_fk_key (fk_key);
 ALTER TABLE llx_smartauth_logs ADD INDEX idx_smartauth_logs_dol_element (dol_element);
+-- Retention purge (SmartAuth::doScheduledJob) and entity scoping of the lists
+ALTER TABLE llx_smartauth_logs ADD INDEX idx_smartauth_logs_tms (tms);
+ALTER TABLE llx_smartauth_logs ADD INDEX idx_smartauth_logs_entity (entity);
 -- END MODULEBUILDER INDEXES
 
 --ALTER TABLE llx_smartauth_logs ADD UNIQUE INDEX uk_smartauth_logs_fieldxy(fieldx, fieldy);
