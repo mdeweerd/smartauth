@@ -167,6 +167,34 @@ class PaginatedListTraitTest extends TestCase
         $this->assertStringContainsString(' OR ', $where);
     }
 
+    /**
+     * % and _ typed by the user are literal characters, not wildcards: a
+     * search for "50%" must not match every row containing "50".
+     */
+    public function testBuildSqlFiltersEscapesLikeWildcards(): void
+    {
+        $map = ['name' => ['column' => 's.nom', 'kind' => 'text']];
+        list($where, ) = $this->probe->callFilters(
+            ['search' => '50%_', 'filter' => ['name' => 'a_b%']],
+            $map,
+            ['s.email']
+        );
+        // escapeforlike() first, then escape(): the backslashes it adds are
+        // doubled inside the SQL literal, a quote can never be unescaped.
+        $this->assertStringContainsString("s.email LIKE '%50\\\\%\\\\_%'", $where);
+        $this->assertStringContainsString("s.nom LIKE '%a\\\\_b\\\\%%'", $where);
+    }
+
+    /**
+     * The other order, escapeforlike(escape()), doubles the backslash that
+     * escape() put before a quote, which then closes the SQL literal.
+     */
+    public function testLikeEscapingKeepsQuotesEscaped(): void
+    {
+        list($where, ) = $this->probe->callFilters(['search' => "x' OR 1=1 -- "], [], ['s.nom']);
+        $this->assertStringContainsString("s.nom LIKE '%x\\' OR 1=1 -- %'", $where);
+    }
+
     public function testBuildSqlFiltersSelectBooleanNumberrange(): void
     {
         $map = [

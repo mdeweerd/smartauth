@@ -99,6 +99,14 @@ class MockDatabase
     }
 
     /**
+     * Same as the mysqli/pgsql drivers.
+     */
+    public function escapeforlike($value): string
+    {
+        return str_replace(array('\\', '_', '%'), array('\\\\', '\_', '\%'), (string) $value);
+    }
+
+    /**
      * Get last error
      */
     public function lasterror(): string

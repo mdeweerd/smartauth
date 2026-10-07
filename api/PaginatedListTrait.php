@@ -199,7 +199,7 @@ trait PaginatedListTrait
         // Global multi-field search (LIKE OR ...).
         $search = isset($params['search']) ? (string) $params['search'] : '';
         if ($search !== '' && !empty($searchFields)) {
-            $likeEscaped = $db->escape($search);
+            $likeEscaped = $db->escape($db->escapeforlike($search));
             $orParts = [];
             foreach ($searchFields as $col) {
                 // Column names are developer-controlled, not user-controlled.
@@ -252,7 +252,7 @@ trait PaginatedListTrait
             switch ($kind) {
                 case 'text':
                     if (isset($filters[$apiCol]) && (string) $filters[$apiCol] !== '') {
-                        $val = $db->escape((string) $filters[$apiCol]);
+                        $val = $db->escape($db->escapeforlike((string) $filters[$apiCol]));
                         $where .= " AND ".$sqlCol." LIKE '%".$val."%'";
                     }
                     break;
