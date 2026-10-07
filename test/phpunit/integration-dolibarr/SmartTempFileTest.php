@@ -46,4 +46,23 @@ class SmartTempFileTest extends DolibarrRealTestCase
             SmartTempFile::delete($token);
         }
     }
+
+    /**
+     * A file owned by a user is refused when nobody is identified (no user
+     * id given, no global $user): unknown is not "anyone".
+     */
+    public function testAnOwnedFileIsRefusedWhenNoUserIsKnown(): void
+    {
+        global $user;
+
+        $token = SmartTempFile::store('secret', 'owned.txt', 60, (int) $this->testUser->id);
+        $savedUser = $user;
+        $user = null;
+        try {
+            $this->assertNull(SmartTempFile::get($token), 'An owned file was served to an unidentified caller');
+        } finally {
+            $user = $savedUser;
+            SmartTempFile::delete($token);
+        }
+    }
 }

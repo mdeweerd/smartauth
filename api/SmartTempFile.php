@@ -169,7 +169,12 @@ class SmartTempFile
         // Check user access if user_id was set
         if (!empty($metadata['user_id'])) {
             $checkUserId = $userId ?? ($user->id ?? null);
-            if ($checkUserId !== null && (int) $metadata['user_id'] !== (int) $checkUserId) {
+            // Fail closed: an owned file needs an identified caller.
+            if ($checkUserId === null) {
+                dol_syslog("[SmartAuth] SmartTempFile::get - Access denied: file owned by {$metadata['user_id']} requested without any user", LOG_WARNING);
+                return null;
+            }
+            if ((int) $metadata['user_id'] !== (int) $checkUserId) {
                 dol_syslog("[SmartAuth] SmartTempFile::get - Access denied: user $checkUserId tried to access file owned by {$metadata['user_id']}", LOG_WARNING);
                 return null;
             }
