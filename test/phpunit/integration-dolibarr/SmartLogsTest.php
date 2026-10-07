@@ -500,13 +500,10 @@ class SmartLogsTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test SmartLogs fetchAll with customsql filter
-     * Note: This test verifies the customsql filter path, but it may fail on SQLite
-     * due to a bug in fetchAll where it checks fields[$key]['type'] before checking if key == 'customsql'
+     * fetchAll() filters on a field of the object, not on raw SQL
      */
-    public function testSmartLogsFetchAllWithCustomSql(): void
+    public function testSmartLogsFetchAllFiltersOnFieldsOnly(): void
     {
-        // Create logs with specific bytes_sent
         for ($i = 0; $i < 3; $i++) {
             $logs = new SmartLogs($this->db);
             $logs->appuid = 1;
@@ -525,16 +522,12 @@ class SmartLogsTest extends DolibarrRealTestCase
             $logs->create($this->testUser);
         }
 
-        // Test fetchAll without filter since customsql triggers a bug in production code
         $logsObj = new SmartLogs($this->db);
-        $result = $logsObj->fetchAll('', '', 0, 0, []);
+        $this->assertSame(-1, $logsObj->fetchAll('', '', 0, 0, ['customsql' => "dol_element = 'customsqltest'"]));
 
-        // fetchAll returns array on success, -1 on error
-        if (is_array($result)) {
-            $this->assertGreaterThanOrEqual(3, count($result));
-        } else {
-            $this->assertEquals(-1, $result);
-        }
+        $result = $logsObj->fetchAll('', '', 0, 0, ['dol_element' => 'customsqltest']);
+        $this->assertIsArray($result);
+        $this->assertCount(3, $result);
     }
 
     /**

@@ -41,4 +41,29 @@ class DeadModuleBuilderCodeTest extends DolibarrRealTestCase
         dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
         $this->assertFalse(method_exists(\SmartAuthOAuthClient::class, 'getPostLogoutRedirectUrisArray'));
     }
+
+    /**
+     * fetchAll(), the scopes accessors and the status badge exist once, in
+     * class/smartauthobjecttraits.class.php.
+     */
+    public function testSharedMethodsComeFromTheTraits(): void
+    {
+        $expect = [
+            'SmartAuth' => ['fetchAll' => 'SmartAuthFetchAllTrait', 'LibStatut' => 'SmartAuthStatusLabelTrait'],
+            'SmartAuthDevices' => ['fetchAll' => 'SmartAuthFetchAllTrait', 'LibStatut' => 'SmartAuthStatusLabelTrait'],
+            'SmartLogs' => ['fetchAll' => 'SmartAuthFetchAllTrait', 'LibStatut' => 'SmartAuthStatusLabelTrait'],
+            'SmartAuthOAuthToken' => ['fetchAll' => 'SmartAuthFetchAllTrait', 'getScopesArray' => 'SmartAuthScopesTrait'],
+            'SmartAuthOAuthClient' => ['fetchAll' => 'SmartAuthFetchAllTrait'],
+            'SmartAuthPushLog' => ['fetchAll' => 'SmartAuthFetchAllTrait'],
+            'SmartAuthOAuthCode' => ['getScopesArray' => 'SmartAuthScopesTrait'],
+            'SmartAuthOAuthConsent' => ['getScopesArray' => 'SmartAuthScopesTrait'],
+        ];
+        foreach ($expect as $class => $methods) {
+            dol_include_once('/smartauth/class/' . strtolower($class) . '.class.php');
+            foreach ($methods as $method => $trait) {
+                $declaring = (new \ReflectionMethod($class, $method))->getFileName();
+                $this->assertStringEndsWith('smartauthobjecttraits.class.php', $declaring, "$class::$method must come from $trait");
+            }
+        }
+    }
 }

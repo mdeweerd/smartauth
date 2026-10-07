@@ -22,12 +22,15 @@
  */
 
 require_once DOL_DOCUMENT_ROOT . '/core/class/commonobject.class.php';
+dol_include_once('/smartauth/class/smartauthobjecttraits.class.php');
 
 /**
  * Class for OAuth2 Authorization Code management
  */
 class SmartAuthOAuthCode extends CommonObject
 {
+    use SmartAuthScopesTrait;
+
     /**
      * @var string ID of module
      */
@@ -388,34 +391,6 @@ class SmartAuthOAuthCode extends CommonObject
     public function isValid()
     {
         return !$this->isExpired() && !$this->isUsed();
-    }
-
-    /**
-     * Get scopes as array
-     *
-     * @return array Array of scopes
-     */
-    public function getScopesArray()
-    {
-        if (empty($this->scopes)) {
-            return array();
-        }
-        if (is_array($this->scopes)) {
-            return $this->scopes;
-        }
-        $decoded = json_decode($this->scopes, true);
-        return is_array($decoded) ? $decoded : array();
-    }
-
-    /**
-     * Set scopes from array
-     *
-     * @param array $scopes Array of scopes
-     * @return void
-     */
-    public function setScopesArray(array $scopes)
-    {
-        $this->scopes = json_encode(array_values($scopes));
     }
 
     /**

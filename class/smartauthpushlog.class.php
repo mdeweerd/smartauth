@@ -22,6 +22,7 @@
  */
 
 require_once DOL_DOCUMENT_ROOT.'/core/class/commonobject.class.php';
+dol_include_once('/smartauth/class/smartauthobjecttraits.class.php');
 
 /**
  * Class for SmartAuthPushLog.
@@ -33,6 +34,8 @@ require_once DOL_DOCUMENT_ROOT.'/core/class/commonobject.class.php';
  */
 class SmartAuthPushLog extends CommonObject
 {
+	use SmartAuthFetchAllTrait;
+
 	/**
 	 * @var string ID of module.
 	 */
@@ -234,83 +237,6 @@ class SmartAuthPushLog extends CommonObject
 	public function fetch($id, $ref = null)
 	{
 		return $this->fetchCommon($id, $ref);
-	}
-
-	/**
-	 * Load list of objects in memory from the database.
-	 *
-	 * @param  string $sortorder  Sort Order
-	 * @param  string $sortfield  Sort field
-	 * @param  int    $limit      Limit
-	 * @param  int    $offset     Offset
-	 * @param  array  $filter     Filter array
-	 * @param  string $filtermode Filter mode (AND or OR)
-	 * @return array|int          int <0 if KO, array of objects if OK
-	 */
-	public function fetchAll($sortorder = '', $sortfield = '', $limit = 0, $offset = 0, array $filter = array(), $filtermode = 'AND')
-	{
-		dol_syslog("[SmartAuth] ".__METHOD__, LOG_DEBUG);
-
-		$records = array();
-
-		$sql = "SELECT ".$this->getFieldList('t');
-		$sql .= " FROM ".$this->db->prefix().$this->table_element." as t";
-		if (isset($this->ismultientitymanaged) && $this->ismultientitymanaged == 1) {
-			$sql .= " WHERE t.entity IN (".getEntity($this->element).")";
-		} else {
-			$sql .= " WHERE 1 = 1";
-		}
-
-		$sqlwhere = array();
-		if (count($filter) > 0) {
-			foreach ($filter as $key => $value) {
-				if ($key == 't.rowid') {
-					$sqlwhere[] = $key." = ".((int) $value);
-				} elseif (isset($this->fields[preg_replace('/^t\./', '', $key)]) && in_array($this->fields[preg_replace('/^t\./', '', $key)]['type'], array('date', 'datetime', 'timestamp'))) {
-					$sqlwhere[] = $key." = '".$this->db->idate($value)."'";
-				} elseif ($key == 'customsql') {
-					$sqlwhere[] = $value;
-				} elseif (strpos($value, '%') === false) {
-					$sqlwhere[] = $key." IN (".$this->db->sanitize($this->db->escape($value)).")";
-				} else {
-					$sqlwhere[] = $key." LIKE '%".$this->db->escapeforlike($this->db->escape($value))."%'";
-				}
-			}
-		}
-		if (count($sqlwhere) > 0) {
-			$sql .= " AND (".implode(" ".$filtermode." ", $sqlwhere).")";
-		}
-
-		if (!empty($sortfield)) {
-			$sql .= $this->db->order($sortfield, $sortorder);
-		}
-		if (!empty($limit)) {
-			$sql .= $this->db->plimit($limit, $offset);
-		}
-
-		$resql = $this->db->query($sql);
-		if ($resql) {
-			$num = $this->db->num_rows($resql);
-			$i = 0;
-			while ($i < ($limit ? min($limit, $num) : $num)) {
-				$obj = $this->db->fetch_object($resql);
-
-				$record = new self($this->db);
-				$record->setVarsFromFetchObj($obj);
-
-				$records[$record->id] = $record;
-
-				$i++;
-			}
-			$this->db->free($resql);
-
-			return $records;
-		} else {
-			$this->errors[] = 'Error '.$this->db->lasterror();
-			dol_syslog("[SmartAuth] ".__METHOD__.' '.join(',', $this->errors), LOG_ERR);
-
-			return -1;
-		}
 	}
 
 	/**

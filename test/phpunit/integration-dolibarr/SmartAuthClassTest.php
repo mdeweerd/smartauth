@@ -1787,9 +1787,9 @@ class SmartAuthClassTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test fetchAll with customsql filter
+     * fetchAll() refuses a raw SQL filter
      */
-    public function testSmartAuthFetchAllWithCustomSql(): void
+    public function testSmartAuthFetchAllRefusesCustomSql(): void
     {
         // Create test records
         for ($i = 0; $i < 3; $i++) {
@@ -1807,11 +1807,11 @@ class SmartAuthClassTest extends DolibarrRealTestCase
             $auth->create($this->testUser);
         }
 
+        // Raw SQL is not a filter: refused, and a known field does the job.
         $auth = new SmartAuth($this->db);
-        $records = $auth->fetchAll('', '', 0, 0, [
-            'customsql' => "appuid = 300"
-        ]);
+        $this->assertSame(-1, $auth->fetchAll('', '', 0, 0, ['customsql' => "appuid = 300"]));
 
+        $records = $auth->fetchAll('', '', 0, 0, ['appuid' => 300]);
         $this->assertIsArray($records);
         $this->assertGreaterThanOrEqual(3, count($records));
     }
@@ -2098,13 +2098,10 @@ class SmartAuthClassTest extends DolibarrRealTestCase
     {
         $auth = new SmartAuth($this->db);
 
-        // Try with potentially problematic filter that might cause SQL error
-        $records = $auth->fetchAll('', '', 0, 0, [
-            'nonexistent_field' => 'value'
-        ]);
-
-        // Should handle error gracefully and return -1 or empty array
-        $this->assertTrue(is_array($records) || $records === -1);
+        // A key that is not a field of the object is refused before any SQL
+        $this->assertSame(-1, $auth->fetchAll('', '', 0, 0, ['nonexistent_field' => 'value']));
+        $this->assertSame(-1, $auth->fetchAll('', '', 0, 0, ['1=1) OR (1' => '1']));
+        $this->assertSame(-1, $auth->fetchAll('', '', 0, 0, ['t.appuid = 1 OR t.rowid' => '1']));
     }
 
     /**
