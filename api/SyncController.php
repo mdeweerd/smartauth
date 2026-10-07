@@ -263,6 +263,81 @@ class SyncController
     }
 
     /**
+     * INTRA-tenant visibility of the pull, same hook as the facade list
+     * (ObjectFacadeTrait::visibilitySqlFragment): a mapper declaring
+     * visibilitySqlFilter() restricts the rows (projects the user is
+     * authorized on, own agenda events...).
+     *
+     * @param  string $object_type Sync object type key
+     * @param  string $alias       SQL alias of the main table
+     * @param  \User  $user        Acting user
+     * @return string              Fragment starting with " AND ", or ''
+     */
+    private function syncVisibilitySql($object_type, $alias, $user)
+    {
+        // The mapper loads the Dolibarr class of the type: without it nothing
+        // can tell which rows the user may see, so pull nothing (fail-closed).
+        $classFile = (string) ($this->syncableObjects[$object_type]['file'] ?? '');
+        if ($classFile !== '' && !is_file($classFile)) {
+            dol_syslog('[SmartAuth] SyncController: class file of ' . $object_type . ' missing (' . $classFile . ') - pulling nothing', LOG_ERR);
+            return ' AND 1=0';
+        }
+        $mapper = $this->syncMapperInstance($object_type);
+        if ($mapper === null || !method_exists($mapper, 'visibilitySqlFilter')) {
+            return '';
+        }
+        $fragment = $mapper->visibilitySqlFilter($user, $alias, $this->db);
+        return is_string($fragment) ? $fragment : '';
+    }
+
+    /**
+     * INTRA-tenant per-object visibility of the write paths, same hook as the
+     * facade show/update/delete (ObjectFacadeTrait::visibilityDenies).
+     *
+     * @param  array  $config Syncable object config (with object_type)
+     * @param  object $object Loaded Dolibarr object
+     * @param  string $mode   read|write|delete
+     * @param  \User  $user   Acting user
+     * @return bool           True when access must be REFUSED
+     */
+    private function syncVisibilityDenies(array $config, $object, $mode, $user)
+    {
+        $mapper = $this->syncMapperInstance((string) ($config['object_type'] ?? ''));
+        if ($mapper === null || !method_exists($mapper, 'canAccess')) {
+            return false;
+        }
+        if ($mapper->canAccess($object, $user, $mode) === true) {
+            return false;
+        }
+        dol_syslog('[SmartAuth] SyncController: ' . $mode . ' refused by ' . get_class($mapper) . '::canAccess on '
+            . ($config['object_type'] ?? '?') . ' id=' . (int) ($object->id ?? 0) . ' for user ' . (int) $user->id, LOG_WARNING);
+        return true;
+    }
+
+    /**
+     * Pre-create authorization, same hook as the facade create
+     * (mapper canCreate(), e.g. a task only under a writable project).
+     *
+     * @param  array $config Syncable object config (with object_type)
+     * @param  array $data   Fields sent by the client (API keys)
+     * @param  \User $user   Acting user
+     * @return bool          True when the creation must be REFUSED
+     */
+    private function syncCreateDenied(array $config, array $data, $user)
+    {
+        $mapper = $this->syncMapperInstance((string) ($config['object_type'] ?? ''));
+        if ($mapper === null || !method_exists($mapper, 'canCreate')) {
+            return false;
+        }
+        if ($mapper->canCreate($data, $user) === true) {
+            return false;
+        }
+        dol_syslog('[SmartAuth] SyncController: create refused by ' . get_class($mapper) . '::canCreate on '
+            . ($config['object_type'] ?? '?') . ' for user ' . (int) $user->id, LOG_WARNING);
+        return true;
+    }
+
+    /**
      * @api {get} /sync/objects List syncable object types
      * @apiName SyncObjects
      * @apiGroup Sync
@@ -591,6 +666,7 @@ class SyncController
         }
 
         $config = $this->syncableObjects[$object_type];
+        $config['object_type'] = $object_type;
         $table = $config['table'];
 
         // Same fail-closed permission gate as writes: a valid JWT is not enough,
@@ -619,6 +695,7 @@ class SyncController
         $sql = "SELECT " . $alias . ".* FROM " . MAIN_DB_PREFIX . $table . " as " . $alias;
         $sql .= " WHERE 1 = 1";
         $sql .= $this->syncScopeSql($config, $object_type, $alias);
+        $sql .= $this->syncVisibilitySql($object_type, $alias, $user);
         if ($last_sync_at) {
             $sql .= " AND " . $alias . ".tms > '" . $this->db->escape($last_sync_at) . "'";
         }
@@ -823,6 +900,7 @@ class SyncController
         }
 
         $config = $this->syncableObjects[$object_type];
+        $config['object_type'] = $object_type;
 
         $result = [
             'success' => [],
@@ -1165,6 +1243,7 @@ class SyncController
         }
 
         $config = $this->syncableObjects[$object_type];
+        $config['object_type'] = $object_type;
 
         // Resolving a conflict IS a write on the business object: same
         // permission gate as push/update, which this path used to skip entirely.
@@ -2244,6 +2323,10 @@ class SyncController
         $classname = $config['class'];
         $object = new $classname($this->db);
 
+        if ($this->syncCreateDenied($config, (array) $data, $user)) {
+            return ['success' => false, 'error' => 'Permission denied'];
+        }
+
         // Map data to object properties (whitelist + denylist gated, CR-6 fix)
         $extrafieldsApplied = false;
         $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
@@ -2333,6 +2416,13 @@ class SyncController
         if ($fetchOk <= 0) {
             $this->db->rollback();
             dol_syslog('[SmartAuth] SyncController::processUpdate: fetch failed for ' . $objectTypeForLog . ' id=' . (int) $id, LOG_WARNING);
+            return ['success' => false, 'error' => 'Object not found'];
+        }
+
+        // Intra-tenant visibility, as on the facade: generic message, the row
+        // must not be confirmed to a user who may not see it.
+        if ($this->syncVisibilityDenies($config, $object, 'write', $user)) {
+            $this->db->rollback();
             return ['success' => false, 'error' => 'Object not found'];
         }
 
@@ -2634,6 +2724,9 @@ class SyncController
             );
             return ['success' => false, 'error' => 'Object not found'];
         }
+        if ($this->syncVisibilityDenies($config, $object, 'delete', $user)) {
+            return ['success' => false, 'error' => 'Object not found'];
+        }
 
         // Delete first, tombstone after success only. A tombstone created
         // before the delete and left behind by a failed delete would tell
@@ -2719,6 +2812,9 @@ class SyncController
                 . $objectTypeForLog . ' id=' . (int) $id,
                 LOG_WARNING
             );
+            return ['success' => false, 'error' => 'Object not found'];
+        }
+        if ($this->syncVisibilityDenies($config, $object, 'write', $user)) {
             return ['success' => false, 'error' => 'Object not found'];
         }
 
