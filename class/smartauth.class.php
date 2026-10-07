@@ -1139,13 +1139,16 @@ class SmartAuth extends CommonObject
 		global $_appNameUIDCache;
 		if (empty($_appNameUIDCache)) {
 			$_appNameUIDCache[''] = '';
-			$sql = "SELECT id,module FROM " . MAIN_DB_PREFIX . "rights_def WHERE id > 100000 GROUP BY module";
+			// MIN(id): a bare id is rejected by MySQL under ONLY_FULL_GROUP_BY.
+			$sql = "SELECT MIN(id) as id, module FROM " . MAIN_DB_PREFIX . "rights_def WHERE id > 100000 GROUP BY module";
 			$resql = $db->query($sql);
 			if ($resql) {
 				while ($obj = $db->fetch_object($resql)) {
 					$id = substr($obj->id, 0, 6);
 					$_appNameUIDCache[$id] = $obj->module;
 				}
+			} else {
+				dol_syslog("[SmartAuth] getAllModulesNames: query failed: " . $db->lasterror(), LOG_ERR);
 			}
 		}
 		return $_appNameUIDCache;
