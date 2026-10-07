@@ -31,8 +31,10 @@ use SmartAuth\Api\OAuth2\HookHelper;
 use SmartAuth\Api\OAuth2\OAuthConfig;
 use SmartAuth\Api\OAuth2\SessionManager;
 use SmartAuth\Api\OAuth2\TokenSubject;
+use SmartAuth\Api\RateLimiter;
 
 dol_include_once('/smartauth/api/OAuth2/SessionManager.php');
+dol_include_once('/smartauth/api/RateLimiter.php');
 dol_include_once('/smartauth/api/OAuth2/HookHelper.php');
 dol_include_once('/smartauth/api/Account/EmailValidationToken.php');
 dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
@@ -352,6 +354,13 @@ class AccountController
             return;
         }
 
+        $refusal = $this->emailAlternativeRefusal($userId, $client, $this->getClientIp());
+        if ($refusal !== null) {
+            $this->setFlash('error', $refusal);
+            $this->redirectToSelf();
+            return;
+        }
+
         $tokens = new EmailValidationToken($this->db);
         $plain = EmailValidationToken::generatePlainToken();
         $context = [
@@ -383,6 +392,44 @@ class AccountController
 
         $this->setFlash('success', 'Un e-mail de confirmation a ete envoye a ' . $email . '. Cliquez sur le lien dans le mail pour valider l\'adresse alternative.');
         $this->redirectToSelf();
+    }
+
+    /**
+     * Why a request for an alternative e-mail must be refused, or null.
+     *
+     * Each request mails an address chosen by the caller: throttle it per user
+     * and per IP, and only for a client the user has an active consent with
+     * (the alternative address belongs to the account at that service).
+     *
+     * @param int                   $userId
+     * @param \SmartAuthOAuthClient $client
+     * @param string                $ip
+     * @return string|null          Message for the user, null when allowed
+     */
+    private function emailAlternativeRefusal(int $userId, \SmartAuthOAuthClient $client, string $ip): ?string
+    {
+        $limiter = new RateLimiter($this->db);
+        foreach (array('user:' . $userId => 5, 'ip:' . $ip => 20) as $identifier => $max) {
+            $check = $limiter->enforceLimit($identifier, 'email_alternative', $max, 3600);
+            if (empty($check['allowed'])) {
+                dol_syslog('[SmartAuth] AccountController: alternative e-mail request throttled for ' . RateLimiter::maskIdentifier($identifier), LOG_WARNING);
+                return 'Trop de demandes. Réessayez plus tard.';
+            }
+        }
+
+        $sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . "smartauth_oauth_consents";
+        $sql .= " WHERE fk_user = " . $userId . " AND fk_client = " . (int) $client->id;
+        $sql .= " AND revoked_at IS NULL AND entity IN (" . getEntity('smartauthoauthconsent') . ")";
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            dol_syslog('[SmartAuth] AccountController: consent lookup failed: ' . $this->db->lasterror(), LOG_ERR);
+            return 'Service inconnu pour cet utilisateur.';
+        }
+        if (!$this->db->fetch_object($resql)) {
+            dol_syslog('[SmartAuth] AccountController: alternative e-mail refused, user ' . $userId . ' has no consent for client ' . (int) $client->id, LOG_WARNING);
+            return 'Service inconnu pour cet utilisateur.';
+        }
+        return null;
     }
 
     /**
