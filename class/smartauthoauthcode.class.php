@@ -281,6 +281,7 @@ class SmartAuthOAuthCode extends CommonObject
             }
             return 0;
         }
+        dol_syslog("[SmartAuth] SmartAuthOAuthCode::fetchByCodeHash - query failed: " . $this->db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -347,6 +348,7 @@ class SmartAuthOAuthCode extends CommonObject
         $resql = $this->db->query($sql);
         if (!$resql) {
             $this->error = $this->db->lasterror();
+            dol_syslog("[SmartAuth] SmartAuthOAuthCode::markAsUsed - query failed: " . $this->error, LOG_ERR);
             return -1;
         }
 
@@ -457,6 +459,7 @@ class SmartAuthOAuthCode extends CommonObject
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthCode::deleteExpired - query failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -480,6 +483,7 @@ class SmartAuthOAuthCode extends CommonObject
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthCode::deleteUsed - query failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 

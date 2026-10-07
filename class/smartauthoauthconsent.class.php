@@ -194,6 +194,7 @@ class SmartAuthOAuthConsent extends CommonObject
             }
             return 0;
         }
+        dol_syslog("[SmartAuth] SmartAuthOAuthConsent::fetchByClientAndUser - query failed: " . $this->db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -337,6 +338,7 @@ class SmartAuthOAuthConsent extends CommonObject
         }
 
         $this->error = $this->db->lasterror();
+        dol_syslog("[SmartAuth] SmartAuthOAuthConsent::revoke - query failed: " . $this->error, LOG_ERR);
         return -1;
     }
 
@@ -538,6 +540,7 @@ class SmartAuthOAuthConsent extends CommonObject
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthConsent::deleteOldRevoked - query failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 

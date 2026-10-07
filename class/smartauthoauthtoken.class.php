@@ -297,6 +297,7 @@ class SmartAuthOAuthToken extends CommonObject
             }
             return 0;
         }
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::fetchByTokenHash - query failed: " . $this->db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -332,6 +333,7 @@ class SmartAuthOAuthToken extends CommonObject
             }
             return 0;
         }
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::fetchByJti - query failed: " . $this->db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -456,6 +458,7 @@ class SmartAuthOAuthToken extends CommonObject
         }
 
         $this->error = $this->db->lasterror();
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revoke - query failed: " . $this->error, LOG_ERR);
         return -1;
     }
 
@@ -471,6 +474,7 @@ class SmartAuthOAuthToken extends CommonObject
         // First revoke children
         $childCount = $this->revokeChildren();
         if ($childCount < 0) {
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeWithChildren - revoking the child tokens of " . ((int) $this->id) . " failed", LOG_ERR);
             return -1;
         }
         $count += $childCount;
@@ -480,6 +484,7 @@ class SmartAuthOAuthToken extends CommonObject
         if ($result > 0) {
             $count++;
         } else {
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeWithChildren - revoking token " . ((int) $this->id) . " failed", LOG_ERR);
             return -1;
         }
 
@@ -504,6 +509,7 @@ class SmartAuthOAuthToken extends CommonObject
         }
 
         $this->error = $this->db->lasterror();
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeChildren - query failed: " . $this->error, LOG_ERR);
         return -1;
     }
 
@@ -613,6 +619,7 @@ class SmartAuthOAuthToken extends CommonObject
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAllForUserAndClient - query failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -643,6 +650,7 @@ class SmartAuthOAuthToken extends CommonObject
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAllForUser - query failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -696,6 +704,7 @@ class SmartAuthOAuthToken extends CommonObject
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAllForSubject - query failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -724,6 +733,7 @@ class SmartAuthOAuthToken extends CommonObject
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAllForSubjectAndClient - query failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -748,6 +758,7 @@ class SmartAuthOAuthToken extends CommonObject
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthToken::deleteExpired - query failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 

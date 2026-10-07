@@ -336,10 +336,12 @@ class SmartAuthUserDevice
     {
         $newLabel = self::normaliseLabel($newLabel);
         if ($newLabel === '') {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice::rename - empty label refused for rowid=' . $rowid, LOG_INFO);
             return false;
         }
         $row = $this->findById($rowid, $entity);
         if ($row === null || (int) $row['fk_user'] !== (int) $expectedFkUser) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice::rename - rowid=' . $rowid . ' not found for user ' . $expectedFkUser, LOG_WARNING);
             return false;
         }
         if ($row['label'] === $newLabel) {
@@ -347,6 +349,7 @@ class SmartAuthUserDevice
         }
         $existing = $this->findByLabel($expectedFkUser, $newLabel, $entity);
         if ($existing !== null && (int) $existing['rowid'] !== (int) $rowid) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice::rename - label already used by rowid=' . (int) $existing['rowid'], LOG_INFO);
             return false;
         }
         $sql = "UPDATE " . MAIN_DB_PREFIX . self::TABLE;
@@ -471,7 +474,7 @@ class SmartAuthUserDevice
         $sql = "UPDATE " . MAIN_DB_PREFIX . self::TABLE;
         $sql .= " SET date_lastseen = '" . $this->db->idate(dol_now()) . "'";
         $sql .= " WHERE rowid = " . (int) $rowid;
-        $this->db->query($sql);
+        $this->queryLogged($sql, 'touchLastseen');
     }
 
     /**
@@ -486,13 +489,12 @@ class SmartAuthUserDevice
     public function linkTechnicalDevice(int $userDeviceId, int $technicalDeviceId, int $expectedFkUser, int $entity = 1): bool
     {
         $row = $this->findById($userDeviceId, $entity);
-        if ($row === null) {
-            return false;
-        }
-        if ((int) $row['fk_user'] !== (int) $expectedFkUser) {
+        if ($row === null || (int) $row['fk_user'] !== (int) $expectedFkUser) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice::linkTechnicalDevice - user device ' . $userDeviceId . ' not found for user ' . $expectedFkUser, LOG_WARNING);
             return false;
         }
         if ((int) $row['status'] !== self::STATUS_ACTIVE) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice::linkTechnicalDevice - user device ' . $userDeviceId . ' is not active', LOG_INFO);
             return false;
         }
         // Ownership of the technical device row.
@@ -504,10 +506,8 @@ class SmartAuthUserDevice
             return false;
         }
         $obj = $this->db->fetch_object($resql);
-        if (!$obj || (int) $obj->fk_user_creat !== (int) $expectedFkUser) {
-            return false;
-        }
-        if ((int) $obj->entity !== (int) $entity) {
+        if (!$obj || (int) $obj->fk_user_creat !== (int) $expectedFkUser || (int) $obj->entity !== (int) $entity) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice::linkTechnicalDevice - technical device ' . $technicalDeviceId . ' not owned by user ' . $expectedFkUser . ' in entity ' . $entity, LOG_WARNING);
             return false;
         }
         $sql = "UPDATE " . MAIN_DB_PREFIX . self::DEVICES_TABLE;
@@ -589,13 +589,13 @@ class SmartAuthUserDevice
                 $sql = "UPDATE " . MAIN_DB_PREFIX . self::FAMILY_TABLE;
                 $sql .= " SET revoked = 1";
                 $sql .= " WHERE rowid IN (" . $famList . ")";
-                $this->db->query($sql);
+                $this->queryLogged($sql, 'revoke families');
 
                 $sql = "UPDATE " . MAIN_DB_PREFIX . self::AUTH_TABLE;
                 $sql .= " SET status = " . self::AUTH_STATUS_LOGOUT . ",";
                 $sql .= " salt = 'user_device_revoked'";
                 $sql .= " WHERE family_id IN (" . $famList . ")";
-                $this->db->query($sql);
+                $this->queryLogged($sql, 'revoke tokens');
 
                 $sessionsRevoked = count($familyIds);
             }
@@ -606,7 +606,7 @@ class SmartAuthUserDevice
             $sql = "UPDATE " . MAIN_DB_PREFIX . self::DEVICES_TABLE;
             $sql .= " SET status = " . self::DEVICE_STATUS_CANCELED;
             $sql .= " WHERE rowid IN (" . $idsList . ")";
-            $this->db->query($sql);
+            $this->queryLogged($sql, 'cancel technical devices');
         }
 
         // 4. Mark the user_device itself revoked. From this point the row
@@ -615,7 +615,7 @@ class SmartAuthUserDevice
         $sql .= " SET status = " . self::STATUS_REVOKED;
         $sql .= " WHERE rowid = " . (int) $rowid;
         $sql .= " AND fk_user = " . (int) $expectedFkUser;
-        $this->db->query($sql);
+        $this->queryLogged($sql, 'revoke user device');
 
         dol_syslog("[SmartAuth] SmartAuthUserDevice: revoked rowid=$rowid user=$expectedFkUser entity=$entity sessions=$sessionsRevoked", LOG_INFO);
         return $sessionsRevoked;
@@ -641,6 +641,7 @@ class SmartAuthUserDevice
     {
         $row = $this->findById($rowid, $entity);
         if ($row === null || (int) $row['fk_user'] !== (int) $expectedFkUser) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice::delete - rowid=' . $rowid . ' not found for user ' . $expectedFkUser, LOG_WARNING);
             return false;
         }
 
@@ -655,7 +656,7 @@ class SmartAuthUserDevice
         $sql .= " WHERE fk_user_device = " . (int) $rowid;
         $sql .= " AND fk_user_creat = " . (int) $expectedFkUser;
         $sql .= " AND entity = " . (int) $entity;
-        $this->db->query($sql);
+        $this->queryLogged($sql, 'detach technical devices');
 
         // Remove the logical device row.
         $sql = "DELETE FROM " . MAIN_DB_PREFIX . self::TABLE;
@@ -672,6 +673,22 @@ class SmartAuthUserDevice
     }
 
     /**
+     * Run a write whose failure must not stop the caller, but must be seen.
+     *
+     * @param string $sql  Statement
+     * @param string $step Label for the log
+     * @return bool        True on success
+     */
+    private function queryLogged(string $sql, string $step): bool
+    {
+        if ($this->db->query($sql)) {
+            return true;
+        }
+        dol_syslog('[SmartAuth] SmartAuthUserDevice: ' . $step . ' failed: ' . $this->db->lasterror(), LOG_ERR);
+        return false;
+    }
+
+    /**
      * Resolve the user_device id currently linked to a given technical
      * device row. Returns 0 when the technical device has no parent
      * (legacy / not yet sorted).
@@ -685,6 +702,7 @@ class SmartAuthUserDevice
         $sql .= " WHERE rowid = " . (int) $technicalDeviceId;
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] SmartAuthUserDevice::findParentOfTechnicalDevice - query failed: ' . $this->db->lasterror(), LOG_ERR);
             return 0;
         }
         $obj = $this->db->fetch_object($resql);

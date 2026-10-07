@@ -32,8 +32,22 @@ class SilentFailureContractTest extends TestCase
         preg_match_all('/if \(!\$(resql|this->db->query\([^)]*\))\) \{\s*return\b/', $src, $m);
         $this->assertSame(array(), $m[0], $file . ' returns on a failed query without logging it');
 
-        preg_match_all('/^\s*\$this->db->query\(\$sql\);/m', $src, $bare);
+        preg_match_all('/^\s*\$(this->)?db->query\(\$sql\);/m', $src, $bare);
         $this->assertSame(array(), $bare[0], $file . ' ignores the result of a query');
+
+        // Every "return -1" is an error path: it is logged just before.
+        $lines = explode("\n", $src);
+        $unlogged = array();
+        foreach ($lines as $n => $line) {
+            if (!preg_match('/^\s*return -1;/', $line)) {
+                continue;
+            }
+            $before = implode("\n", array_slice($lines, max(0, $n - 4), min(4, $n)));
+            if (strpos($before, 'dol_syslog(') === false) {
+                $unlogged[] = $n + 1;
+            }
+        }
+        $this->assertSame(array(), $unlogged, $file . ' returns -1 without logging why');
     }
 
     /**
@@ -46,6 +60,11 @@ class SilentFailureContractTest extends TestCase
             'validation token'  => array('api/Account/EmailValidationToken.php'),
             'new login notifier'=> array('api/Account/NewLoginNotifier.php'),
             'sync controller'   => array('api/SyncController.php'),
+            'oauth token'       => array('class/smartauthoauthtoken.class.php'),
+            'oauth consent'     => array('class/smartauthoauthconsent.class.php'),
+            'oauth code'        => array('class/smartauthoauthcode.class.php'),
+            'user device'       => array('class/smartauthuserdevice.class.php'),
+            'sync idempotency'  => array('class/smartauthsyncidempotency.class.php'),
         );
     }
 }
