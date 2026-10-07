@@ -127,6 +127,21 @@ class WebPushCryptoTest extends TestCase
         $this->assertLessThanOrEqual(time() + 86400, $decoded->exp);
     }
 
+    /**
+     * RFC 8292: aud is the origin of the push resource, port included when
+     * it is not the default one.
+     */
+    public function testVapidAudienceKeepsANonDefaultPort(): void
+    {
+        $r = $this->freshRecipient();
+
+        $header = WebPushCrypto::vapidAuthorization('https://push.example.org:8443/send/abc', $r['public'], $r['private'], 'mailto:test@cap-rel.fr');
+
+        preg_match('/^vapid t=(.+), k=(.+)$/', $header, $m);
+        $pemPub = $this->method('rawPublicToPem')->invoke(null, self::b64ud($r['public']));
+        $this->assertSame('https://push.example.org:8443', JWT::decode($m[1], new Key($pemPub, 'ES256'))->aud);
+    }
+
     public function testInvalidSubscriptionKeyThrows(): void
     {
         $this->expectException(\RuntimeException::class);

@@ -132,7 +132,8 @@ class WebPushCrypto
         if (empty($parts['scheme']) || empty($parts['host'])) {
             throw new \RuntimeException('Invalid push endpoint URL');
         }
-        $audience = $parts['scheme'] . '://' . $parts['host'];
+        // Origin of the push resource (RFC 8292): the port belongs to it.
+        $audience = $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . (int) $parts['port'] : '');
 
         $payload = [
             'aud' => $audience,
