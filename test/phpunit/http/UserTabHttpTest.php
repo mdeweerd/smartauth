@@ -223,4 +223,27 @@ class UserTabHttpTest extends DolibarrPageTestCase
         );
         $this->assertStringContainsString('textContent = String(item.url)', $script);
     }
+
+    /**
+     * revoke is a GET action whose name is not in the core list of sensitive
+     * actions, so main.inc.php does not check its CSRF token: the page must.
+     */
+    public function testRevokeWithoutCsrfTokenIsRefused(): void
+    {
+        $tokenId = self::seedToken(self::ADMIN_ID);
+
+        $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID . '&action=revoke&token_id=' . $tokenId);
+
+        $this->assertSame(1, self::tokenStatus($tokenId), 'A cross-site GET must not revoke a token');
+    }
+
+    public function testRevokeWithCsrfTokenRevokes(): void
+    {
+        $tokenId = self::seedToken(self::ADMIN_ID);
+        $csrf = self::csrfTokenOf(null, '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
+
+        $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID . '&action=revoke&token_id=' . $tokenId . '&token=' . $csrf);
+
+        $this->assertSame(9, self::tokenStatus($tokenId), 'The revoke link of the page must still work');
+    }
 }

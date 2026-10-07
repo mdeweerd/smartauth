@@ -204,6 +204,17 @@ if (empty($reshook)) {
 	include DOL_DOCUMENT_ROOT . '/core/actions_linkedfiles.inc.php';
 }
 
+// revoke, delete_token and rename are GET links. main.inc.php only checks the
+// CSRF token of actions named after its own list (add, del, set, update...),
+// so the page checks it itself for every state-changing link.
+if (in_array($action, array('revoke', 'delete_token', 'rename'), true)) {
+	$csrfToken = (string) GETPOST('token', 'alpha');
+	if ($csrfToken === '' || !hash_equals((string) currentToken(), $csrfToken)) {
+		dol_syslog('[SmartAuth] user_tab.php: action ' . $action . ' refused, missing or invalid CSRF token (user ' . ((int) $user->id) . ')', LOG_WARNING);
+		accessforbidden('Bad value for CSRF token');
+	}
+}
+
 // Handle revoke action. Token ops are delegated to SmartAuthUserTokenAdmin so
 // they stay testable in isolation; the page only maps the result to a message.
 if ($action == 'revoke' && $permtoedit) {
