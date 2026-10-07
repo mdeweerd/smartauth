@@ -54,6 +54,9 @@ class QrPairController
     private const RATE_CLAIM_MAX = 30;
     private const RATE_POLL_MAX = 240;
 
+    /** @var int Rate-limit row of the current request, see recordAndReturn() */
+    private $attemptId = 0;
+
     /**
      * @var \DoliDB|null
      */
@@ -109,12 +112,16 @@ class QrPairController
         $clientIp = RouteController::get_client_ip();
 
         $rateLimiter = new RateLimiter($db);
-        $rateCheck = $rateLimiter->checkLimit(
+        // Recorded before counting (no check-then-record race); a refused
+        // attempt is not counted, the outcome flag is set by recordAndReturn().
+        $rateCheck = $rateLimiter->enforceLimit(
             $clientIp,
             self::RATE_ACTION_CLAIM,
             self::RATE_CLAIM_MAX,
-            self::RATE_WINDOW_SECONDS
+            self::RATE_WINDOW_SECONDS,
+            false
         );
+        $this->attemptId = (int) ($rateCheck['attempt_id'] ?? 0);
         if (empty($rateCheck['allowed'])) {
             // Rate-limit hits are not counted (avoids self-amplification).
             return [['error' => 'rate_limited', 'retry_after' => (int) ($rateCheck['retry_after'] ?? 60)], 429];
@@ -211,12 +218,16 @@ class QrPairController
         $clientIp = RouteController::get_client_ip();
 
         $rateLimiter = new RateLimiter($db);
-        $rateCheck = $rateLimiter->checkLimit(
+        // Recorded before counting (no check-then-record race); a refused
+        // attempt is not counted, the outcome flag is set by recordAndReturn().
+        $rateCheck = $rateLimiter->enforceLimit(
             $clientIp,
             self::RATE_ACTION_POLL,
             self::RATE_POLL_MAX,
-            self::RATE_WINDOW_SECONDS
+            self::RATE_WINDOW_SECONDS,
+            false
         );
+        $this->attemptId = (int) ($rateCheck['attempt_id'] ?? 0);
         if (empty($rateCheck['allowed'])) {
             return [['error' => 'rate_limited', 'retry_after' => (int) ($rateCheck['retry_after'] ?? 60)], 429];
         }
@@ -279,8 +290,12 @@ class QrPairController
      */
     private function recordAndReturn(RateLimiter $rateLimiter, string $clientIp, string $action, array $response): array
     {
+        // The attempt itself was recorded by enforceLimit(); only its outcome
+        // is written here.
         $code = isset($response[1]) ? (int) $response[1] : 500;
-        $rateLimiter->recordAttempt($clientIp, $action, $code >= 200 && $code < 300);
+        if ($code >= 200 && $code < 300) {
+            $rateLimiter->markSucceeded($this->attemptId);
+        }
         return $response;
     }
 

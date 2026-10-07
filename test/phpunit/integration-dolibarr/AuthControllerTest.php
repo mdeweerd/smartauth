@@ -2400,9 +2400,17 @@ class AuthControllerTest extends DolibarrRealTestCase
 
         $this->controller->login($payload);
 
-        // Verify rate limit entries exist
-        $this->assertGreaterThan(0, $this->getTableCount('smartauth_ratelimit', [
-            'identifier' => \SmartAuth\Api\AuthController::get_client_ip()
+        // The success is recorded in the bucket of the account...
+        $this->assertSame(1, $this->getTableCount('smartauth_ratelimit', [
+            'identifier' => strtolower($testUser->email),
+            'action' => 'login_username',
+            'success' => 1,
+        ]));
+        // ...and not in the one of the source address, which holds failures
+        // only: N normal logins from one office must not lock it out.
+        $this->assertSame(0, $this->getTableCount('smartauth_ratelimit', [
+            'identifier' => \SmartAuth\Api\AuthController::get_client_ip(),
+            'action' => 'login_ip',
         ]));
 
         unset($_SERVER['HTTP_X_DEVICEID']);

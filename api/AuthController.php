@@ -265,7 +265,9 @@ class AuthController
 		if ($refreshMax > 0) {
 			$rateLimiter = new RateLimiter($db);
 			$clientIp = RouteController::get_client_ip();
-			$rateCheck = $rateLimiter->checkLimit($clientIp, 'refresh_ip', $refreshMax, $refreshWindow);
+			// Recorded before counting (no check-then-record race); refused
+			// refreshes are not counted, as before.
+			$rateCheck = $rateLimiter->enforceLimit($clientIp, 'refresh_ip', $refreshMax, $refreshWindow, false);
 			if (empty($rateCheck['allowed'])) {
 				dol_syslog("[SmartAuth] refresh rate limit exceeded for ip=" . $clientIp, LOG_WARNING);
 				return [
@@ -276,7 +278,6 @@ class AuthController
 					429
 				];
 			}
-			$rateLimiter->recordAttempt($clientIp, 'refresh_ip');
 		}
 
 		// Get refresh token from Authorization header
@@ -497,12 +498,14 @@ class AuthController
 		$login = $this->_validateAndSanitizeLogin($rawLogin);
 		$rateLimitKey = strtolower($login);
 
-		// Check 1: IP-based rate limit (prevent distributed attacks on same IP)
-		$ip_limit = $rateLimiter->checkLimit(
+		// Check 1: IP-based rate limit (prevent distributed attacks on same IP).
+		// enforceLimit() records the attempt before counting, so concurrent
+		// requests cannot all slip under the limit (check-then-record race).
+		$ip_limit = $rateLimiter->enforceLimit(
 			$ip,
 			'login_ip',
-			$max_attempts = getDolGlobalInt('SMARTAUTH_RATELIMIT_IP_MAX', 10),
-			$window_seconds = getDolGlobalInt('SMARTAUTH_RATELIMIT_IP_WINDOW', 300) // 5 minutes
+			getDolGlobalInt('SMARTAUTH_RATELIMIT_IP_MAX', 10),
+			getDolGlobalInt('SMARTAUTH_RATELIMIT_IP_WINDOW', 300) // 5 minutes
 		);
 
 		if (!$ip_limit['allowed']) {
@@ -519,24 +522,20 @@ class AuthController
 		// flooding the auth endpoint with empty logins consumes only the IP
 		// counter and leaks server resources.
 		if (empty($login)) {
-			$rateLimiter->recordAttempt($ip, 'login_ip', false);
 			dol_syslog("[SmartAuth] login rejected: empty/invalid login from IP $ip", LOG_WARNING);
 			return [['error' => 'Invalid credentials'], 401];
 		}
 
 		// Check 2: Username-based rate limit (prevent brute force on specific account)
-		$login_limit = $rateLimiter->checkLimit(
+		$login_limit = $rateLimiter->enforceLimit(
 			$rateLimitKey,
 			'login_username',
-			$max_attempts = getDolGlobalInt('SMARTAUTH_RATELIMIT_USER_MAX', 5),
-			$window_seconds = getDolGlobalInt('SMARTAUTH_RATELIMIT_USER_WINDOW', 900) // 15 minutes
+			getDolGlobalInt('SMARTAUTH_RATELIMIT_USER_MAX', 5),
+			getDolGlobalInt('SMARTAUTH_RATELIMIT_USER_WINDOW', 900) // 15 minutes
 		);
 
 		if (!$login_limit['allowed']) {
 			dol_syslog("[SmartAuth] Rate limit: Username $rateLimitKey blocked", LOG_WARNING);
-
-			// Record IP attempt anyway
-			$rateLimiter->recordAttempt($ip, 'login_ip', false);
 
 			return [[
 				'error' => 'Too many failed attempts for this account. Please try again later.',
@@ -544,9 +543,7 @@ class AuthController
 			], 429];
 		}
 
-		// Record attempts BEFORE authentication
-		$rateLimiter->recordAttempt($ip, 'login_ip', false);
-		$rateLimiter->recordAttempt($rateLimitKey, 'login_username', false);
+		// Both attempts are already recorded (enforceLimit), before authentication.
 
 
 		$entity = (int) ($payload['entity'] ?? 1);
@@ -612,6 +609,8 @@ class AuthController
 		// account wipe the counter between salvos and brute-force every other
 		// login from the same address, at full speed, forever.
 		$rateLimiter->reset($rateLimitKey, 'login_username');
+		// The IP bucket holds failures only: drop the attempt this success made.
+		$rateLimiter->forgetAttempt((int) ($ip_limit['attempt_id'] ?? 0));
 
 		// A SUCCESS IS NOT RECORDED IN THE IP BUCKET either, and that is the
 		// other half of the same fix. checkLimit() counts rows, not failures:

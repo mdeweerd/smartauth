@@ -276,11 +276,11 @@ class HighFindingsPoCTest extends DolibarrRealTestCase
             'H-3 fix: login() must lowercase the username before using it as a rate-limit key'
         );
 
-        // checkLimit / recordAttempt must use the normalised key, not raw $login
+        // enforceLimit / recordAttempt must use the normalised key, not raw $login
         $this->assertStringContainsString(
-            "checkLimit(\n\t\t\t\$rateLimitKey,",
+            "enforceLimit(\n\t\t\t\$rateLimitKey,",
             $loginBody,
-            'H-3 fix: checkLimit must receive the normalised key'
+            'H-3 fix: enforceLimit must receive the normalised key'
         );
     }
 

@@ -116,9 +116,10 @@ class RateLimiter
      * @param string $action
      * @param int $max_attempts
      * @param int $window_seconds
-     * @return array ['allowed' => bool, 'retry_after' => int|null]
+     * @param bool $countDenied Keep the row of a refused attempt (false: refusals are not counted)
+     * @return array ['allowed' => bool, 'retry_after' => int|null, 'attempt_id' => int]
      */
-    public function enforceLimit($identifier, $action, $max_attempts = 5, $window_seconds = 300): array
+    public function enforceLimit($identifier, $action, $max_attempts = 5, $window_seconds = 300, $countDenied = true): array
     {
         $identifierRaw = (string) $identifier;
         $idEscaped = $this->db->escape($identifier);
@@ -137,6 +138,7 @@ class RateLimiter
             if (!$this->db->query($sql)) {
                 throw new \RuntimeException('insert failed');
             }
+            $attemptId = (int) $this->db->last_insert_id(MAIN_DB_PREFIX . "smartauth_ratelimit");
 
             // Count within window (includes the row we just inserted).
             $sql = "SELECT COUNT(*) as cnt, MAX(attempt_time) as last_attempt"
@@ -152,23 +154,70 @@ class RateLimiter
             $count = $row ? (int) $row->cnt : 0;
             $lastAttempt = $row ? (int) $row->last_attempt : $now;
 
-            $this->db->commit();
-            $inTx = false;
-
             if ($count > $max_attempts) {
+                // A refused attempt is kept unless the caller asked not to
+                // count refusals (a flooded bucket must not feed itself).
+                if ($countDenied) {
+                    $this->db->commit();
+                } else {
+                    $this->db->rollback();
+                }
+                $inTx = false;
                 $retryAfter = ($lastAttempt + $window_seconds) - $now;
                 dol_syslog("[SmartAuth] Rate limit exceeded for " . self::maskIdentifier($identifierRaw) . " on $action", LOG_WARNING);
-                return ['allowed' => false, 'retry_after' => max(0, $retryAfter)];
+                return ['allowed' => false, 'retry_after' => max(0, $retryAfter), 'attempt_id' => 0];
             }
-            return ['allowed' => true, 'retry_after' => null];
+
+            $this->db->commit();
+            $inTx = false;
+            return ['allowed' => true, 'retry_after' => null, 'attempt_id' => $attemptId];
         } catch (\Throwable $e) {
             if ($inTx) {
                 $this->db->rollback();
             }
             dol_syslog('[SmartAuth] RateLimiter::enforceLimit failed: ' . $e->getMessage(), LOG_ERR);
             // Fail-close on infrastructure failure
-            return ['allowed' => false, 'retry_after' => 60];
+            return ['allowed' => false, 'retry_after' => 60, 'attempt_id' => 0];
         }
+    }
+
+    /**
+     * Remove an attempt recorded by enforceLimit(), e.g. a successful login
+     * that must not count against the failures of its source address.
+     *
+     * @param int $attemptId Row id returned by enforceLimit()
+     * @return bool
+     */
+    public function forgetAttempt($attemptId)
+    {
+        if ((int) $attemptId <= 0) {
+            return true;
+        }
+        $sql = "DELETE FROM " . MAIN_DB_PREFIX . "smartauth_ratelimit WHERE rowid = " . ((int) $attemptId);
+        if (!$this->db->query($sql)) {
+            dol_syslog("[SmartAuth] RateLimiter::forgetAttempt failed: " . $this->db->lasterror(), LOG_WARNING);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Flag an attempt recorded by enforceLimit() as successful.
+     *
+     * @param int $attemptId Row id returned by enforceLimit()
+     * @return bool
+     */
+    public function markSucceeded($attemptId)
+    {
+        if ((int) $attemptId <= 0) {
+            return true;
+        }
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_ratelimit SET success = 1 WHERE rowid = " . ((int) $attemptId);
+        if (!$this->db->query($sql)) {
+            dol_syslog("[SmartAuth] RateLimiter::markSucceeded failed: " . $this->db->lasterror(), LOG_WARNING);
+            return false;
+        }
+        return true;
     }
 
     /**

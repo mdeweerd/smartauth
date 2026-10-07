@@ -104,11 +104,14 @@ class PasswordResetController
         $rateLimiter = new RateLimiter($db);
         $clientIp = \SmartAuth\Api\RouteController::get_client_ip();
 
-        $rateCheckIp = $rateLimiter->checkLimit(
+        // enforceLimit(): recorded before counting, so concurrent requests
+        // cannot all pass; refused requests are not counted, as before.
+        $rateCheckIp = $rateLimiter->enforceLimit(
             $clientIp,
             'password_reset_ip',
             getDolGlobalInt('SMARTAUTH_RATELIMIT_RESET_IP_MAX', 10),
-            getDolGlobalInt('SMARTAUTH_RATELIMIT_RESET_IP_WINDOW', 900)
+            getDolGlobalInt('SMARTAUTH_RATELIMIT_RESET_IP_WINDOW', 900),
+            false
         );
         if (!$rateCheckIp['allowed']) {
             dol_syslog("[SmartAuth] PasswordResetController::requestReset - IP rate limit exceeded for: " . $clientIp, LOG_WARNING);
@@ -122,11 +125,12 @@ class PasswordResetController
             ];
         }
 
-        $rateCheck = $rateLimiter->checkLimit(
+        $rateCheck = $rateLimiter->enforceLimit(
             $email,
             'password_reset',
             self::RATE_LIMIT_MAX_ATTEMPTS,
-            self::RATE_LIMIT_WINDOW
+            self::RATE_LIMIT_WINDOW,
+            false
         );
 
         if (!$rateCheck['allowed']) {
@@ -141,9 +145,6 @@ class PasswordResetController
             ];
         }
 
-        // Record the attempts on both buckets
-        $rateLimiter->recordAttempt($clientIp, 'password_reset_ip');
-        $rateLimiter->recordAttempt($email, 'password_reset');
 
         // Resolve the target subject across the enabled authentication sources
         // (account / member / user), in the fixed priority order. The reset is

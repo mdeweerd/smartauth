@@ -382,4 +382,32 @@ class RateLimiterRealTest extends DolibarrRealTestCase
         // last_cleanup should be recent (within last minute)
         $this->assertGreaterThan(time() - 60, $stats['last_cleanup']);
     }
+
+    public function testEnforceLimitReturnsTheAttemptItRecorded(): void
+    {
+        $limiter = new RateLimiter($this->db);
+        $id = 'ip-attempt-' . uniqid();
+
+        $first = $limiter->enforceLimit($id, 'probe', 2, 300);
+        $this->assertTrue($first['allowed']);
+        $this->assertGreaterThan(0, $first['attempt_id']);
+
+        $this->assertTrue($limiter->markSucceeded($first['attempt_id']));
+        $this->assertSame(1, $this->getTableCount('smartauth_ratelimit', ['identifier' => $id, 'success' => 1]));
+
+        $this->assertTrue($limiter->forgetAttempt($first['attempt_id']));
+        $this->assertSame(0, $this->getTableCount('smartauth_ratelimit', ['identifier' => $id]));
+    }
+
+    public function testRefusalsAreNotCountedWhenAsked(): void
+    {
+        $limiter = new RateLimiter($this->db);
+        $id = 'ip-denied-' . uniqid();
+
+        $limiter->enforceLimit($id, 'probe', 1, 300, false);
+        $refused = $limiter->enforceLimit($id, 'probe', 1, 300, false);
+
+        $this->assertFalse($refused['allowed']);
+        $this->assertSame(1, $this->getTableCount('smartauth_ratelimit', ['identifier' => $id]), 'The refused attempt must not be stored');
+    }
 }
