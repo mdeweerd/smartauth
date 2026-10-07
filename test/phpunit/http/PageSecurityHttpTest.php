@@ -423,6 +423,18 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertFalse(strpos($body, 'saltprobe0123456789abcdef0123456') !== false, 'The token salt is displayed');
     }
 
+    /**
+     * The setup page instantiated the class named by ?object= (ModuleBuilder
+     * document-model code, unused by this module).
+     */
+    public function testSetupPageDoesNotInstantiateARequestedClass(): void
+    {
+        $response = $this->get('/custom/smartauth/admin/setup.php?action=specimen&module=x&object=SplFileObject');
+
+        $this->assertSame(200, $response['status'], 'The setup page failed on a crafted object parameter');
+        $this->assertFalse(strpos($response['body'], 'TypeError') !== false || strpos($response['body'], 'Fatal error') !== false, 'The requested class was instantiated');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');
