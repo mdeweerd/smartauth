@@ -210,6 +210,11 @@ Envoie les modifications locales vers le serveur.
 | `errors` | Liste des erreurs (validation, permissions, etc.) |
 | `id_mapping` | Mapping temp_id -> server_id pour les creations |
 
+Une suppression accompagnée d'un `base_tms` antérieur à la dernière modification
+de l'objet n'est pas appliquée : elle revient dans `conflicts` avec
+`"action": "delete"` et `field_conflicts` vide, sans ligne de conflit côté
+serveur. Le client recharge l'objet avant de redemander la suppression.
+
 ---
 
 ### GET /sync/status

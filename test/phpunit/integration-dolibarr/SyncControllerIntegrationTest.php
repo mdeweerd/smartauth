@@ -1994,4 +1994,125 @@ class SyncControllerIntegrationTest extends DolibarrRealTestCase
         }
         $this->assertArrayNotHasKey('password', $client);
     }
+
+    // =========================================================================
+    // Malformed changes and delete conflicts
+    // =========================================================================
+
+    /**
+     * A malformed entry is one error in the batch, not a 500 for the whole
+     * push: the valid changes next to it still go through.
+     */
+    public function testMalformedChangesAreReportedOneByOne(): void
+    {
+        global $user;
+        $user = $this->testUser;
+
+        $deviceId = $this->createSyncTestDevice();
+        $this->registerSyncClient($deviceId);
+        $societe = $this->createTestSociete(['name' => 'Malformed Co ' . uniqid()]);
+
+        $push = $this->controller->push([
+            'user_id'     => $this->testUser->id,
+            'client_uuid' => $this->testClientUUID,
+            'object_type' => 'thirdparty',
+            'changes'     => [
+                'oops',
+                ['action' => 'update', 'id' => $societe->id, 'data' => 'not-an-object'],
+                ['action' => 'update', 'id' => $societe->id, 'data' => ['email' => 'ok@example.test']],
+            ],
+        ]);
+
+        $this->assertSame(200, $push[1]);
+        $this->assertCount(2, $push[0]['errors']);
+        $this->assertSame([$societe->id], $push[0]['success']);
+    }
+
+    public function testMergedResolutionWithNonObjectDataIsRejected(): void
+    {
+        global $user;
+        $user = $this->testUser;
+
+        $deviceId = $this->createSyncTestDevice();
+        $clientId = $this->registerSyncClient($deviceId);
+        $societe = $this->createTestSociete(['name' => 'Merged Bad ' . uniqid()]);
+
+        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_sync_conflicts";
+        $sql .= " (fk_client, table_name, object_id, client_data, server_data, client_tms, server_tms, status, date_creation)";
+        $sql .= " VALUES (" . $clientId . ", 'societe', " . $societe->id . ", '{}', '{}', ";
+        $sql .= "'" . $this->db->idate(time() - 3600) . "', '" . $this->db->idate(time()) . "', 'pending', '" . $this->db->idate(time()) . "')";
+        $this->db->query($sql);
+        $conflictId = $this->db->last_insert_id(MAIN_DB_PREFIX . 'smartauth_sync_conflicts');
+
+        $result = $this->controller->resolveConflict([
+            'user_id'    => $this->testUser->id,
+            'id'         => $conflictId,
+            'resolution' => 'merged',
+            'data'       => 'Merged Name',
+        ]);
+
+        $this->assertSame(400, $result[1]);
+        $this->assertDatabaseHas('smartauth_sync_conflicts', ['rowid' => $conflictId, 'status' => 'pending']);
+    }
+
+    /**
+     * base_tms is documented for delete too: an object edited server-side
+     * since the client saw it is not deleted blindly.
+     */
+    public function testDeleteOfAnObjectChangedSinceBaseTmsIsAConflict(): void
+    {
+        global $user;
+        $user = $this->testUser;
+
+        $deviceId = $this->createSyncTestDevice();
+        $this->registerSyncClient($deviceId);
+        $societe = $this->createTestSociete(['name' => 'Edited Co ' . uniqid()]);
+        $this->forceSocieteState($societe->id, 'server@example.test', '2020-06-15 12:00:00');
+
+        $push = $this->controller->push([
+            'user_id'     => $this->testUser->id,
+            'client_uuid' => $this->testClientUUID,
+            'object_type' => 'thirdparty',
+            'changes'     => [[
+                'action'   => 'delete',
+                'id'       => $societe->id,
+                'base_tms' => date('c', strtotime('2020-01-01 00:00:00')),
+            ]],
+        ]);
+
+        $this->assertSame(200, $push[1]);
+        $this->assertEmpty($push[0]['success']);
+        $this->assertCount(1, $push[0]['conflicts']);
+        $this->assertSame('delete', $push[0]['conflicts'][0]['action']);
+        $reloaded = new \Societe($this->db);
+        $this->assertGreaterThan(0, $reloaded->fetch($societe->id), 'the edited object must survive');
+    }
+
+    /**
+     * The tms the pull hands out (ISO 8601) is the one a client sends back:
+     * an unchanged object is deleted.
+     */
+    public function testDeleteWithTheCurrentTmsSucceeds(): void
+    {
+        global $user;
+        $user = $this->testUser;
+
+        $deviceId = $this->createSyncTestDevice();
+        $this->registerSyncClient($deviceId);
+        $societe = $this->createTestSociete(['name' => 'Unchanged Co ' . uniqid()]);
+        $this->forceSocieteState($societe->id, 'same@example.test', '2020-06-15 12:00:00');
+
+        $push = $this->controller->push([
+            'user_id'     => $this->testUser->id,
+            'client_uuid' => $this->testClientUUID,
+            'object_type' => 'thirdparty',
+            'changes'     => [[
+                'action'   => 'delete',
+                'id'       => $societe->id,
+                'base_tms' => date('c', strtotime('2020-06-15 12:00:00')),
+            ]],
+        ]);
+
+        $this->assertSame([$societe->id], $push[0]['success'], json_encode($push[0]));
+    }
 }

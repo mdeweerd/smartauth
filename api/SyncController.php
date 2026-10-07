@@ -26,6 +26,7 @@ namespace SmartAuth\Api;
 
 use SmartAuth\Api\InputSanitizer;
 use SmartAuth\Api\AuthController;
+use SmartAuth\DolibarrMapping\MapperValidationException;
 
 class SyncController
 {
@@ -913,7 +914,17 @@ class SyncController
         ];
 
         // Process changes
-        foreach ($changes as $change) {
+        foreach ($changes as $index => $change) {
+            // One malformed entry is one error, not a TypeError that turns the
+            // whole batch into a 500.
+            if (!is_array($change) || !is_array($change['data'] ?? [])) {
+                dol_syslog("[SmartAuth] SyncController::push - Malformed change at index " . (int) $index, LOG_WARNING);
+                $result['errors'][] = [
+                    'id' => is_array($change) ? (int) ($change['id'] ?? 0) : 0,
+                    'error' => 'Malformed change',
+                ];
+                continue;
+            }
             $action = $change['action'] ?? '';
             $id = (int) ($change['id'] ?? 0);
             $data = $change['data'] ?? [];
@@ -1000,6 +1011,8 @@ class SyncController
                         $deleteResult = $this->processDelete($config, $id, $base_tms, $user);
                         if ($deleteResult['success']) {
                             $result['success'][] = $id;
+                        } elseif (!empty($deleteResult['conflict'])) {
+                            $result['conflicts'][] = $deleteResult['conflict'];
                         } else {
                             $result['errors'][] = [
                                 'id' => $id,
@@ -1191,6 +1204,10 @@ class SyncController
         if ($resolution === 'merged' && empty($payload['data'])) {
             return [['error' => 'Merged data is required for merged resolution'], 400];
         }
+        if ($resolution === 'merged' && !is_array($payload['data'])) {
+            dol_syslog('[SmartAuth] SyncController::resolveConflict - merged data is not an object', LOG_WARNING);
+            return [['error' => 'Merged data must be an object'], 400];
+        }
 
         // Fetch the conflict, scoped to the caller. A conflict id is a small
         // integer: without the ownership join, enumerating them let any
@@ -1238,6 +1255,11 @@ class SyncController
                 break;
         }
 
+        if (!is_array($final_data)) {
+            dol_syslog('[SmartAuth] SyncController::resolveConflict - stored ' . $resolution . ' data of conflict ' . (int) $conflict_id . ' is not an object', LOG_ERR);
+            return [['error' => 'Stored conflict data is unreadable'], 500];
+        }
+
         // Apply the resolution
         $object_type = $this->getObjectTypeFromTable($conflict->table_name);
         if (!$object_type) {
@@ -1253,7 +1275,12 @@ class SyncController
             return [['error' => 'Permission denied'], 403];
         }
 
-        $applyResult = $this->applyResolvedData($config, (int) $conflict->object_id, $final_data, $user);
+        try {
+            $applyResult = $this->applyResolvedData($config, (int) $conflict->object_id, $final_data, $user);
+        } catch (MapperValidationException $e) {
+            dol_syslog('[SmartAuth] SyncController::resolveConflict - ' . $e->getMessage(), LOG_WARNING);
+            return [['error' => 'Invalid data', 'errors' => $e->getErrors()], 400];
+        }
 
         if (!$applyResult['success']) {
             return [['error' => 'Failed to apply resolution: ' . $applyResult['error']], 500];
@@ -2467,7 +2494,13 @@ class SyncController
         // in there or a partial push erases the ones it does not restate.
         $this->loadExistingExtrafields($object, $config, 'processUpdate');
         $extrafieldsApplied = false;
-        $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
+        try {
+            $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
+        } catch (\Exception $e) {
+            // The row lock taken above must not outlive this change.
+            $this->db->rollback();
+            throw $e;
+        }
 
         // Dolibarr update() signatures differ (Societe/Product/Contact take
         // $id first, User/Facture take $user first). Use the reflection-based
@@ -2732,6 +2765,31 @@ class SyncController
             return ['success' => false, 'error' => 'Object not found'];
         }
 
+        // Optimistic concurrency, as documented for every non-create change:
+        // an object edited since the client saw it is not deleted blindly.
+        // Compared as instants, the pull hands tms out in ISO 8601.
+        if (!empty($base_tms)) {
+            $serverTms = $this->readRawTms($config, (int) $id);
+            $baseTs = is_string($base_tms) ? strtotime($base_tms) : false;
+            if ($baseTs === false) {
+                dol_syslog('[SmartAuth] SyncController::processDelete: invalid base_tms for ' . $objectTypeForLog . ' id=' . (int) $id, LOG_WARNING);
+                return ['success' => false, 'error' => 'Invalid base_tms'];
+            }
+            if ($serverTms !== null && strtotime($serverTms) !== $baseTs) {
+                dol_syslog('[SmartAuth] SyncController::processDelete: ' . $objectTypeForLog . ' id=' . (int) $id . ' changed since base_tms, delete refused', LOG_INFO);
+                return [
+                    'success' => false,
+                    'conflict' => [
+                        'object_id' => $id,
+                        'action' => 'delete',
+                        'client_tms' => $base_tms,
+                        'server_tms' => date('c', strtotime($serverTms)),
+                        'field_conflicts' => [],
+                    ],
+                ];
+            }
+        }
+
         // Delete first, tombstone after success only. A tombstone created
         // before the delete and left behind by a failed delete would tell
         // every client of the tenant to drop a row that still exists
@@ -2750,6 +2808,26 @@ class SyncController
         }
 
         return ['success' => false, 'error' => $object->error ?: 'Delete failed'];
+    }
+
+    /**
+     * Read the raw tms column of a row, null when the table has none.
+     *
+     * @param array $config Sync type config
+     * @param int   $id     Row primary key
+     * @return string|null
+     */
+    private function readRawTms($config, $id)
+    {
+        $sql = "SELECT * FROM " . MAIN_DB_PREFIX . $config['table'];
+        $sql .= " WHERE " . $this->syncPk($config) . " = " . (int) $id;
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            dol_syslog('[SmartAuth] SyncController::readRawTms: query failed: ' . $this->db->lasterror(), LOG_ERR);
+            return null;
+        }
+        $row = $this->db->fetch_object($resql);
+        return ($row && !empty($row->tms)) ? (string) $row->tms : null;
     }
 
     /**
