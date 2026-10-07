@@ -710,24 +710,6 @@ class SmartAuthOAuthClient extends CommonObject
     }
 
     /**
-     * Get post logout redirect URIs as array
-     *
-     * @return array Array of post logout redirect URIs
-     */
-    public function getPostLogoutRedirectUrisArray()
-    {
-        // Check if the property exists (field may not be in older schema)
-        if (!property_exists($this, 'post_logout_redirect_uris') || empty($this->post_logout_redirect_uris)) {
-            return array();
-        }
-        if (is_array($this->post_logout_redirect_uris)) {
-            return $this->post_logout_redirect_uris;
-        }
-        $decoded = json_decode($this->post_logout_redirect_uris, true);
-        return is_array($decoded) ? $decoded : array();
-    }
-
-    /**
      * Initialise object with example values
      *
      * @return void

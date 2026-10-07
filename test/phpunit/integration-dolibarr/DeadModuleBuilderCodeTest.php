@@ -31,4 +31,14 @@ class DeadModuleBuilderCodeTest extends DolibarrRealTestCase
             }
         }
     }
+
+    /**
+     * There is no post_logout_redirect_uris column: a post-logout target is
+     * matched against the redirect URIs, and no accessor pretends otherwise.
+     */
+    public function testNoAccessorForAMissingPostLogoutColumn(): void
+    {
+        dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
+        $this->assertFalse(method_exists(\SmartAuthOAuthClient::class, 'getPostLogoutRedirectUrisArray'));
+    }
 }

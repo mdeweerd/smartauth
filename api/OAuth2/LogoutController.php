@@ -322,17 +322,9 @@ class LogoutController
             return false;
         }
 
-        // Check redirect URIs (we allow post_logout to match redirect URIs)
-        $redirectUris = $client->getRedirectUrisArray();
-        foreach ($redirectUris as $registeredUri) {
-            if ($this->uriMatches($uri, $registeredUri)) {
-                return true;
-            }
-        }
-
-        // Check post_logout_redirect_uris if the client has them
-        $postLogoutUris = $client->getPostLogoutRedirectUrisArray();
-        foreach ($postLogoutUris as $registeredUri) {
+        // There is no separate post_logout_redirect_uris list: a post-logout
+        // target must be one of the client's registered redirect URIs.
+        foreach ($client->getRedirectUrisArray() as $registeredUri) {
             if ($this->uriMatches($uri, $registeredUri)) {
                 return true;
             }
@@ -349,18 +341,15 @@ class LogoutController
      */
     private function isUriRegisteredForAnyClient(string $uri): bool
     {
-        // Fetch all active clients. The post_logout_redirect_uris column
-        // does not exist in the schema - the
-        // previous SELECT referenced it and made this whole function fail.
-        // Until the column is migrated, we accept any registered redirect
-        // URI as a valid post-logout target (consistent with what
-        // isUriRegisteredForClient does on its own client lookup).
+        // Same rule as isUriRegisteredForClient(): any registered redirect
+        // URI of an active client is a valid post-logout target.
         $sql = "SELECT rowid, redirect_uris FROM " . MAIN_DB_PREFIX . "smartauth_oauth_clients";
         $sql .= " WHERE status = 1";
         $sql .= " AND entity IN (" . getEntity('smartauthoauthclient') . ")";
 
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] LogoutController::isUriRegisteredForAnyClient - query failed: ' . $this->db->lasterror(), LOG_ERR);
             return false;
         }
 
