@@ -13,10 +13,10 @@ $displayName = trim((string) ($firstname ?? '') . ' ' . (string) ($lastname ?? '
 ?>
 Bonjour<?= $displayName !== '' ? ' ' . $displayName : '' ?>,
 
-Vous (ou quelqu'un) avez demande de retrouver le compte associe a cette
+Vous (ou quelqu'un) avez demandé de retrouver le compte associé à cette
 adresse e-mail sur <?= $issuer ?>.
 
-Vos coordonnees :
+Vos coordonnées :
 <?php if (!empty($login)): ?>
 - Identifiant : <?= $login ?>
 <?php endif; ?>
@@ -28,13 +28,13 @@ Pour vous connecter, rendez-vous sur :
 <?php if (!empty($alternativeUrl)): ?>
 
 Si vous voulez ajouter cette adresse e-mail comme alternative pour un service
-specifique (ex: capTodo, capCRM), cliquez sur le lien suivant (valable 24h) :
+spécifique (ex : capTodo, capCRM), cliquez sur le lien suivant (valable 24h) :
 
 <?= $alternativeUrl ?>
 <?php endif; ?>
 
-Si vous n'etes pas a l'origine de cette demande, ignorez ce message.
+Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
 
 --
-L'equipe CAP-REL
+L'équipe CAP-REL
 <?= $issuer ?>

@@ -35,7 +35,7 @@ $h = function ($v) {
                             <h1 style="font-size:20px;margin:0 0 16px 0;color:#222;">Confirmez votre adresse alternative</h1>
                             <p style="margin:0 0 16px 0;line-height:1.5;">Bonjour,</p>
                             <p style="margin:0 0 16px 0;line-height:1.5;">
-                                Vous avez demande d'utiliser <strong><?= $h($email ?? '') ?></strong>
+                                Vous avez demandé d'utiliser <strong><?= $h($email ?? '') ?></strong>
                                 comme adresse alternative
                                 <?php if (!empty($serviceName)): ?>
                                     pour <strong><?= $h($serviceName) ?></strong>.
@@ -58,13 +58,13 @@ $h = function ($v) {
                                 <a href="<?= $h($confirmUrl ?? '') ?>" style="color:#0d6efd;word-break:break-all;"><?= $h($confirmUrl ?? '') ?></a>
                             </p>
                             <p style="margin:24px 0 0 0;font-size:13px;color:#777;line-height:1.5;">
-                                Si vous n'etes pas a l'origine de cette demande, ignorez ce message.
+                                Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
                             </p>
                         </td>
                     </tr>
                     <tr>
                         <td style="padding-top:24px;border-top:1px solid #eee;font-size:12px;color:#888;">
-                            <em>L'equipe CAP-REL</em><br>
+                            <em>L'équipe CAP-REL</em><br>
                             <?= $h($issuer ?? '') ?>
                         </td>
                     </tr>

@@ -226,7 +226,7 @@ class MediumFindingsPoCTest extends DolibarrRealTestCase
         $body = $this->functionBody($src, 'processAuthorizationRequest');
         $this->assertNotEmpty($body, 'processAuthorizationRequest() must exist');
         $this->assertMatchesRegularExpression('/strlen\(\s*\$state\s*\)\s*>\s*512/', $body);
-        $this->assertStringContainsString("Parametre state requis", $body);
+        $this->assertStringContainsString("Paramètre state requis", $body);
     }
 
     public function testM15_MultiKidSupport(): void

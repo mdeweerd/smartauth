@@ -550,7 +550,7 @@ class RegistrationService
 
         $textBody = $this->renderTemplate($textTpl, $vars);
         $htmlBody = $this->renderTemplate($htmlTpl, $vars);
-        $subject = 'Vous avez deja un compte chez nous';
+        $subject = 'Vous avez déjà un compte chez nous';
 
         if ($this->emailSender !== null) {
             return (bool) call_user_func($this->emailSender, $to, $subject, $textBody, $htmlBody);

@@ -17,7 +17,7 @@ $displayName = trim((string) ($firstname ?? '') . ' ' . (string) ($lastname ?? '
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Vous avez deja un compte chez nous</title>
+    <title>Vous avez déjà un compte chez nous</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,sans-serif;color:#333;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f4f4;padding:24px 0;">
@@ -26,16 +26,16 @@ $displayName = trim((string) ($firstname ?? '') . ' ' . (string) ($lastname ?? '
                 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border-radius:8px;padding:32px;">
                     <tr>
                         <td>
-                            <h1 style="font-size:20px;margin:0 0 16px 0;color:#222;">Vous avez deja un compte chez nous</h1>
+                            <h1 style="font-size:20px;margin:0 0 16px 0;color:#222;">Vous avez déjà un compte chez nous</h1>
                             <p style="margin:0 0 16px 0;line-height:1.5;">
                                 Bonjour<?= $displayName !== '' ? ' ' . $h($displayName) : '' ?>,
                             </p>
                             <p style="margin:0 0 16px 0;line-height:1.5;">
-                                Vous (ou quelqu'un) avez demande de retrouver le compte associe a
+                                Vous (ou quelqu'un) avez demandé de retrouver le compte associé à
                                 cette adresse e-mail sur <strong><?= $h($issuer) ?></strong>.
                             </p>
                             <?php if (!empty($login)): ?>
-                            <p style="margin:0 0 8px 0;line-height:1.5;"><strong>Vos coordonnees :</strong></p>
+                            <p style="margin:0 0 8px 0;line-height:1.5;"><strong>Vos coordonnées :</strong></p>
                             <ul style="margin:0 0 16px 0;padding-left:20px;line-height:1.5;">
                                 <li>Identifiant : <strong><?= $h($login) ?></strong></li>
                             </ul>
@@ -50,7 +50,7 @@ $displayName = trim((string) ($firstname ?? '') . ' ' . (string) ($lastname ?? '
 
                             <?php if (!empty($alternativeUrl)): ?>
                             <p style="margin:24px 0 8px 0;line-height:1.5;font-size:14px;color:#555;">
-                                Vous voulez ajouter cette adresse e-mail comme alternative pour un service specifique
+                                Vous voulez ajouter cette adresse e-mail comme alternative pour un service spécifique
                                 (capTodo, capCRM, etc.) ?
                             </p>
                             <p style="margin:0 0 24px 0;text-align:center;">
@@ -63,13 +63,13 @@ $displayName = trim((string) ($firstname ?? '') . ' ' . (string) ($lastname ?? '
                             <?php endif; ?>
 
                             <p style="margin:24px 0 0 0;font-size:13px;color:#777;line-height:1.5;">
-                                Si vous n'etes pas a l'origine de cette demande, ignorez ce message.
+                                Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
                             </p>
                         </td>
                     </tr>
                     <tr>
                         <td style="padding-top:24px;border-top:1px solid #eee;font-size:12px;color:#888;">
-                            <em>L'equipe CAP-REL</em><br>
+                            <em>L'équipe CAP-REL</em><br>
                             <?= $h($issuer) ?>
                         </td>
                     </tr>

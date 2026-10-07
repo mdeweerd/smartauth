@@ -135,7 +135,7 @@ class AuthorizationController
             // be invalid) - show an error page.
             $this->showErrorPage(
                 'invalid_request',
-                'Parametre state requis (max 512 caracteres) pour proteger contre le CSRF.'
+                'Paramètre state requis (512 caractères au plus) pour protéger contre le CSRF.'
             );
             return;
         }
@@ -151,33 +151,33 @@ class AuthorizationController
         // Step 2: Validate redirect_uri
         if (!$this->validateRedirectUri($this->client, $redirectUri)) {
             // Cannot redirect - show error page
-            $this->showErrorPage('invalid_request', 'URI de redirection non autorisee.');
+            $this->showErrorPage('invalid_request', 'URI de redirection non autorisée.');
             return;
         }
 
         // From here, we can redirect errors to the client
         // Step 3: Validate response_type
         if (!$this->validateResponseType($responseType)) {
-            $this->redirectWithError($redirectUri, 'unsupported_response_type', 'Seul response_type=code est supporte.', $state);
+            $this->redirectWithError($redirectUri, 'unsupported_response_type', 'Only response_type=code is supported.', $state);
             return;
         }
 
         // Step 4: Parse and validate scopes
         $scopes = ScopeManager::parseScopes($scope);
         if (empty($scopes)) {
-            $this->redirectWithError($redirectUri, 'invalid_scope', 'Au moins un scope est requis.', $state);
+            $this->redirectWithError($redirectUri, 'invalid_scope', 'At least one scope is required.', $state);
             return;
         }
 
         $validatedScopes = $this->validateScopes($this->client, $scopes);
         if ($validatedScopes === null) {
-            $this->redirectWithError($redirectUri, 'invalid_scope', 'Un ou plusieurs scopes ne sont pas autorises.', $state);
+            $this->redirectWithError($redirectUri, 'invalid_scope', 'One or more scopes are not allowed.', $state);
             return;
         }
 
         // Step 5: Validate PKCE if required
         if (!$this->validatePKCE($this->client, $codeChallenge, $codeChallengeMethod)) {
-            $this->redirectWithError($redirectUri, 'invalid_request', 'PKCE est requis pour ce client.', $state);
+            $this->redirectWithError($redirectUri, 'invalid_request', 'PKCE is required for this client.', $state);
             return;
         }
 
@@ -190,11 +190,11 @@ class AuthorizationController
             $method = $codeChallengeMethod ?? '';
             if (!PKCEHelper::isValidMethod($method)) {
                 dol_syslog('[SmartAuth] AuthorizationController: PKCE method must be S256, got: ' . ($method ?: '(missing)'), LOG_WARNING);
-                $this->redirectWithError($redirectUri, 'invalid_request', 'Methode code_challenge non supportee (S256 requis).', $state);
+                $this->redirectWithError($redirectUri, 'invalid_request', 'Unsupported code_challenge_method (S256 required).', $state);
                 return;
             }
             if (!PKCEHelper::isValidChallenge($codeChallenge, $method)) {
-                $this->redirectWithError($redirectUri, 'invalid_request', 'Format code_challenge invalide.', $state);
+                $this->redirectWithError($redirectUri, 'invalid_request', 'Invalid code_challenge format.', $state);
                 return;
             }
         }
@@ -233,12 +233,12 @@ class AuthorizationController
             $this->client
         );
         if ($hookResult['internal_error']) {
-            $this->showErrorPage('server_error', 'Erreur interne lors de la verification d\'autorisation.');
+            $this->showErrorPage('server_error', 'Erreur interne lors de la vérification d\'autorisation.');
             return;
         }
         if ($hookResult['blocked']) {
             $error = $hookResult['error'] ?: 'access_denied';
-            $description = $hookResult['error_description'] ?: 'Acces refuse.';
+            $description = $hookResult['error_description'] ?: 'Access denied.';
             $this->redirectWithError($redirectUri, $error, $description, $state);
             return;
         }
@@ -249,7 +249,7 @@ class AuthorizationController
         // Handle prompt=none (no interaction allowed)
         if ($prompt === 'none') {
             if (!$hasConsent) {
-                $this->redirectWithError($redirectUri, 'consent_required', 'Consentement requis mais prompt=none.', $state);
+                $this->redirectWithError($redirectUri, 'consent_required', 'Consent required but prompt=none.', $state);
                 return;
             }
             // Has consent, generate code
@@ -285,7 +285,7 @@ class AuthorizationController
         // Retrieve stored authorization request
         $storedRequest = $_SESSION[self::SESSION_AUTH_REQUEST] ?? null;
         if ($storedRequest === null) {
-            $this->showErrorPage('invalid_request', 'Session expiree. Veuillez recommencer.');
+            $this->showErrorPage('invalid_request', 'Session expirée. Veuillez recommencer.');
             return;
         }
 
@@ -328,12 +328,12 @@ class AuthorizationController
         $decision = $_POST['decision'] ?? '';
 
         if ($decision === 'deny') {
-            $this->redirectWithError($redirectUri, 'access_denied', 'L\'utilisateur a refuse l\'autorisation.', $state);
+            $this->redirectWithError($redirectUri, 'access_denied', 'The user denied the authorization.', $state);
             return;
         }
 
         if ($decision !== 'allow') {
-            $this->showErrorPage('invalid_request', 'Decision invalide.');
+            $this->showErrorPage('invalid_request', 'Décision invalide.');
             return;
         }
 
@@ -761,7 +761,7 @@ class AuthorizationController
         $result = $oauthCode->create($author);
         if ($result < 0) {
             dol_syslog('[SmartAuth] AuthorizationController: Failed to create code: ' . implode(', ', $oauthCode->errors), LOG_ERR);
-            $this->redirectWithError($redirectUri, 'server_error', 'Erreur lors de la generation du code.', $state);
+            $this->redirectWithError($redirectUri, 'server_error', 'Failed to issue the authorization code.', $state);
             return;
         }
 
@@ -791,6 +791,10 @@ class AuthorizationController
      */
     private function redirectWithError(string $redirectUri, string $error, string $description, ?string $state): void
     {
+        // RFC 6749 4.1.2.1: error_description is printable ASCII without the
+        // double quote and the backslash. A hook may supply any text:
+        // transliterate, then filter.
+        $description = preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '', dol_string_unaccent($description));
         $params = [
             'error' => $error,
             'error_description' => $description,

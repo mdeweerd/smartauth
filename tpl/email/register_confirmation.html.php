@@ -35,10 +35,10 @@ $h = function ($v) {
                             <p style="margin:0 0 16px 0;line-height:1.5;">Bonjour,</p>
                             <p style="margin:0 0 16px 0;line-height:1.5;">
                                 <?php if (!empty($clientName)): ?>
-                                Vous venez de creer un compte pour acceder a <strong><?= $h($clientName) ?></strong>
+                                Vous venez de créer un compte pour accéder à <strong><?= $h($clientName) ?></strong>
                                 via le portail SmartAuth.
                                 <?php else: ?>
-                                Vous venez de creer un compte sur <strong><?= $h($issuer) ?></strong>.
+                                Vous venez de créer un compte sur <strong><?= $h($issuer) ?></strong>.
                                 <?php endif; ?>
                             </p>
                             <p style="margin:0 0 24px 0;line-height:1.5;">
@@ -56,14 +56,14 @@ $h = function ($v) {
                                 <a href="<?= $h($confirmUrl) ?>" style="color:#0d6efd;word-break:break-all;"><?= $h($confirmUrl) ?></a>
                             </p>
                             <p style="margin:24px 0 0 0;font-size:13px;color:#777;line-height:1.5;">
-                                Si vous n'etes pas a l'origine de cette demande, ignorez ce message.
-                                Aucun compte ne sera active sans confirmation explicite.
+                                Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
+                                Aucun compte ne sera activé sans confirmation explicite.
                             </p>
                         </td>
                     </tr>
                     <tr>
                         <td style="padding-top:24px;border-top:1px solid #eee;font-size:12px;color:#888;">
-                            <em>L'equipe CAP-REL</em><br>
+                            <em>L'équipe CAP-REL</em><br>
                             <?= $h($issuer) ?>
                         </td>
                     </tr>

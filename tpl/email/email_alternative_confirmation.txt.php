@@ -10,15 +10,15 @@
 ?>
 Bonjour,
 
-Vous avez demande d'utiliser l'adresse <?= $email ?>
+Vous avez demandé d'utiliser l'adresse <?= $email ?>
 comme adresse alternative pour <?= $serviceName !== '' ? $serviceName : 'un service' ?> sur <?= $issuer ?>.
 
 Pour confirmer (lien valable 24 heures) :
 
 <?= $confirmUrl ?>
 
-Si vous n'etes pas a l'origine de cette demande, ignorez ce message.
+Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
 
 --
-L'equipe CAP-REL
+L'équipe CAP-REL
 <?= $issuer ?>
