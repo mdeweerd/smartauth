@@ -11,4 +11,3 @@
 -- rows (one per PWA on the same physical device) share the same parent.
 -- Revoking the parent cascades to every technical row in one shot.
 ALTER TABLE llx_smartauth_devices ADD COLUMN fk_user_device INTEGER NULL;
-ALTER TABLE llx_smartauth_devices ADD INDEX idx_smartauth_devices_fk_user_device (fk_user_device);

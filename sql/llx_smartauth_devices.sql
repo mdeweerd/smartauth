@@ -26,6 +26,8 @@ CREATE TABLE llx_smartauth_devices(
 	fk_user_creat integer NOT NULL,
 	fk_user_modif integer,
 	entity integer DEFAULT 1 NOT NULL,
-	status integer NOT NULL
+	status integer NOT NULL,
 	-- END MODULEBUILDER FIELDS
+	-- Logical device (llx_smartauth_user_devices) grouping the PWAs of one physical device
+	fk_user_device integer NULL
 ) ENGINE=innodb;

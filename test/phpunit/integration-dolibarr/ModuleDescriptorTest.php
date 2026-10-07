@@ -42,4 +42,32 @@ class ModuleDescriptorTest extends DolibarrRealTestCase
         $this->assertSame(['localhost', 11211], $m->invoke(null, 'localhost'));
         $this->assertSame(['cache.local', 11222], $m->invoke(null, 'cache.local:11222'));
     }
+
+    /**
+     * The status -1 to 9 data fix of update_003.sql now runs from init().
+     */
+    public function testLegacyCanceledTokensAreMigrated(): void
+    {
+        dol_include_once('/smartauth/class/smartauth.class.php');
+        $device = $this->createTestDevice();
+        $token = new \SmartAuth($this->db);
+        $token->appuid = 1;
+        $token->salt = bin2hex(random_bytes(16));
+        $token->fk_user_creat = $this->testUser->id;
+        $token->fk_authid = $this->testUser->id;
+        $token->auth_element = 'user';
+        $token->fk_device_id = $device->id;
+        $token->token_type = 'access';
+        $token->status = -1;
+        $token->ip = '127.0.0.1';
+        $token->entity = 1;
+        $this->assertGreaterThan(0, $token->create($this->testUser));
+
+        $m = new \ReflectionMethod(\modSmartauth::class, 'migrateLegacyTokenStatus');
+        $m->setAccessible(true);
+        $m->invoke(new \modSmartauth($this->db));
+
+        $resql = $this->db->query("SELECT status FROM " . MAIN_DB_PREFIX . "smartauth_auth WHERE rowid = " . (int) $token->id);
+        $this->assertSame(9, (int) $this->db->fetch_object($resql)->status);
+    }
 }

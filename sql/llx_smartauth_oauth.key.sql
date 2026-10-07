@@ -23,6 +23,7 @@
 ALTER TABLE llx_smartauth_oauth_clients ADD UNIQUE INDEX uk_client_id (client_id);
 ALTER TABLE llx_smartauth_oauth_clients ADD INDEX idx_entity (entity);
 ALTER TABLE llx_smartauth_oauth_clients ADD INDEX idx_status (status);
+ALTER TABLE llx_smartauth_oauth_clients ADD INDEX idx_oauth_clients_service_user (fk_service_user);
 
 -- -----------------------------------------------------------------------------
 -- llx_smartauth_oauth_codes

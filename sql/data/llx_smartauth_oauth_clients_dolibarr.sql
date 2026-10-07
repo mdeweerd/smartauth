@@ -21,11 +21,9 @@
 -- - This is a PUBLIC client (no secret required) that uses PKCE for security
 -- - The client_id 'dolibarr-erp' must match SMARTAUTH_OAUTH_CLIENT_ID in Dolibarr config
 
--- Delete existing client if present (to allow re-running this script)
-DELETE FROM llx_smartauth_oauth_clients WHERE client_id = 'dolibarr-erp';
-
--- Insert Dolibarr OAuth client
-INSERT INTO llx_smartauth_oauth_clients (
+-- Insert the Dolibarr OAuth client, kept as is when it already exists
+-- (uk_client_id): re-running the script never resets a configured client.
+INSERT IGNORE INTO llx_smartauth_oauth_clients (
     ref,
     client_id,
     client_secret,

@@ -461,6 +461,7 @@ class modSmartauth extends DolibarrModules
 			}
 		}
 
+		$this->migrateLegacyTokenStatus();
 		$this->registerOAuthBackendCallbackUris();
 
 		// Check if a more recent version is available (best-effort, non-blocking on failure)
@@ -498,6 +499,21 @@ class modSmartauth extends DolibarrModules
 		}
 
 		return $this->_init($sql, $options);
+	}
+
+	/**
+	 * Tokens of the first releases were canceled with status -1, the
+	 * canceled status is 9 since. Data fix run at each activation (update
+	 * files hold ALTER TABLE only), a no-op once no such row is left.
+	 *
+	 * @return void
+	 */
+	private function migrateLegacyTokenStatus()
+	{
+		$sql = "UPDATE ".MAIN_DB_PREFIX."smartauth_auth SET status = 9 WHERE status = -1";
+		if (!$this->db->query($sql)) {
+			dol_syslog('modSmartauth::migrateLegacyTokenStatus - query failed: '.$this->db->lasterror(), LOG_ERR);
+		}
 	}
 
 	/**
