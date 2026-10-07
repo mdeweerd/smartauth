@@ -22,9 +22,12 @@ $pageTitle = $pageTitle ?? 'SmartAuth';
 $pageClass = $pageClass ?? '';
 $issuer = $issuer ?? '';
 
-// Security: ensure no caching of authenticated pages
-header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-header('Pragma: no-cache');
+// Security: ensure no caching of authenticated pages (when the page is
+// rendered into a buffer after output started, the caller owns the headers)
+if (!headers_sent()) {
+	header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+	header('Pragma: no-cache');
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">

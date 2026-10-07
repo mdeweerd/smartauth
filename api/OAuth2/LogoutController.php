@@ -436,10 +436,24 @@ class LogoutController
      */
     private function showLogoutPage(bool $tokensRevoked = false): void
     {
+        echo $this->renderLogoutPage($tokensRevoked);
+        exit;
+    }
+
+    /**
+     * HTML of the logout page.
+     *
+     * @param bool $tokensRevoked Whether the tokens of the session were revoked
+     * @return string
+     */
+    private function renderLogoutPage(bool $tokensRevoked): string
+    {
         $issuer = OAuthConfig::getIssuer();
 
-        // Include the logout template
-        dol_include_once('/smartauth/tpl/logout.tpl.php');
-        exit;
+        // Plain include, in this scope: dol_include_once() includes from inside
+        // its own function, where $tokensRevoked and $issuer do not exist.
+        ob_start();
+        include dirname(__DIR__, 2) . '/tpl/logout.tpl.php';
+        return (string) ob_get_clean();
     }
 }
