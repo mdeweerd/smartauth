@@ -33,6 +33,7 @@ namespace SmartAuth\Api\OAuth2;
 require_once DOL_DOCUMENT_ROOT . '/user/class/user.class.php';
 dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
 dol_include_once('/smartauth/api/OAuth2/TokenSubject.php');
+dol_include_once('/smartauth/api/OAuth2/UserGroupClaims.php');
 dol_include_once('/smartauth/api/OAuth2/ResponseTrait.php');
 dol_include_once('/smartauth/api/OAuth2/ResponseException.php');
 
@@ -119,18 +120,9 @@ class UserinfoController
         if ($subject->isUser()) {
             $user = new \User($this->db);
             if ($user->fetch($subject->getId()) > 0) {
-                if (in_array('groups', $scopes, true)) {
-                    $groups = $this->getUserGroups($user);
-                    if (!empty($groups)) {
-                        $claims['groups'] = $groups;
-                    }
-                }
-                if (in_array('roles', $scopes, true)) {
-                    $roles = $this->getUserRoles($user);
-                    if (!empty($roles)) {
-                        $claims['roles'] = $roles;
-                    }
-                }
+                $claims = UserGroupClaims::add($claims, $this->db, $user, $scopes);
+            } else {
+                dol_syslog('[SmartAuth] UserinfoController: user ' . $subject->getId() . ' could not be loaded, groups/roles claims skipped', LOG_WARNING);
             }
         }
 
@@ -192,147 +184,32 @@ class UserinfoController
      */
     private function extractBearerToken(): ?string
     {
-        // Debug: log all authorization-related headers
-        dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - REQUEST_METHOD=' . ($_SERVER['REQUEST_METHOD'] ?? 'null'), LOG_DEBUG);
-        dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - HTTP_AUTHORIZATION=' . (isset($_SERVER['HTTP_AUTHORIZATION']) ? 'present (len=' . strlen($_SERVER['HTTP_AUTHORIZATION']) . ')' : 'missing'), LOG_DEBUG);
-        dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - REDIRECT_HTTP_AUTHORIZATION=' . (isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']) ? 'present' : 'missing'), LOG_DEBUG);
-
-        // Try Authorization header first
         $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
 
         // Apache may use different variable
         if (empty($authHeader) && !empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
             $authHeader = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
-            dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - using REDIRECT_HTTP_AUTHORIZATION', LOG_DEBUG);
         }
 
-        // Debug: log header value (masked)
-        if (!empty($authHeader)) {
-            $maskedHeader = substr($authHeader, 0, 15) . '...' . substr($authHeader, -10);
-            dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - authHeader=' . $maskedHeader, LOG_DEBUG);
-        } else {
-            dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - authHeader is empty', LOG_DEBUG);
-        }
-
-        // Check for Bearer scheme
         if (!empty($authHeader) && stripos($authHeader, 'Bearer ') === 0) {
             $token = trim(substr($authHeader, 7));
             if (!empty($token)) {
-                dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - Bearer token extracted (len=' . strlen($token) . ')', LOG_DEBUG);
                 return $token;
             }
-            dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - Bearer prefix found but token empty', LOG_DEBUG);
         }
 
         // Fallback: check POST body for access_token (RFC 6750 Section 2.2)
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
-            dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - POST Content-Type=' . $contentType, LOG_DEBUG);
             if (strpos($contentType, 'application/x-www-form-urlencoded') !== false) {
                 $accessToken = $_POST['access_token'] ?? null;
                 if (!empty($accessToken)) {
-                    dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - access_token from POST body (len=' . strlen($accessToken) . ')', LOG_DEBUG);
                     return $accessToken;
                 }
-                dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - POST body has no access_token', LOG_DEBUG);
             }
         }
 
-        dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - no token found', LOG_WARNING);
+        dol_syslog('[SmartAuth] UserinfoController::extractBearerToken - no token found (authorization header ' . ($authHeader === '' ? 'missing' : 'not Bearer') . ')', LOG_WARNING);
         return null;
-    }
-
-    /**
-     * Get user's group names from Dolibarr
-     *
-     * @param \User $user Dolibarr user
-     * @return array Array of group names
-     */
-    private function getUserGroups(\User $user): array
-    {
-        $groups = [];
-
-        // Load user groups if not loaded
-        if (empty($user->user_group_list)) {
-            $user->getrights();
-        }
-
-        // Get group IDs
-        $groupIds = [];
-        if (!empty($user->user_group_list) && is_array($user->user_group_list)) {
-            $groupIds = array_keys($user->user_group_list);
-        }
-
-        // Fetch group names
-        if (!empty($groupIds)) {
-            $sql = "SELECT nom FROM " . MAIN_DB_PREFIX . "usergroup";
-            $sql .= " WHERE rowid IN (" . implode(',', array_map('intval', $groupIds)) . ")";
-
-            $resql = $this->db->query($sql);
-            if ($resql) {
-                while ($obj = $this->db->fetch_object($resql)) {
-                    $groups[] = $obj->nom;
-                }
-                $this->db->free($resql);
-            }
-        }
-
-        return $groups;
-    }
-
-    /**
-     * Get user's derived roles
-     *
-     * Maps Dolibarr groups and admin status to OIDC roles.
-     *
-     * @param \User $user Dolibarr user
-     * @return array Array of role names
-     */
-    private function getUserRoles(\User $user): array
-    {
-        $roles = ['ROLE_USER'];
-
-        // Admin users get ROLE_ADMIN
-        if (!empty($user->admin)) {
-            $roles[] = 'ROLE_ADMIN';
-        }
-
-        // Map groups to roles based on configuration
-        $groups = $this->getUserGroups($user);
-        $roleMapping = $this->getRoleMapping();
-
-        foreach ($groups as $group) {
-            if (isset($roleMapping[$group])) {
-                $roles[] = $roleMapping[$group];
-            }
-        }
-
-        return array_values(array_unique($roles));
-    }
-
-    /**
-     * Get group to role mapping from configuration
-     *
-     * @return array Mapping of group name => role name
-     */
-    private function getRoleMapping(): array
-    {
-        // Default mapping
-        $mapping = [
-            'Administrateurs' => 'ROLE_ADMIN',
-            'Bureau' => 'ROLE_BUREAU',
-            'Membres' => 'ROLE_MEMBER',
-        ];
-
-        // Load custom mapping from configuration
-        $customMapping = getDolGlobalString('SMARTAUTH_OAUTH_ROLE_MAPPING', '');
-        if (!empty($customMapping)) {
-            $decoded = json_decode($customMapping, true);
-            if (is_array($decoded)) {
-                $mapping = array_merge($mapping, $decoded);
-            }
-        }
-
-        return $mapping;
     }
 }

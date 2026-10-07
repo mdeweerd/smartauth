@@ -34,6 +34,7 @@ dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
 dol_include_once('/smartauth/api/JwtKeyHelper.php');
 dol_include_once('/smartauth/api/OAuth2/TokenSubject.php');
 dol_include_once('/smartauth/api/OAuth2/RefreshTokenReuseException.php');
+dol_include_once('/smartauth/api/OAuth2/UserGroupClaims.php');
 
 use SmartAuth\Api\JwtKeyHelper;
 
@@ -481,7 +482,7 @@ class TokenService
         if ($subject->isUser()) {
             $user = new \User($this->db);
             if ($user->fetch($subject->getId()) > 0) {
-                $payload = $this->addGroupsAndRolesClaims($payload, $user, $scopes);
+                $payload = UserGroupClaims::add($payload, $this->db, $user, $scopes);
             }
         }
 
@@ -997,128 +998,6 @@ class TokenService
         $defaultId = (int) getDolGlobalInt('SMARTAUTH_DEFAULT_USER', 1);
         $user->fetch($defaultId > 0 ? $defaultId : 1);
         return $user;
-    }
-
-    /**
-     * Add the Dolibarr-internal groups/roles claims (user subjects only). The
-     * identity claims (sub/name/email) come from TokenSubject::buildClaims.
-     *
-     * @param array $payload Current payload
-     * @param \User $user Dolibarr user
-     * @param array $scopes Granted scopes
-     * @return array Updated payload with claims
-     */
-    private function addGroupsAndRolesClaims(array $payload, \User $user, array $scopes): array
-    {
-        // Groups scope: groups
-        if (in_array('groups', $scopes, true)) {
-            $groups = $this->getUserGroups($user);
-            if (!empty($groups)) {
-                $payload['groups'] = $groups;
-            }
-        }
-
-        // Roles scope: roles
-        if (in_array('roles', $scopes, true)) {
-            $roles = $this->getUserRoles($user);
-            if (!empty($roles)) {
-                $payload['roles'] = $roles;
-            }
-        }
-
-        return $payload;
-    }
-
-    /**
-     * Get user's group names
-     *
-     * @param \User $user Dolibarr user
-     * @return array Array of group names
-     */
-    private function getUserGroups(\User $user): array
-    {
-        $groups = [];
-
-        // Load user groups if not already loaded
-        if (empty($user->user_group_list)) {
-            $user->getrights();
-        }
-
-        // Get group IDs
-        $groupIds = [];
-        if (!empty($user->user_group_list) && is_array($user->user_group_list)) {
-            $groupIds = array_keys($user->user_group_list);
-        }
-
-        // Fetch group names
-        if (!empty($groupIds)) {
-            $sql = "SELECT nom FROM " . MAIN_DB_PREFIX . "usergroup";
-            $sql .= " WHERE rowid IN (" . implode(',', array_map('intval', $groupIds)) . ")";
-
-            $resql = $this->db->query($sql);
-            if ($resql) {
-                while ($obj = $this->db->fetch_object($resql)) {
-                    $groups[] = $obj->nom;
-                }
-                $this->db->free($resql);
-            }
-        }
-
-        return $groups;
-    }
-
-    /**
-     * Get user's derived roles
-     *
-     * @param \User $user Dolibarr user
-     * @return array Array of role names
-     */
-    private function getUserRoles(\User $user): array
-    {
-        $roles = ['ROLE_USER'];
-
-        // Check if admin
-        if (!empty($user->admin)) {
-            $roles[] = 'ROLE_ADMIN';
-        }
-
-        // Add roles based on groups (configurable mapping)
-        $groups = $this->getUserGroups($user);
-        $roleMapping = $this->getRoleMapping();
-
-        foreach ($groups as $group) {
-            if (isset($roleMapping[$group])) {
-                $roles[] = $roleMapping[$group];
-            }
-        }
-
-        return array_values(array_unique($roles));
-    }
-
-    /**
-     * Get group to role mapping from configuration
-     *
-     * @return array Mapping of group name => role name
-     */
-    private function getRoleMapping(): array
-    {
-        // Default mapping - can be extended via configuration
-        $mapping = [
-            'Administrateurs' => 'ROLE_ADMIN',
-            'Bureau' => 'ROLE_BUREAU',
-            'Membres' => 'ROLE_MEMBER',
-        ];
-
-        // Load custom mapping from configuration if exists
-        $customMapping = getDolGlobalString('SMARTAUTH_OAUTH_ROLE_MAPPING', '');
-        if (!empty($customMapping)) {
-            $decoded = json_decode($customMapping, true);
-            if (is_array($decoded)) {
-                $mapping = array_merge($mapping, $decoded);
-            }
-        }
-
-        return $mapping;
     }
 
     /**

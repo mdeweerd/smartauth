@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../../api/OAuth2/ResponseTrait.php';
 require_once __DIR__ . '/../../../api/OAuth2/ResponseException.php';
 
 use SmartAuth\Api\OAuth2\UserinfoController;
+use SmartAuth\Api\OAuth2\UserGroupClaims;
 use SmartAuth\Api\OAuth2\TokenService;
 use SmartAuth\Api\OAuth2\ResponseException;
 
@@ -133,34 +134,22 @@ class UserinfoControllerIntegrationTest extends DolibarrRealTestCase
     // =========================================================================
     // Identity claims assembly
     //
-    // The identity claims (sub/name/email) moved from a private
-    // UserinfoController::buildClaims() to TokenSubject::buildClaims(), covered
-    // by TokenSubjectBuildClaimsTest with persisted data. The admin->ROLE_ADMIN
-    // mapping (which stays in UserinfoController) is asserted here via the
-    // still-present getUserRoles() helper.
+    // The identity claims (sub/name/email) live in TokenSubject::buildClaims()
+    // (TokenSubjectBuildClaimsTest), the groups/roles claims in
+    // UserGroupClaims, shared with the ID token.
     // =========================================================================
 
     public function testAdminUserHasRoleAdmin(): void
     {
-        $method = new \ReflectionMethod(UserinfoController::class, 'getUserRoles');
-        $method->setAccessible(true);
-
         $this->testUser->admin = 1;
-        $roles = $method->invoke($this->controller, $this->testUser);
+        $roles = UserGroupClaims::roles($this->db, $this->testUser);
 
         $this->assertContains('ROLE_ADMIN', $roles);
     }
 
-    // =========================================================================
-    // getUserRoles() tests via reflection
-    // =========================================================================
-
     public function testGetUserRolesReturnsAtLeastRoleUser(): void
     {
-        $method = new \ReflectionMethod(UserinfoController::class, 'getUserRoles');
-        $method->setAccessible(true);
-
-        $roles = $method->invoke($this->controller, $this->testUser);
+        $roles = UserGroupClaims::roles($this->db, $this->testUser);
 
         $this->assertIsArray($roles);
         $this->assertContains('ROLE_USER', $roles);
@@ -168,25 +157,14 @@ class UserinfoControllerIntegrationTest extends DolibarrRealTestCase
 
     public function testGetUserRolesDeduplicates(): void
     {
-        $method = new \ReflectionMethod(UserinfoController::class, 'getUserRoles');
-        $method->setAccessible(true);
+        $roles = UserGroupClaims::roles($this->db, $this->testUser);
 
-        $roles = $method->invoke($this->controller, $this->testUser);
-
-        // Check no duplicates
         $this->assertEquals($roles, array_values(array_unique($roles)));
     }
 
-    // =========================================================================
-    // getRoleMapping() tests via reflection
-    // =========================================================================
-
     public function testGetRoleMappingReturnsDefaultMapping(): void
     {
-        $method = new \ReflectionMethod(UserinfoController::class, 'getRoleMapping');
-        $method->setAccessible(true);
-
-        $mapping = $method->invoke($this->controller);
+        $mapping = UserGroupClaims::roleMapping();
 
         $this->assertIsArray($mapping);
         $this->assertArrayHasKey('Administrateurs', $mapping);
