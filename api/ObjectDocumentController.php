@@ -27,6 +27,7 @@
 
 namespace SmartAuth\Api;
 
+dol_include_once('/smartauth/api/ContentDisposition.php');
 require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 require_once DOL_DOCUMENT_ROOT . '/ecm/class/ecmfiles.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/security.lib.php';
@@ -353,7 +354,7 @@ class ObjectDocumentController
 
         // Send headers
         header('Content-Type: ' . $mimeType);
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Disposition: ' . \SmartAuth\Api\ContentDisposition::attachment((string) $filename));
         header('Content-Length: ' . $filesize);
         header('Cache-Control: private, max-age=0, must-revalidate');
         header('Pragma: public');

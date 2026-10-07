@@ -68,6 +68,14 @@ class SmartTempFile
             $userId = $user->id;
         }
 
+        // The name ends up in a Content-Disposition header and in the logs:
+        // no directory part, no quote, no control character.
+        $filename = (string) preg_replace('/[\x00-\x1F\x7F"]/', '', basename(str_replace('\\', '/', (string) $filename)));
+        $filename = dol_sanitizeFileName($filename);
+        if ($filename === '') {
+            $filename = 'download';
+        }
+
         // Generate unique token
         $token = self::generateToken();
 

@@ -20,6 +20,8 @@
 
 namespace SmartAuth\Api;
 
+dol_include_once('/smartauth/api/ContentDisposition.php');
+
 class SmartTempFileController
 {
     /**
@@ -115,7 +117,7 @@ class SmartTempFileController
 
         // Send headers
         header('Content-Type: ' . $fileInfo['mimetype']);
-        header('Content-Disposition: attachment; filename="' . $fileInfo['filename'] . '"');
+        header('Content-Disposition: ' . \SmartAuth\Api\ContentDisposition::attachment((string) $fileInfo['filename']));
         header('Content-Length: ' . $fileInfo['filesize']);
         header('Cache-Control: private, max-age=0, must-revalidate');
         header('Pragma: public');
