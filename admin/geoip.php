@@ -91,7 +91,6 @@ $setupnotempty = 0;
 /*
 * Actions
 */
-$out = "";
 $dest = DOL_DATA_ROOT . "/geoipmaxmind/GeoLite2-City.mmdb";
 if ($action == "download") {
     // GET link that downloads a database and enables GeoIP.
@@ -104,26 +103,21 @@ if ($action == "download") {
     }
     if (!file_exists($dest)) {
         $res = getURLContent($url);
-        if (is_array($res) && $res['http_code'] == 200) {
-            // $content = $res['content'];
-            file_put_contents($dest, $res['content']);
-
-            $out = "<p>File is downloaded !</p>";
+        if (!is_array($res) || (int) ($res['http_code'] ?? 0) !== 200) {
+            dol_syslog("[SmartAuth] geoip: download of " . $url . " failed (HTTP " . (is_array($res) ? (int) ($res['http_code'] ?? 0) : 0) . ", " . (is_array($res) ? ($res['curl_error_msg'] ?? '') : '') . ")", LOG_ERR);
+            setEventMessages($langs->trans('SmartauthGeoIPDownloadFailed'), null, 'errors');
+        } elseif (file_put_contents($dest, $res['content']) === false) {
+            dol_syslog("[SmartAuth] geoip: cannot write " . $dest, LOG_ERR);
+            setEventMessages($langs->trans('SmartauthGeoIPWriteFailed', $dest), null, 'errors');
         }
     }
 
     if (file_exists($dest)) {
-        dol_syslog("[SmartAuth] / geoip enable file $dest as geoip source... !");
+        dol_syslog("[SmartAuth] geoip: enable file $dest as geoip source");
         dolibarr_set_const($db, 'GEOIP_VERSION', '1');
         dolibarr_set_const($db, 'MAIN_MODULE_GEOIPMAXMIND', '1');
         dolibarr_set_const($db, 'GEOIPMAXMIND_COUNTRY_DATAFILE', $dest);
-        $out .= "<p>Configuration is done, GeoIP is enabled !</p>";
-    } else {
-        dol_syslog("[SmartAuth] / geoip error file $dest does not exists !");
-    }
-} else {
-    if (file_exists($dest)) {
-        $out .= "<p>Configuration is done, GeoIP is enabled !</p>";
+        setEventMessages($langs->trans('SmartauthGeoIPEnabled'), null, 'mesgs');
     }
 }
 
@@ -151,14 +145,10 @@ print dol_get_fiche_head($head, 'geoip', $langs->trans($page_name), -1, "smartau
 echo '<span class="opacitymedium">' . $langs->trans("SmartauthGeoIPSetupPage") . '</span><br><br>';
 
 
-if ($action == 'download' || file_exists($dest)) {
-    print $out;
+if (file_exists($dest)) {
+    print '<p>' . $langs->trans('SetupGeoIPForSmartAuthFileIsPresent', dol_escape_htmltag($dest)) . '</p>';
 } else {
-    if (file_exists($dest)) {
-        print '<p>' . $langs->trans('SetupGeoIPForSmartAuthFileIsPresent', $dest) . '</p>';
-    } else {
-        print '<a class="button button-cancel" type="submit" href="' . $_SERVER["PHP_SELF"] . '?action=download&token=' . newToken() . '">' . $langs->trans('SetupGeoIPForSmartAuth') . '</a>';
-    }
+    print '<a class="button button-cancel" href="' . $_SERVER["PHP_SELF"] . '?action=download&token=' . newToken() . '">' . $langs->trans('SetupGeoIPForSmartAuth') . '</a>';
 }
 
 

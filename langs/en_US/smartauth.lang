@@ -138,8 +138,11 @@ ErrorLoadingHistory=Error loading history
 #
 SetupGeoIP=GeoIP Setup
 SetupGeoIPForSmartAuth=Download and initialize GeoIP
-SetupGeoIPForSmartAuthFileIsPresent=File %%s is installed!
+SetupGeoIPForSmartAuthFileIsPresent=File %s is installed!
 SmartauthGeoIPSetupPage=GeoIP configuration page
+SmartauthGeoIPDownloadFailed=The GeoIP database could not be downloaded, see the logs
+SmartauthGeoIPWriteFailed=The GeoIP database could not be written to %s
+SmartauthGeoIPEnabled=GeoIP is configured and enabled
 
 #
 # Password Reset

@@ -120,6 +120,9 @@ Expired=Expiré
 SetupGeoIPForSmartAuth = Télécharger et initialiser GeoIP
 SmartAuthDevicesMenu = Périphériques
 SetupGeoIPForSmartAuthFileIsPresent = Le fichier %s est installé !
+SmartauthGeoIPDownloadFailed = La base GeoIP n'a pas pu être téléchargée, voir les journaux
+SmartauthGeoIPWriteFailed = La base GeoIP n'a pas pu être écrite dans %s
+SmartauthGeoIPEnabled = GeoIP est configuré et activé
 
 #
 # OAuth Server
