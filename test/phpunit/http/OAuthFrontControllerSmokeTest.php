@@ -413,6 +413,58 @@ class OAuthFrontControllerSmokeTest extends HttpTestCase
     }
 
     /**
+     * An internal Dolibarr user (usr:) signs in at the SSO door: the Dolibarr
+     * backend SSO only accepts usr: subjects, so refusing them here would make
+     * it unusable. A wrong password on the same login is still refused, which
+     * proves the success is the credentials, not a permissive door.
+     */
+    public function testSsoLoginAdmitsInternalUser(): void
+    {
+        $login = 'ssointernal' . bin2hex(random_bytes(3));
+        $password = 'Sso-Internal-' . bin2hex(random_bytes(6));
+
+        // First request creates the RAM database the user is inserted into.
+        $form = $this->get('/login');
+        $this->assertSame(200, $form['statusCode']);
+
+        $ramDisk = is_dir('/dev/shm') ? '/dev/shm' : sys_get_temp_dir();
+        $pdo = new \PDO('sqlite:' . $ramDisk . '/smartauth_oauth_smoke_port_' . self::$serverPort . '.sdb');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec("INSERT INTO llx_user (entity, login, lastname, firstname, statut, datec, admin, pass_crypted)"
+            . " VALUES (1, " . $pdo->quote($login) . ", 'Internal', 'Sso', 1, '2026-01-01 00:00:00', 0, "
+            . $pdo->quote(password_hash($password, PASSWORD_BCRYPT)) . ")");
+
+        $wrong = $this->postLoginForm($login, $password . 'x');
+        $this->assertSame(302, $wrong['statusCode'], 'Body: ' . substr($wrong['body'], 0, 500));
+        $this->assertStringContainsString('error=invalid_credentials', $wrong['headers']['location'][0] ?? '');
+
+        $ok = $this->postLoginForm($login, $password);
+        $this->assertSame(302, $ok['statusCode'], 'Body: ' . substr($ok['body'], 0, 500));
+        $this->assertSame('/', $ok['headers']['location'][0] ?? '', 'internal user must be signed in, not sent back to /login');
+    }
+
+    /**
+     * Submit the SSO login form in a fresh session (session cookie + CSRF
+     * token read from GET /login).
+     */
+    private function postLoginForm(string $username, string $password): array
+    {
+        $form = $this->get('/login');
+        $this->assertSame(1, preg_match('/name="csrf_token" value="([^"]+)"/', $form['body'], $m), 'CSRF token not found');
+        $cookies = [];
+        foreach ($form['headers']['set-cookie'] ?? [] as $setCookie) {
+            $cookies[] = strtok($setCookie, ';');
+        }
+        $this->assertNotEmpty($cookies, 'GET /login did not open a session');
+
+        return $this->post('/login', [
+            'username' => $username,
+            'password' => $password,
+            'csrf_token' => html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'),
+        ], ['Cookie' => implode('; ', $cookies)]);
+    }
+
+    /**
      * POST /register with empty fields. We expect a 200 (form rendered
      * with field errors) or a 4xx, but NOT a 500. Catches missing
      * includes in RegisterController POST path (RegistrationService,

@@ -230,19 +230,11 @@ class LoginController
             return;
         }
 
-        // Per-endpoint admission (DECISION_2026-06-02, "deux silos"): the
-        // OAuth2/SSO door admits only EXTERNAL subjects (acc: / mbr:). An
-        // internal Dolibarr user (usr:) belongs to the PWA/mobile JWT silo and
-        // must not obtain an SSO session here. Closed by default; flip
-        // SMARTAUTH_SSO_ALLOW_INTERNAL_USER to widen without a code change once
-        // the admission policy (per-endpoint vs per-client) is settled.
-        // Reported as a generic invalid_credentials to avoid leaking that the
-        // credentials were valid but the subject type was wrong.
-        if ($subject->isUser() && !getDolGlobalInt('SMARTAUTH_SSO_ALLOW_INTERNAL_USER', 0)) {
-            dol_syslog('[SmartAuth] LoginController: internal user subject refused at SSO door for ' . $username, LOG_WARNING);
-            $this->redirectWithError($errorRedirectBase, 'invalid_credentials');
-            return;
-        }
+        // The SSO door admits every subject type enabled by the
+        // SMARTAUTH_AUTH_SOURCE_* toggles, internal users (usr:) included: the
+        // Dolibarr backend SSO (core/login/functions_smartauthoauth.php) only
+        // accepts usr:. Subscription gating of external subjects happens
+        // downstream, never here.
 
         // Authentication successful: clear this address and this pair. The
         // login-wide ceiling is left to expire, a success from one address

@@ -109,9 +109,8 @@ class AccountController
         // Until AccountService speaks the three subject types, an external
         // subject is refused here, explicitly and with a log. That is a
         // deliberate functional gap, not an oversight: the SSO door admits
-        // acc:/mbr: (LoginController l.260), so this page currently serves the
-        // internal users only, i.e. those reaching it with
-        // SMARTAUTH_SSO_ALLOW_INTERNAL_USER=1.
+        // acc:/mbr:/usr: (LoginController), but this page currently serves
+        // the internal users (usr:) only.
         if (!$subject->isUser()) {
             dol_syslog(
                 '[SmartAuth] AccountController: subject type "' . $subject->getType()

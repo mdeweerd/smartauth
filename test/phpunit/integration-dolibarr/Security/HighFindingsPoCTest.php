@@ -477,36 +477,27 @@ class HighFindingsPoCTest extends DolibarrRealTestCase
     }
 
     // =================================================================
-    //  Two-silo admission - SSO door refuses internal users (usr:)
-    //  (DECISION_2026-06-02_modele-identite-deux-silos.md)
+    //  SSO door admits internal users (usr:), backend SSO stays usr:-only
     // =================================================================
 
     /**
-     * The OAuth2/SSO login door must admit only external subjects (acc:/mbr:).
-     * An internal Dolibarr user (usr:) belongs to the PWA/mobile JWT silo and
-     * must be refused at the SSO portal, closed by default (with a documented
-     * SMARTAUTH_SSO_ALLOW_INTERNAL_USER escape hatch).
+     * The Dolibarr backend SSO only accepts usr: subjects, so the SSO login
+     * door must not refuse them, otherwise the backend SSO is dead by default.
      */
-    public function testSsoDoorRefusesInternalUserSubject(): void
+    public function testSsoDoorAdmitsInternalUserSubject(): void
     {
-        $src = file_get_contents(dirname(__DIR__, 4) . '/api/OAuth2/LoginController.php');
+        $root = dirname(__DIR__, 4);
+        $login = file_get_contents($root . '/api/OAuth2/LoginController.php');
 
+        $this->assertStringNotContainsString('SMARTAUTH_SSO_ALLOW_INTERNAL_USER', $login);
+        $this->assertStringNotContainsString('$subject->isUser()', $login, 'SSO door must not filter on subject type');
+
+        $backend = file_get_contents($root . '/core/login/functions_smartauthoauth.php');
         $this->assertStringContainsString(
-            '$subject->isUser()',
-            $src,
-            'SSO door must test for an internal user subject'
+            'if (!$oauthSubject->isUser())',
+            $backend,
+            'Backend SSO must still refuse acc:/mbr: subjects'
         );
-        $this->assertStringContainsString(
-            "getDolGlobalInt('SMARTAUTH_SSO_ALLOW_INTERNAL_USER', 0)",
-            $src,
-            'SSO door must be closed by default to internal users (escape hatch defaults to 0)'
-        );
-        // The refusal must happen before the session is created.
-        $refusePos = strpos($src, "refused at SSO door");
-        $sessionPos = strpos($src, 'sessionManager->createSession');
-        $this->assertNotFalse($refusePos);
-        $this->assertNotFalse($sessionPos);
-        $this->assertLessThan($sessionPos, $refusePos, 'Internal-user refusal must precede session creation');
     }
 
     // =================================================================
