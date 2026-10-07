@@ -226,8 +226,10 @@ class SmartLogs extends CommonObject
 		if (!getDolGlobalInt('MAIN_SHOW_TECHNICAL_ID') && isset($this->fields['rowid']) && !empty($this->fields['ref'])) {
 			$this->fields['rowid']['visible'] = 0;
 		}
+		// Hide the entity column without multicompany, but keep the field
+		// enabled: create() must still write it, the lists are scoped on it.
 		if (!isModEnabled('multicompany') && isset($this->fields['entity'])) {
-			$this->fields['entity']['enabled'] = 0;
+			$this->fields['entity']['visible'] = 0;
 		}
 
 		// Example to show how to set values of fields definition dynamically
