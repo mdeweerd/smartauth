@@ -102,6 +102,18 @@ class RouteOAuth2SubjectTest extends OAuthTestCase
         $this->assertFalse($this->authenticateAs((int) $user->id), 'A user past its validity date must be refused');
     }
 
+    /**
+     * Same answer as the JWT path: an external user whose thirdparty cannot
+     * be loaded is refused instead of running without its company scope.
+     */
+    public function testUserWithAnUnloadableThirdpartyIsRefused(): void
+    {
+        $user = $this->createTestUser(['login' => 'oauth_buyer_' . uniqid()]);
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "user SET fk_soc = 999999 WHERE rowid = " . (int) $user->id);
+
+        $this->assertFalse($this->authenticateAs((int) $user->id), 'An external user without its thirdparty must be refused');
+    }
+
     public function testUserOfAnotherEntityIsRefused(): void
     {
         $user = $this->createTestUser(['login' => 'oauth_entity2_' . uniqid()]);

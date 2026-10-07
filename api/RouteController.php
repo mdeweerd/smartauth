@@ -994,10 +994,16 @@ class RouteController
 		$user->getrights('', 1);
 
 		// Load buyer if user is attached to a third-party
+		// Same answer as the JWT path: an external user never runs without the
+		// thirdparty that scopes its rights.
 		if (!empty($user->socid)) {
 			$res = $buyer->fetch($user->socid);
-			if (!$res) {
-				dol_syslog("[SmartAuth] OAuth2: Failed to load buyer socid=" . $user->socid, LOG_ERR);
+			if ($res <= 0) {
+				dol_syslog("[SmartAuth] OAuth2: buyer load FAILED -> 403. socid=" . $user->socid . ", fetch_res=" . var_export($res, true)
+					. ", user_id=" . $user->id . ", client=" . $clientId . ", buyer_error=" . ($buyer->error ?: 'none'), LOG_ERR);
+				self::insertLogs(null, 403, 'Buyer load error (socid=' . $user->socid . ', res=' . $res . ')', $entity);
+				\json_reply('Access denied', 403);
+				return false;
 			}
 		}
 
