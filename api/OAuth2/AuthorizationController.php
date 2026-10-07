@@ -206,10 +206,12 @@ class AuthorizationController
             return;
         }
 
-        // Handle prompt=login (force re-authentication)
+        // Handle prompt=login (force re-authentication). The login page sends
+        // the user back to the continue URL: without prompt, or the new session
+        // would be cleared again and the user would loop forever.
         if ($prompt === 'login') {
             $this->sessionManager->clearSession();
-            $this->redirectToLogin();
+            $this->redirectToLogin(true);
             return;
         }
 
@@ -488,14 +490,30 @@ class AuthorizationController
      *
      * @return void
      */
-    private function redirectToLogin(): void
+    private function redirectToLogin(bool $afterPromptLogin = false): void
     {
-        // Build the current authorization URL to return to
-        $currentUrl = $this->getCurrentUrl();
-        $loginUrl = '/login?continue=' . urlencode($currentUrl);
-
-        header('Location: ' . $loginUrl);
+        header('Location: ' . $this->loginUrl($afterPromptLogin));
         exit;
+    }
+
+    /**
+     * Login URL returning to the current authorization request.
+     *
+     * @param bool $afterPromptLogin Drop prompt from the request to return to
+     * @return string
+     */
+    private function loginUrl(bool $afterPromptLogin): string
+    {
+        $currentUrl = $this->getCurrentUrl();
+        if ($afterPromptLogin) {
+            $parts = explode('?', $currentUrl, 2);
+            if (isset($parts[1])) {
+                parse_str($parts[1], $query);
+                unset($query['prompt']);
+                $currentUrl = $parts[0] . (empty($query) ? '' : '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986));
+            }
+        }
+        return '/login?continue=' . urlencode($currentUrl);
     }
 
     /**
