@@ -7,8 +7,7 @@
         "phpunit/phpunit": "^9.6",
         "phpstan/phpstan": "^1.10",
         "cap-rel/dolibarr-integration-sqlite": "18.0.x-dev",
-        "symfony/http-client": "^5.4 || ^6.4 || ^7.4",
-        "dolismartmaker/dolinews-client": "^1.0"
+        "symfony/http-client": "^5.4 || ^6.4 || ^7.4"
     },
     "suggest": {
         "cap-rel/dolibarr-integration-sqlite": "For integration tests with real Dolibarr (requires PHP 8.2+)",

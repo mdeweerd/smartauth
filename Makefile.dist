@@ -9,7 +9,7 @@ DOC_PATH     ?= /home/webs/doc.cap-rel.fr/marginaliamd/data/documents/$(MODULE)
 MARGINALIAMD ?= $(HOME)/dev/marginaliamd
 
 .DEFAULT_GOAL := help
-.PHONY: help zip check-zip deploy-doc screenshots phpstan annonce annonce-check
+.PHONY: help zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews-client
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
 # keeps using this file instead of falling back to the Makefile wrapper.
@@ -25,6 +25,12 @@ RELEASE_DIR ?= $(if $(TMPDIR),$(TMPDIR),/tmp)
 # module descriptor, the same source buildzip.php uses, so "make annonce-check"
 # compares the announcement against the version actually about to ship.
 ANNONCE ?= docs/dolinews.md
+# DoliNews client, installed on its own outside vendor/ exactly like the CI
+# announcement jobs do (gitlab-caprel-settings/dolibarr-dolinews.yml). It needs
+# PHP 8.1: as a require-dev it would make every "composer install" of the
+# module fail on the PHP 7.4 runners, PHPStan included.
+DOLINEWS_HOME ?= $(HOME)/.cache/dolinews-client
+DOLINEWS_BIN   = $(DOLINEWS_HOME)/vendor/bin
 VERSION ?= $(shell php -r '$$f = glob("core/modules/mod*.class.php"); preg_match("/this->version\s*=\s*.([0-9][^\x27\"]*)/", file_get_contents($$f[0]), $$m); echo $$m[1] ?? "";')
 
 help:
@@ -78,32 +84,39 @@ phpstan:
 	}
 	TMPDIR=$(HOME)/.cache/phpstan-tmp DOLIBARR_VERSION=18 php /usr/local/bin/phpstan.phar analyse -c .phpstan.local.neon --memory-limit=512M
 
+# Installs the client only when it is missing; "make dolinews-client" updates it.
+$(DOLINEWS_BIN)/publish-article.php:
+	COMPOSER_HOME=$(DOLINEWS_HOME) composer global require --quiet --no-interaction dolismartmaker/dolinews-client:^1
+
+dolinews-client:
+	COMPOSER_HOME=$(DOLINEWS_HOME) composer global require --quiet --no-interaction dolismartmaker/dolinews-client:^1
+
 # Reads the file, nothing else: no network, no token. Safe on a fork.
 # The version check comes first: the file is shared by every release, so an
 # outdated one must not reach the submission step.
-annonce-check:
+annonce-check: $(DOLINEWS_BIN)/publish-article.php
 	@if [ -f "$(ANNONCE)" ]; then \
-		vendor/bin/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" && \
-		php vendor/bin/publish-article.php "$(ANNONCE)" --check; \
+		$(DOLINEWS_BIN)/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" && \
+		php $(DOLINEWS_BIN)/publish-article.php "$(ANNONCE)" --check; \
 	else \
 		echo "no $(ANNONCE), this version goes out without an announcement"; \
 	fi
 
 # A token grants the right to submit, never the right to publish: what this
 # sends enters the review queue of the service.
-annonce:
+annonce: $(DOLINEWS_BIN)/publish-article.php
 	@if [ ! -f "$(ANNONCE)" ]; then \
 		echo "no $(ANNONCE), nothing to announce for this version"; \
 		exit 0; \
 	fi; \
-	vendor/bin/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" || exit 1; \
+	$(DOLINEWS_BIN)/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" || exit 1; \
 	if [ -z "$$DOLINEWS_API_TOKEN" ]; then \
 		echo "ERROR: DOLINEWS_API_TOKEN is empty, the announcement was not submitted."; \
 		echo "       Create the token from your contributor account (Jetons d'API), then:"; \
 		echo "       export DOLINEWS_API_TOKEN=... && make annonce"; \
 		exit 1; \
 	fi; \
-	php vendor/bin/publish-article.php "$(ANNONCE)"
+	php $(DOLINEWS_BIN)/publish-article.php "$(ANNONCE)"
 
 apidoc:
 	# apidoc -i api/ -o ./documentation -c api/apidoc.json -f ".*.php"

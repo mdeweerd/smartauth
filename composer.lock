@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8b37f9bde61797301f17c22644966427",
+    "content-hash": "dcd316d284f72d4899e282014ee880eb",
     "packages": [
         {
             "name": "firebase/php-jwt",
@@ -198,51 +198,6 @@
                 }
             ],
             "time": "2022-12-30T00:23:10+00:00"
-        },
-        {
-            "name": "dolismartmaker/dolinews-client",
-            "version": "v1.0.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/dolismartmaker/dolinews-client.git",
-                "reference": "febf6a9ce89765ea35e730eab50db301b14d52b8"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/dolismartmaker/dolinews-client/zipball/febf6a9ce89765ea35e730eab50db301b14d52b8",
-                "reference": "febf6a9ce89765ea35e730eab50db301b14d52b8",
-                "shasum": ""
-            },
-            "require": {
-                "ext-curl": "*",
-                "ext-json": "*",
-                "ext-mbstring": "*",
-                "php": ">=8.1"
-            },
-            "bin": [
-                "bin/publish-article.php",
-                "bin/publish-project-sheet.php",
-                "bin/draft-from-changelog.php",
-                "bin/check-annonce-version.sh"
-            ],
-            "type": "library",
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "AGPL-3.0-or-later"
-            ],
-            "description": "Command line client to submit Dolibarr module announcements and project sheets to DoliNews",
-            "homepage": "https://github.com/dolismartmaker/dolinews",
-            "keywords": [
-                "Announcement",
-                "Dolibarr",
-                "dolinews",
-                "release"
-            ],
-            "support": {
-                "issues": "https://github.com/dolismartmaker/dolinews/issues",
-                "source": "https://github.com/dolismartmaker/dolinews/tree/main/client"
-            },
-            "time": "2026-10-07T06:40:09+00:00"
         },
         {
             "name": "myclabs/deep-copy",
