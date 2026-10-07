@@ -424,13 +424,10 @@ if (!$handled && $requestPath === '/logout') {
     $redirectUrl = '/';
 
     if (is_string($requestedRedirect) && $requestedRedirect !== '') {
-        // Reject protocol-relative URLs (//evil.com) and backslash-prefixed
-        // variants (/\evil.com) that some browsers normalise into them.
-        $startsWithSlashOnly = isset($requestedRedirect[0])
-            && $requestedRedirect[0] === '/'
-            && (!isset($requestedRedirect[1]) || ($requestedRedirect[1] !== '/' && $requestedRedirect[1] !== '\\'));
-
-        if ($startsWithSlashOnly) {
+        // Same-site path only: RedirectTarget refuses "//", "/\\" and the
+        // control characters browsers drop to turn a path into "//evil.com".
+        dol_include_once('/smartauth/api/OAuth2/RedirectTarget.php');
+        if (\SmartAuth\Api\OAuth2\RedirectTarget::isLocalPath($requestedRedirect)) {
             $redirectUrl = $requestedRedirect;
         } else {
             $parsed = parse_url($requestedRedirect);

@@ -470,6 +470,33 @@ class OAuthFrontControllerSmokeTest extends HttpTestCase
     }
 
     /**
+     * Browsers drop tabs and newlines from a URL before following it, so
+     * "/<TAB>/evil.com" becomes the protocol-relative "//evil.com".
+     *
+     * @dataProvider unsafeLogoutRedirectProvider
+     */
+    public function testLogoutRefusesRedirectsBrowsersTurnExternal(string $redirect): void
+    {
+        $response = $this->get('/logout?redirect=' . rawurlencode($redirect));
+
+        $this->assertSame(302, $response['statusCode']);
+        $this->assertSame('/', $response['headers']['location'][0] ?? null, 'Unsafe redirect target accepted: ' . json_encode($redirect));
+    }
+
+    /**
+     * @return array<string,array{0:string}>
+     */
+    public function unsafeLogoutRedirectProvider(): array
+    {
+        return [
+            'tab'       => ["/\t/evil.example"],
+            'newline'   => ["/\n/evil.example"],
+            'cr'        => ["/\r/evil.example"],
+            'space'     => ["/ /evil.example"],
+        ];
+    }
+
+    /**
      * GET /account when not authenticated. Should either redirect to
      * /login or render a friendly error - never 5xx. Catches missing
      * includes in AccountController.

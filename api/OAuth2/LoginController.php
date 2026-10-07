@@ -38,6 +38,7 @@ use SmartAuth\Api\RateLimiter;
 
 dol_include_once('/smartauth/api/OAuth2/TokenSubject.php');
 dol_include_once('/smartauth/api/OAuth2/SubjectAuthenticator.php');
+dol_include_once('/smartauth/api/OAuth2/RedirectTarget.php');
 
 class LoginController
 {
@@ -348,25 +349,22 @@ class LoginController
             return '';
         }
 
-        // Decode URL if encoded
-        $url = urldecode($url);
+        // The value comes from $_GET/$_POST, already decoded once: decoding it
+        // again would corrupt a target carrying %26 or %2F.
 
-        // Parse URL
-        $parsed = parse_url($url);
-
-        // Allow relative URLs (starting with /). Reject the protocol-relative
-        // forms "//evil.com" and "/\\evil.com" (Chrome / Firefox normalise
-        // the latter to the former) which would otherwise produce an open
-        // redirect.
-        if (
-            isset($url[0]) && $url[0] === '/'
-            && (!isset($url[1]) || ($url[1] !== '/' && $url[1] !== '\\'))
-        ) {
+        // Relative path of this site (RedirectTarget refuses the forms browsers
+        // turn into a protocol-relative URL: "//", "/\\", control characters).
+        if (RedirectTarget::isLocalPath($url)) {
             return $url;
         }
+        if ($url[0] === '/' || preg_match('/[\x00-\x20\x7F]/', $url)) {
+            dol_syslog('[SmartAuth] LoginController: Rejected unsafe continue URL: ' . substr(json_encode($url), 0, 200), LOG_WARNING);
+            return '';
+        }
 
-        // For absolute URLs, validate host
-        if (!isset($parsed['host'])) {
+        // Absolute URL: http(s) on the host of the issuer only.
+        $parsed = parse_url($url);
+        if (!is_array($parsed) || !isset($parsed['host']) || !in_array(strtolower((string) ($parsed['scheme'] ?? '')), array('http', 'https'), true)) {
             return '';
         }
 
