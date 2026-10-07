@@ -252,13 +252,19 @@ SmartAuth peut servir de fournisseur d'authentification pour une autre instance 
 
 1. Allez dans l'onglet **Serveur OAuth**
 2. Dans la section **Intégration Dolibarr**, cliquez sur **Créer le client Dolibarr**
-3. Indiquez l'URI de redirection de votre instance Dolibarr cible
+3. Indiquez l'URI de redirection de votre instance Dolibarr cible, sous la forme
+   `https://votre-dolibarr/index.php?afteroauthloginreturn=1` : c'est le
+   paramètre `afteroauthloginreturn` qui fait traiter le retour du SSO par
+   Dolibarr. À la réactivation du module, cette variante est ajoutée
+   automatiquement à côté de chaque URI `.../index.php` déjà enregistrée sur le
+   client `dolibarr-erp`.
 
 ### Configuration de l'instance Dolibarr cible
 
 Après la création du client, l'onglet affiche les instructions de configuration :
 
-1. Copiez le fichier d'authentification dans l'instance Dolibarr cible :
+1. Si SmartAuth n'est pas activé sur l'instance cible, copiez-y le fichier
+   d'authentification (s'il l'est, Dolibarr le trouve dans le module) :
 
     ```bash
     cp htdocs/custom/smartauth/core/login/functions_smartauthoauth.php \

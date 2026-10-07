@@ -20,9 +20,10 @@
  * \ingroup    smartauth
  * \brief      SmartAuth OAuth2 authentication handler for Dolibarr.
  *
- * Found by Dolibarr in the module itself (module_parts 'login' => 1 of the
- * descriptor). It allows Dolibarr to authenticate users via SmartAuth
- * OAuth2/OIDC server. The callback registered on the OAuth client must be
+ * Found by Dolibarr in the module itself when SmartAuth is enabled on the
+ * instance (module_parts 'login' => 1 of the descriptor); otherwise copy it
+ * to htdocs/core/login/. It allows Dolibarr to authenticate users via the
+ * SmartAuth OAuth2/OIDC server. The callback registered on the OAuth client must be
  * <Dolibarr URL>/index.php?afteroauthloginreturn=1.
  *
  * Configuration in conf.php:
