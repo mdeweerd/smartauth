@@ -159,14 +159,22 @@ class PushNotificationService
     {
         global $conf;
 
-        $sql = "SELECT DISTINCT u.rowid";
+        // Same sources as User::getrights(): direct grants and grants of the
+        // user's groups, both read for the current entity only.
+        $entity = (int) $conf->entity;
+        $rightMatch = "rd.module = '".$this->db->escape($module)."' AND rd.perms = '".$this->db->escape($right)."'";
+
+        $sql = "SELECT u.rowid";
         $sql .= " FROM ".MAIN_DB_PREFIX."user as u";
-        $sql .= " INNER JOIN ".MAIN_DB_PREFIX."user_rights as ur ON ur.fk_user = u.rowid";
+        $sql .= " WHERE u.statut = 1";
+        $sql .= " AND u.entity IN (0, ".$entity.")";
+        $sql .= " AND (EXISTS (SELECT 1 FROM ".MAIN_DB_PREFIX."user_rights as ur";
         $sql .= " INNER JOIN ".MAIN_DB_PREFIX."rights_def as rd ON rd.id = ur.fk_id";
-        $sql .= " WHERE rd.module = '".$this->db->escape($module)."'";
-        $sql .= " AND rd.perms = '".$this->db->escape($right)."'";
-        $sql .= " AND u.statut = 1";
-        $sql .= " AND u.entity IN (0, ".(int) $conf->entity.")";
+        $sql .= " WHERE ur.fk_user = u.rowid AND ur.entity = ".$entity." AND ".$rightMatch.")";
+        $sql .= " OR EXISTS (SELECT 1 FROM ".MAIN_DB_PREFIX."usergroup_user as ugu";
+        $sql .= " INNER JOIN ".MAIN_DB_PREFIX."usergroup_rights as ugr ON ugr.fk_usergroup = ugu.fk_usergroup";
+        $sql .= " INNER JOIN ".MAIN_DB_PREFIX."rights_def as rd ON rd.id = ugr.fk_id";
+        $sql .= " WHERE ugu.fk_user = u.rowid AND ugu.entity = ".$entity." AND ugr.entity = ".$entity." AND ".$rightMatch."))";
 
         $userIds = [];
         $resql = $this->db->query($sql);
