@@ -2264,6 +2264,17 @@ class DmTraitTest extends DolibarrRealTestCase
     }
 
     /**
+     * Category sellists resolve their label through Form::select_all_categories:
+     * the Form object used to be an undefined variable (fatal).
+     */
+    public function testExportExtrafieldDataResolvesACategorySellist(): void
+    {
+        $result = $this->exportWithExtrafield('sellist', 'categorie:label:rowid:::0:', 999999);
+
+        $this->assertSame(999999, (int) $result, 'An unknown category id comes back unchanged instead of a fatal');
+    }
+
+    /**
      * Test exportExtrafieldData with a static select list.
      *
      * For type=select (and radio), param['options'] maps value => label

@@ -1031,6 +1031,8 @@ trait dmTrait
 					}
 				} else {
 					require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+					require_once DOL_DOCUMENT_ROOT . '/core/class/html.form.class.php';
+					$form = new \Form($this->_db);
 					$data = $form->select_all_categories($this->categoryCodeFromId((int) $InfoFieldList[5]), '', 'parent', 64, $InfoFieldList[6], 1, 1);
 					if (is_array($data)) {
 						foreach ($data as $data_key => $data_value) {
