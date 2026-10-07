@@ -151,10 +151,11 @@ include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_array_fields.tpl.php';
 $object->fields = dol_sort_array($object->fields, 'position');
 $arrayfields = dol_sort_array($arrayfields, 'position');
 
-// Permissions
+// The module declares a single permission (smartauth->read): purging the
+// send journal is for admins, as on logs_list.php. Nothing is added here.
 $permissiontoread = $user->hasRight('smartauth', 'read');
-$permissiontoadd = $user->hasRight('smartauth', 'write');
-$permissiontodelete = $user->hasRight('smartauth', 'delete');
+$permissiontoadd = 0;
+$permissiontodelete = !empty($user->admin);
 
 // Security check
 if ($user->socid > 0) {

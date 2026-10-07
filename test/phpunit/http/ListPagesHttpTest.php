@@ -344,9 +344,6 @@ class ListPagesHttpTest extends DolibarrPageTestCase
         ]);
 
         $this->assertTrue(self::rowExists('smartauth_push_logs', $kept), 'A push log that was not selected was deleted');
-        if (strpos($page['body'], 'value="predelete"') === false && self::rowExists('smartauth_push_logs', $deleted)) {
-            $this->markTestIncomplete('BUG: push_logs_list.php gates delete on smartauth->delete, a permission the module never declares, so even an admin cannot purge');
-        }
         $this->assertStringContainsString('value="predelete"', $page['body'], 'Delete must be offered to an admin');
         $this->assertFalse(self::rowExists('smartauth_push_logs', $deleted), 'The selected push log must be deleted');
     }
