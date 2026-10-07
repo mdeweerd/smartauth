@@ -98,3 +98,35 @@ function smartauth_oauth_get_available_grants()
 		'client_credentials' => $langs->trans('GrantClientCredentials'),
 	);
 }
+
+/**
+ * Fill an OAuth client from the fields of the client card form, shared by the
+ * create and update actions (is_confidential is only set at creation).
+ *
+ * @param SmartAuthOAuthClient $object Client to fill
+ * @return string[] Redirect URIs read from the form, one per line
+ */
+function smartauth_oauth_client_fill_from_post($object)
+{
+	$object->name = GETPOST('name', 'alphanohtml');
+	$object->description = GETPOST('description', 'restricthtml');
+	$object->require_pkce = GETPOST('require_pkce', 'int') ? 1 : 0;
+	$object->access_token_lifetime = (int) GETPOST('access_token_lifetime', 'int');
+	$object->refresh_token_lifetime = (int) GETPOST('refresh_token_lifetime', 'int');
+
+	// Redirect URIs - one per line
+	$redirectUris = array_filter(array_map('trim', explode("\n", GETPOST('redirect_uris', 'restricthtml'))));
+	$object->setRedirectUrisArray($redirectUris);
+
+	$scopes = GETPOST('allowed_scopes', 'array');
+	$object->setAllowedScopesArray(empty($scopes) ? array() : $scopes);
+
+	$grants = GETPOST('allowed_grants', 'array');
+	$object->setAllowedGrantsArray(empty($grants) ? array('authorization_code', 'refresh_token') : $grants);
+
+	// Service user for client_credentials
+	$fk_service_user = (int) GETPOST('fk_service_user', 'int');
+	$object->fk_service_user = $fk_service_user > 0 ? $fk_service_user : null;
+
+	return $redirectUris;
+}

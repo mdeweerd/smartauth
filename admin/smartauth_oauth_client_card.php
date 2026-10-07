@@ -77,9 +77,24 @@ $ref = GETPOST('ref', 'alpha');
 // Initialize object
 $object = new SmartAuthOAuthClient($db);
 
-// Load object if id provided
+// Load object if id provided: unknown id or client of another entity = refused
 if ($id > 0) {
-	$object->fetch($id);
+	if ($object->fetch($id) <= 0) {
+		dol_syslog('[SmartAuth] oauth client card: client '.$id.' not found: '.$object->error, LOG_WARNING);
+		accessforbidden($langs->trans('ErrorRecordNotFound'));
+	}
+	if (!in_array((int) $object->entity, array_map('intval', explode(',', getEntity('smartauthoauthclient'))), true)) {
+		dol_syslog('[SmartAuth] oauth client card: client '.$id.' of entity '.((int) $object->entity).' refused', LOG_WARNING);
+		accessforbidden($langs->trans('ErrorRecordNotFound'));
+	}
+}
+
+// backtopage must stay on this site: a crafted absolute URL turned the
+// Cancel button into an open redirect.
+dol_include_once('/smartauth/api/OAuth2/RedirectTarget.php');
+if ($backtopage !== '' && !\SmartAuth\Api\OAuth2\RedirectTarget::isLocalPath($backtopage)) {
+	dol_syslog('[SmartAuth] oauth client card: backtopage outside the site ignored', LOG_WARNING);
+	$backtopage = '';
 }
 
 // Store generated secret in session for display after creation
@@ -110,35 +125,8 @@ if ($cancel) {
 if ($action == 'add') {
 	$error = 0;
 
-	$object->name = GETPOST('name', 'alphanohtml');
-	$object->description = GETPOST('description', 'restricthtml');
 	$object->is_confidential = GETPOST('is_confidential', 'int') ? 1 : 0;
-	$object->require_pkce = GETPOST('require_pkce', 'int') ? 1 : 0;
-	$object->access_token_lifetime = (int) GETPOST('access_token_lifetime', 'int');
-	$object->refresh_token_lifetime = (int) GETPOST('refresh_token_lifetime', 'int');
-
-	// Redirect URIs - one per line
-	$redirectUrisRaw = GETPOST('redirect_uris', 'restricthtml');
-	$redirectUris = array_filter(array_map('trim', explode("\n", $redirectUrisRaw)));
-	$object->setRedirectUrisArray($redirectUris);
-
-	// Scopes
-	$scopes = GETPOST('allowed_scopes', 'array');
-	if (empty($scopes)) {
-		$scopes = array();
-	}
-	$object->setAllowedScopesArray($scopes);
-
-	// Grants
-	$grants = GETPOST('allowed_grants', 'array');
-	if (empty($grants)) {
-		$grants = array('authorization_code', 'refresh_token');
-	}
-	$object->setAllowedGrantsArray($grants);
-
-	// Service user for client_credentials
-	$fk_service_user = (int) GETPOST('fk_service_user', 'int');
-	$object->fk_service_user = $fk_service_user > 0 ? $fk_service_user : null;
+	$redirectUris = smartauth_oauth_client_fill_from_post($object);
 
 	// Generate ref from name
 	$object->ref = dol_sanitizeFileName(strtoupper(substr(preg_replace('/[^a-zA-Z0-9]/', '', $object->name), 0, 20))) . '-' . dol_print_date(dol_now(), '%Y%m%d%H%M%S');
@@ -197,34 +185,7 @@ if ($action == 'update' && $id > 0) {
 
 	$object->fetch($id);
 
-	$object->name = GETPOST('name', 'alphanohtml');
-	$object->description = GETPOST('description', 'restricthtml');
-	$object->require_pkce = GETPOST('require_pkce', 'int') ? 1 : 0;
-	$object->access_token_lifetime = (int) GETPOST('access_token_lifetime', 'int');
-	$object->refresh_token_lifetime = (int) GETPOST('refresh_token_lifetime', 'int');
-
-	// Redirect URIs
-	$redirectUrisRaw = GETPOST('redirect_uris', 'restricthtml');
-	$redirectUris = array_filter(array_map('trim', explode("\n", $redirectUrisRaw)));
-	$object->setRedirectUrisArray($redirectUris);
-
-	// Scopes
-	$scopes = GETPOST('allowed_scopes', 'array');
-	if (empty($scopes)) {
-		$scopes = array();
-	}
-	$object->setAllowedScopesArray($scopes);
-
-	// Grants
-	$grants = GETPOST('allowed_grants', 'array');
-	if (empty($grants)) {
-		$grants = array('authorization_code', 'refresh_token');
-	}
-	$object->setAllowedGrantsArray($grants);
-
-	// Service user for client_credentials
-	$fk_service_user = (int) GETPOST('fk_service_user', 'int');
-	$object->fk_service_user = $fk_service_user > 0 ? $fk_service_user : null;
+	$redirectUris = smartauth_oauth_client_fill_from_post($object);
 
 	// Validation
 	if (empty($object->name)) {
@@ -395,9 +356,9 @@ if ($action == 'create') {
 	}
 	foreach ($availableScopes as $scope => $label) {
 		$checked = in_array($scope, $selectedScopes) ? ' checked' : '';
-		print '<input type="checkbox" name="allowed_scopes[]" id="scope_' . $scope . '" value="' . $scope . '"' . $checked . '>';
-		print ' <label for="scope_' . $scope . '">' . $scope . '</label>';
-		print ' <span class="opacitymedium small">(' . $label . ')</span><br>';
+		print '<input type="checkbox" name="allowed_scopes[]" id="scope_' . dol_escape_htmltag($scope) . '" value="' . dol_escape_htmltag($scope) . '"' . $checked . '>';
+		print ' <label for="scope_' . dol_escape_htmltag($scope) . '">' . dol_escape_htmltag($scope) . '</label>';
+		print ' <span class="opacitymedium small">(' . dol_escape_htmltag($label) . ')</span><br>';
 	}
 	print '</td></tr>';
 
@@ -512,9 +473,9 @@ if ($action == 'edit' && $object->id > 0) {
 	$selectedScopes = $object->getAllowedScopesArray();
 	foreach ($availableScopes as $scope => $label) {
 		$checked = in_array($scope, $selectedScopes) ? ' checked' : '';
-		print '<input type="checkbox" name="allowed_scopes[]" id="scope_' . $scope . '" value="' . $scope . '"' . $checked . '>';
-		print ' <label for="scope_' . $scope . '">' . $scope . '</label>';
-		print ' <span class="opacitymedium small">(' . $label . ')</span><br>';
+		print '<input type="checkbox" name="allowed_scopes[]" id="scope_' . dol_escape_htmltag($scope) . '" value="' . dol_escape_htmltag($scope) . '"' . $checked . '>';
+		print ' <label for="scope_' . dol_escape_htmltag($scope) . '">' . dol_escape_htmltag($scope) . '</label>';
+		print ' <span class="opacitymedium small">(' . dol_escape_htmltag($label) . ')</span><br>';
 	}
 	print '</td></tr>';
 
@@ -569,7 +530,7 @@ if ($action == 'edit' && $object->id > 0) {
 }
 
 // View mode
-if ($object->id > 0 && empty($action) || ($action != 'edit' && $action != 'create')) {
+if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'create'))) {
 	// Confirmation dialogs
 	if ($action == 'delete') {
 		print $form->formconfirm(

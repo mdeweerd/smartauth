@@ -473,6 +473,48 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertNull(self::constValue('MAIN_MODULE_GEOIPMAXMIND'), 'A cross-site GET enabled GeoIP');
     }
 
+    public function testOAuthClientCardCancelDoesNotRedirectOutside(): void
+    {
+        $response = $this->get('/custom/smartauth/admin/smartauth_oauth_client_card.php?action=create&cancel=1&backtopage=' . rawurlencode('https://evil.example/phish'));
+
+        $this->assertStringNotContainsString('evil.example', (string) $response['location'], 'backtopage redirects to another site');
+    }
+
+    public function testOAuthClientCardOfAnUnknownIdIsNotRendered(): void
+    {
+        $body = $this->get('/custom/smartauth/admin/smartauth_oauth_client_card.php?id=999999')['body'];
+
+        $this->assertTrue(strpos($body, 'Access denied') !== false || strpos($body, 'Record not found') !== false, 'An unknown client id renders an empty card');
+    }
+
+    public function testOAuthClientCardUpdatesAClient(): void
+    {
+        $pdo = self::pdo();
+        $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
+            . " is_confidential, require_pkce, access_token_lifetime, refresh_token_lifetime, status, datec, entity)"
+            . " VALUES ('PROBE-UPD', 'probe-update-client', 'Before update', '[\"https://app.example/cb\"]', '[\"openid\"]',"
+            . " '[\"authorization_code\"]', 1, 0, 3600, 2592000, 1, '2026-01-01 00:00:00', 1)");
+        $clientPk = (int) $pdo->lastInsertId();
+        $page = '/custom/smartauth/admin/smartauth_oauth_client_card.php?id=' . $clientPk;
+
+        self::request('POST', $page, array(
+            'token' => self::csrfTokenOf(null, $page . '&action=edit'),
+            'action' => 'update',
+            'id' => (string) $clientPk,
+            'name' => 'After update',
+            'redirect_uris' => "https://app.example/cb\nhttps://app.example/cb2",
+            'allowed_scopes' => array('openid', 'email'),
+            'access_token_lifetime' => '1800',
+            'refresh_token_lifetime' => '86400',
+        ));
+
+        $row = $pdo->query("SELECT name, redirect_uris, allowed_scopes, access_token_lifetime FROM llx_smartauth_oauth_clients WHERE rowid = " . $clientPk)->fetch(\PDO::FETCH_ASSOC);
+        $this->assertSame('After update', $row['name']);
+        $this->assertSame(array('https://app.example/cb', 'https://app.example/cb2'), array_values(json_decode($row['redirect_uris'], true)));
+        $this->assertSame(array('openid', 'email'), json_decode($row['allowed_scopes'], true));
+        $this->assertSame(1800, (int) $row['access_token_lifetime']);
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

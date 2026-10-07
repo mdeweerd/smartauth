@@ -471,7 +471,7 @@ abstract class DolibarrPageTestCase extends TestCase
      * makes these page requests authenticated).
      *
      * @param array<string,string> $postFields
-     * @return array{status:int, body:string}
+     * @return array{status:int, body:string, location:?string}
      */
     protected static function request(string $method, string $path, array $postFields = [], bool $followRedirects = false, ?string $cookieJar = null): array
     {
@@ -487,13 +487,21 @@ abstract class DolibarrPageTestCase extends TestCase
             curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($postFields));
         }
 
+        $location = null;
+        curl_setopt($ch, CURLOPT_HEADERFUNCTION, static function ($handle, $line) use (&$location) {
+            if (stripos($line, 'Location:') === 0) {
+                $location = trim(substr($line, 9));
+            }
+            return strlen($line);
+        });
+
         $body = curl_exec($ch);
         if ($body === false) {
             throw new \RuntimeException('HTTP request failed: ' . curl_error($ch));
         }
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-        return ['status' => $status, 'body' => (string) $body];
+        return ['status' => $status, 'body' => (string) $body, 'location' => $location];
     }
 
     /**
