@@ -27,8 +27,6 @@ require_once DOL_DOCUMENT_ROOT . '/ticket/class/cticketcategory.class.php';
  */
 class dmCticketcategory extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'CTicketCategory';

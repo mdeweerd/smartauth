@@ -28,7 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/contrat/class/contrat.class.php';
  */
 class dmContract extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

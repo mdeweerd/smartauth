@@ -27,8 +27,6 @@ require_once DOL_DOCUMENT_ROOT . '/core/class/cunits.class.php';
  */
 class dmCunits extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'CUnits';

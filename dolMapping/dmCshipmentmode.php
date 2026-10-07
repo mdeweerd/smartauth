@@ -25,8 +25,6 @@ namespace SmartAuth\DolibarrMapping;
  */
 class dmCshipmentmode extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 

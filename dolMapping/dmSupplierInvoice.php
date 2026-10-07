@@ -28,7 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/fourn/class/fournisseur.facture.class.php';
  */
 class dmSupplierInvoice extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

@@ -28,7 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/comm/propal/class/propal.class.php';
  */
 class dmProposal extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

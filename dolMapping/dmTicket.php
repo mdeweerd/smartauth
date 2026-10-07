@@ -90,8 +90,6 @@ require_once DOL_DOCUMENT_ROOT . '/ticket/class/ticket.class.php';
  */
 class dmTicket extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Ticket';

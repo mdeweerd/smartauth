@@ -27,7 +27,6 @@ require_once DOL_DOCUMENT_ROOT . '/expensereport/class/expensereport.class.php';
  */
 class dmExpenseReport extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

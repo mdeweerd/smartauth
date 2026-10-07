@@ -28,8 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/societe/class/societe.class.php';
  */
 class dmThirdparty extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Societe';

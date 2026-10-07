@@ -38,8 +38,6 @@ require_once DOL_DOCUMENT_ROOT . '/product/stock/class/mouvementstock.class.php'
  */
 class dmStockMovement extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'MouvementStock';

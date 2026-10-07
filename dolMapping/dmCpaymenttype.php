@@ -26,8 +26,6 @@ namespace SmartAuth\DolibarrMapping;
  */
 class dmCpaymenttype extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 

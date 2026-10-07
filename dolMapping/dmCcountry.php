@@ -25,8 +25,6 @@ require_once DOL_DOCUMENT_ROOT . '/core/class/ccountry.class.php';
 
 class dmCcountry extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'Ccountry';

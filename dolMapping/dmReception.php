@@ -29,7 +29,6 @@ require_once DOL_DOCUMENT_ROOT . '/fourn/class/fournisseur.commande.dispatch.cla
  */
 class dmReception extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

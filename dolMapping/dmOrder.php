@@ -28,7 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/commande/class/commande.class.php';
  */
 class dmOrder extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

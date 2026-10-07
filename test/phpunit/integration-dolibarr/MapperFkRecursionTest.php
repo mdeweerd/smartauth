@@ -101,19 +101,19 @@ class MapperFkRecursionTest extends DolibarrRealTestCase
     /**
      * PHP 8.2 deprecates direct access to a trait's static property;
      * the property must be reached via a class that uses the trait
-     * (here, dmThirdparty). PHP 8.1+ also makes private members
+     * (dmBase, the only one composing it). PHP 8.1+ also makes private members
      * reflection-accessible without setAccessible().
      */
     private function forceRecursionDepth(int $value): void
     {
-        $prop = (new \ReflectionClass(dmThirdparty::class))
+        $prop = (new \ReflectionClass(\SmartAuth\DolibarrMapping\dmBase::class))
             ->getProperty('fkRecursionDepth');
         $prop->setValue(null, $value);
     }
 
     private function readRecursionDepth(): int
     {
-        $prop = (new \ReflectionClass(dmThirdparty::class))
+        $prop = (new \ReflectionClass(\SmartAuth\DolibarrMapping\dmBase::class))
             ->getProperty('fkRecursionDepth');
         return (int) $prop->getValue();
     }

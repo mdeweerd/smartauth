@@ -28,9 +28,9 @@ abstract class dmBase
     // mapper that overrides the method (eg Dolipocket adding FK-label
     // post-processing) - without it PHP raises
     // "Call to undefined method dmBase::exportMappedData()".
-    // Concrete mappers still `use dmTrait;` too; re-applying the same trait
-    // in a subclass whose parent already uses it is legal (identical
-    // defaults/visibility, no collision) and left untouched on purpose.
+    // Concrete mappers must NOT `use dmTrait;` again: each composition gets
+    // its own copy of the trait's private state, so the child would fill
+    // one listOfForeignKeys while the methods of this class read another.
     use dmTrait;
 
     /** @var string 'object' for a business object, 'dict' for a dictionary */

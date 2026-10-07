@@ -27,7 +27,6 @@ require_once DOL_DOCUMENT_ROOT . '/mrp/class/mo.class.php';
  */
 class dmMo extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

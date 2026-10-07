@@ -25,8 +25,6 @@ namespace SmartAuth\DolibarrMapping;
  */
 class dmCavailability extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 

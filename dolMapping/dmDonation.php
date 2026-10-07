@@ -28,8 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/don/class/don.class.php';
  */
 class dmDonation extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Don';

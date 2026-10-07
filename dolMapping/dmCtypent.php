@@ -27,8 +27,6 @@ require_once DOL_DOCUMENT_ROOT . '/core/class/ctypent.class.php';
  */
 class dmCtypent extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'Ctypent';

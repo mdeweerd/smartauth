@@ -33,8 +33,6 @@ require_once DOL_DOCUMENT_ROOT . '/societe/class/companybankaccount.class.php';
  */
 class dmCompanyBankAccount extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'CompanyBankAccount';

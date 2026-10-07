@@ -27,7 +27,6 @@ require_once DOL_DOCUMENT_ROOT . '/supplier_proposal/class/supplier_proposal.cla
  */
 class dmSupplierProposal extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

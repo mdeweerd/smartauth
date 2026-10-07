@@ -25,8 +25,6 @@ namespace SmartAuth\DolibarrMapping;
  */
 class dmCtypecontact extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 

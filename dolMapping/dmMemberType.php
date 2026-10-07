@@ -28,8 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/adherents/class/adherent_type.class.php';
  */
 class dmMemberType extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'AdherentType';

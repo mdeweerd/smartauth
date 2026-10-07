@@ -24,8 +24,6 @@ require_once DOL_DOCUMENT_ROOT . '/contact/class/contact.class.php';
 
 class dmContact extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Contact';

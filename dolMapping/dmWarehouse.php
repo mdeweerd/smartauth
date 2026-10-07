@@ -28,8 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/product/stock/class/entrepot.class.php';
  */
 class dmWarehouse extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Entrepot';

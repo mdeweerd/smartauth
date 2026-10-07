@@ -27,8 +27,6 @@ require_once DOL_DOCUMENT_ROOT . '/compta/facture/class/paymentterm.class.php';
  */
 class dmCpaymentterm extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'PaymentTerm';

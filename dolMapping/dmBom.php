@@ -27,7 +27,6 @@ require_once DOL_DOCUMENT_ROOT . '/bom/class/bom.class.php';
  */
 class dmBom extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

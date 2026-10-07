@@ -31,8 +31,6 @@ require_once DOL_DOCUMENT_ROOT . '/compta/bank/class/account.class.php';
  */
 class dmBankAccount extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Account';

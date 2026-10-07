@@ -24,8 +24,6 @@ require_once DOL_DOCUMENT_ROOT . '/product/class/product.class.php';
 
 class dmProduct extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Product';

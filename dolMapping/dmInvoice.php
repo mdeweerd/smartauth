@@ -28,7 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/compta/facture/class/facture.class.php';
  */
 class dmInvoice extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

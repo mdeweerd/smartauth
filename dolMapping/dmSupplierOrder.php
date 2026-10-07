@@ -28,7 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/fourn/class/fournisseur.commande.class.php';
  */
 class dmSupplierOrder extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

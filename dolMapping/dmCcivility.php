@@ -24,8 +24,6 @@ require_once DOL_DOCUMENT_ROOT . '/core/class/cgenericdic.class.php';
 
 class dmCcivility extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "dict";
 	protected $dolibarrClassName = 'CGenericDic';

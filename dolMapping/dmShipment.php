@@ -28,7 +28,6 @@ require_once DOL_DOCUMENT_ROOT . '/expedition/class/expedition.class.php';
  */
 class dmShipment extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

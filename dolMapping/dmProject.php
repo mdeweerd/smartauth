@@ -55,8 +55,6 @@ require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
  */
 class dmProject extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'Project';

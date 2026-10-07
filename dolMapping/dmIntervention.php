@@ -50,7 +50,6 @@ require_once DOL_DOCUMENT_ROOT . '/fichinter/class/fichinter.class.php';
  */
 class dmIntervention extends dmBase
 {
-	use dmTrait;
 	use dmLinesTrait;
 
 	/** @var string */

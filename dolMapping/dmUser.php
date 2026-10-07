@@ -24,8 +24,6 @@ require_once DOL_DOCUMENT_ROOT . '/user/class/user.class.php';
 
 class dmUser extends dmBase
 {
-	use dmTrait;
-
 	/** @var string */
 	protected $type = "object";
 	protected $dolibarrClassName = 'User';
