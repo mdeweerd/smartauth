@@ -1141,6 +1141,31 @@ class RouteController
 	}
 
 	/**
+	 * @var bool Whether the response of the current request is already in llx_smartauth_logs
+	 */
+	private static $requestLogged = false;
+
+	/**
+	 * Whether insertLogs() already recorded the current request.
+	 *
+	 * @return bool
+	 */
+	public static function hasLoggedRequest()
+	{
+		return self::$requestLogged;
+	}
+
+	/**
+	 * Forget that the current request was logged (long-running callers, tests).
+	 *
+	 * @return void
+	 */
+	public static function resetRequestLog()
+	{
+		self::$requestLogged = false;
+	}
+
+	/**
 	 * Insert API request log entry into database
 	 *
 	 * Logs include:
@@ -1166,6 +1191,10 @@ class RouteController
 	public static function insertLogs($keyid, $status, $message = "", $entity = 0, $element = "")
 	{
 		global $db, $smartAuthAppID;
+
+		// One request answers once: json_reply() relies on this flag not to log
+		// the same response a second time.
+		self::$requestLogged = true;
 
 		// Check if logging is enabled
 		if (getDolGlobalString('SMARTAUTH_COLLECT_LOGS') == '') {

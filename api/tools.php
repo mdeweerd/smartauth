@@ -51,13 +51,20 @@ function json_reply($message, $code)
 	dol_syslog("[SmartAuth] json_reply: HTTP $code from $caller at $origin -- message=" . $msgFlat,
 		((int) $code >= 400 ? LOG_WARNING : LOG_DEBUG));
 
-	// remove any string that could create an invalid JSON
-	// such as PHP Notice, Warning, logs...
+	// Remove any output that would corrupt the JSON (notices, warnings...):
+	// every open buffer is discarded. Under PHPUnit the buffers belong to the
+	// test runner, so only a fresh one is opened, as before.
+	if (!defined('PHPUNIT_RUNNING') || !PHPUNIT_RUNNING) {
+		while (ob_get_level() > 0) {
+			ob_end_clean();
+		}
+	}
 	ob_start();
 	ob_clean();
 
-	// $code is an int: substr() worked through a silent coercion.
-	if ($code >= 400 && $code < 500) {
+	// $code is an int: substr() worked through a silent coercion. A response
+	// the router already logged (with its token and entity) is not logged twice.
+	if ($code >= 400 && $code < 500 && !RouteController::hasLoggedRequest()) {
 		RouteController::insertLogs(null, $code, $message, null);
 	}
 
