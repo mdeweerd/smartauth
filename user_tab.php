@@ -1683,31 +1683,48 @@ function viewHistory(token_id) {
 	fetch('<?php echo $_SERVER['PHP_SELF']; ?>?id=<?php echo $id; ?>&action=viewhistory&token_id=' + token_id)
 		.then(response => response.json())
 		.then(data => {
-			var html = '<table class="noborder centpercent">';
-			html += '<tr class="liste_titre">';
-			html += '<th><?php echo dol_escape_js($langs->transnoentities("Time")); ?></th>';
-			html += '<th><?php echo dol_escape_js($langs->transnoentities("Method")); ?></th>';
-			html += '<th><?php echo dol_escape_js($langs->transnoentities("Endpoint")); ?></th>';
-			html += '<th><?php echo dol_escape_js($langs->trans("Status")); ?></th>';
-			html += '</tr>';
+			// Logged values (url, method) come from API requests and are
+			// attacker-controlled: build the cells with textContent only.
+			var table = document.createElement('table');
+			table.className = 'noborder centpercent';
+			var head = table.insertRow();
+			head.className = 'liste_titre';
+			['<?php echo dol_escape_js($langs->transnoentities("Time")); ?>',
+			 '<?php echo dol_escape_js($langs->transnoentities("Method")); ?>',
+			 '<?php echo dol_escape_js($langs->transnoentities("Endpoint")); ?>',
+			 '<?php echo dol_escape_js($langs->trans("Status")); ?>'].forEach(function(label) {
+				var th = document.createElement('th');
+				th.textContent = label;
+				head.appendChild(th);
+			});
 
 			if (data.length == 0) {
-				html += '<tr><td colspan="4" class="center opacitymedium"><?php echo dol_escape_js($langs->trans("NoHistory")); ?></td></tr>';
+				var emptyCell = table.insertRow().insertCell();
+				emptyCell.colSpan = 4;
+				emptyCell.className = 'center opacitymedium';
+				emptyCell.textContent = '<?php echo dol_escape_js($langs->trans("NoHistory")); ?>';
 			} else {
 				data.forEach(function(item) {
-					var statusColor = item.status >= 200 && item.status < 300 ? '#10b981' : '#ef4444';
-					var date = new Date(item.time * 1000);
-					html += '<tr class="oddeven">';
-					html += '<td>' + date.toLocaleString() + '</td>';
-					html += '<td><code>' + item.method + '</code></td>';
-					html += '<td style="font-size: 0.9em;">' + item.url + '</td>';
-					html += '<td style="color: ' + statusColor + '; font-weight: bold;">' + item.status + '</td>';
-					html += '</tr>';
+					var row = table.insertRow();
+					row.className = 'oddeven';
+					row.insertCell().textContent = new Date(item.time * 1000).toLocaleString();
+					var code = document.createElement('code');
+					code.textContent = String(item.method);
+					row.insertCell().appendChild(code);
+					var urlCell = row.insertCell();
+					urlCell.style.fontSize = '0.9em';
+					urlCell.textContent = String(item.url);
+					var statusCell = row.insertCell();
+					var status = parseInt(item.status, 10);
+					statusCell.style.color = status >= 200 && status < 300 ? '#10b981' : '#ef4444';
+					statusCell.style.fontWeight = 'bold';
+					statusCell.textContent = isNaN(status) ? '' : String(status);
 				});
 			}
 
-			html += '</table>';
-			document.getElementById('historyContent').innerHTML = html;
+			var content = document.getElementById('historyContent');
+			content.textContent = '';
+			content.appendChild(table);
 		})
 		.catch(error => {
 			document.getElementById('historyContent').innerHTML = '<span style="color: #ef4444;"><?php echo dol_escape_js($langs->transnoentities("ErrorLoadingHistory")); ?></span>';

@@ -202,4 +202,25 @@ class UserTabHttpTest extends DolibarrPageTestCase
         $this->assertSame(400, $response['status']);
         $this->assertSame(['error' => 'invalid_token_id'], json_decode($response['body'], true));
     }
+
+    /**
+     * The history modal renders logged values (url, method), which come from
+     * API requests and are attacker-controlled: they must never be
+     * concatenated into an HTML string, only assigned through textContent.
+     */
+    public function testHistoryModalDoesNotInjectLoggedValuesAsHtml(): void
+    {
+        $body = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID)['body'];
+
+        $start = strpos($body, 'function viewHistory(');
+        $this->assertNotFalse($start, 'The history modal script must be rendered');
+        $script = substr($body, $start, (int) strpos($body, '.catch(', $start) - $start);
+
+        $this->assertDoesNotMatchRegularExpression(
+            '/[\'"]\s*\+\s*item\.(url|method|status)|item\.(url|method|status)\s*\+\s*[\'"]/',
+            $script,
+            'A logged value is concatenated into HTML'
+        );
+        $this->assertStringContainsString('textContent = String(item.url)', $script);
+    }
 }
