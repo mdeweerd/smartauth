@@ -493,7 +493,13 @@ class TokenController
         }
 
         // Rotate refresh token (revoke old, create new)
-        $newRefreshToken = $this->tokenService->rotateRefreshToken($tokenRecord, $scopes);
+        try {
+            $newRefreshToken = $this->tokenService->rotateRefreshToken($tokenRecord, $scopes);
+        } catch (RefreshTokenReuseException $e) {
+            dol_syslog('[SmartAuth] TokenController: refresh token #' . (int) $tokenRecord->id . ' already rotated by a concurrent request', LOG_WARNING);
+            $this->sendError('invalid_grant', 'Refresh token already used', 400);
+            return;
+        }
 
         // Generate new access token
         $accessToken = $this->tokenService->createAccessToken(

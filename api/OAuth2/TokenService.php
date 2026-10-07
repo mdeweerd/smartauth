@@ -33,6 +33,7 @@ dol_include_once('/smartauth/class/smartauthoauthtoken.class.php');
 dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
 dol_include_once('/smartauth/api/JwtKeyHelper.php');
 dol_include_once('/smartauth/api/OAuth2/TokenSubject.php');
+dol_include_once('/smartauth/api/OAuth2/RefreshTokenReuseException.php');
 
 use SmartAuth\Api\JwtKeyHelper;
 
@@ -394,7 +395,7 @@ class TokenService
                 $this->db->rollback();
                 $inTx = false;
                 $this->revokeFamily($oldToken);
-                throw new \RuntimeException('Refresh token already used');
+                throw new RefreshTokenReuseException('Refresh token already used');
             }
 
             // Reflect the revoke locally so the rest of the codebase sees it

@@ -656,6 +656,36 @@ class TokenControllerTest extends OAuthTestCase
     }
 
     /**
+     * Two requests rotating the same refresh token: the loser of the race
+     * gets invalid_grant (RFC 6749 5.2), not a 500 server_error.
+     *
+     * The lost race is reproduced with a trigger that silently skips the
+     * revoking UPDATE of rotateRefreshToken(), as if another request had
+     * revoked the row first.
+     */
+    public function testRefreshTokenLostRotationRaceAnswersInvalidGrant(): void
+    {
+        $client = $this->createTestClientFromFixture('confidential');
+        $user = $this->createTestUser();
+        $refreshToken = $this->createRefreshToken($client, $user, ['openid', 'profile', 'offline_access']);
+
+        $this->db->query("CREATE TRIGGER smartauth_test_lost_race BEFORE UPDATE ON " . MAIN_DB_PREFIX . "smartauth_oauth_tokens"
+            . " WHEN OLD.rowid = " . (int) $refreshToken['token_id'] . " BEGIN SELECT RAISE(IGNORE); END");
+        try {
+            $response = $this->simulateTokenRequest(
+                ['grant_type' => 'refresh_token', 'refresh_token' => $refreshToken['token']],
+                $client->client_id,
+                'test-secret-confidential-12345'
+            );
+        } finally {
+            $this->db->query("DROP TRIGGER IF EXISTS smartauth_test_lost_race");
+        }
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertEquals('invalid_grant', $response->getErrorCode());
+    }
+
+    /**
      * Test refresh_token grant - scope reduction
      */
     public function testRefreshTokenScopeReduction(): void
