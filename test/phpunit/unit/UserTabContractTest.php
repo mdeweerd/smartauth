@@ -265,4 +265,14 @@ class UserTabContractTest extends TestCase
         }
         return (bool) preg_match('/^' . preg_quote($key, '/') . '=/m', $content);
     }
+
+    /**
+     * $caneditpassword was computed from a misspelt right ("passsword") and
+     * never read: dead code that looked like a permission check.
+     */
+    public function testNoDeadPasswordPermission(): void
+    {
+        $this->assertStringNotContainsString('passsword', self::$source);
+        $this->assertStringNotContainsString('$caneditpassword', self::$source);
+    }
 }
