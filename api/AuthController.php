@@ -395,6 +395,9 @@ class AuthController
 			'',
 			$next_refresh_count
 		);
+		if ($new_tokens === null) {
+			return [['error' => 'Token generation failed'], 500];
+		}
 
 		// Update token family stats with the accumulated count.
 		$this->_updateTokenFamily($family_id, $next_refresh_count);
@@ -638,6 +641,9 @@ class AuthController
 
 		// Generate BOTH tokens
 		$tokens = $this->_generateTokenPair('user', $tmpuser->id, $tmpuser->id, $login, $entity, $family_id, $device_id);
+		if ($tokens === null) {
+			return [['error' => 'Token generation failed'], 500];
+		}
 
 		// New-login alert (opt-in via SMARTAUTH_NEW_LOGIN_NOTIFY): if the
 		// IP or device is unknown for this user, fire an email so the
@@ -959,6 +965,9 @@ class AuthController
 
 			// Generate BOTH tokens
 			$tokens = $this->_generateTokenPair('user', $user->id, $user->id, $user->login, $payload['entity'], $family_id, $device_id, $new_uuid);
+			if ($tokens === null) {
+				return [['error' => 'Token generation failed'], 500];
+			}
 
 			$ret = [
 				'token' => $tokens['access_token'], // to be compatible with "old" process
@@ -1507,6 +1516,11 @@ class AuthController
 			$device_uuid,
 			$refresh_count
 		);
+
+		if ($access_token === null || $refresh_token === null) {
+			dol_syslog("[SmartAuth] _generateTokenPair: token generation failed for user_id=$user_id (access=" . ($access_token === null ? 'KO' : 'OK') . ", refresh=" . ($refresh_token === null ? 'KO' : 'OK') . ")", LOG_ERR);
+			return null;
+		}
 
 		return [
 			'access_token' => $access_token,
@@ -2554,6 +2568,9 @@ class AuthController
 			$device_id,
 			$device_uuid
 		);
+		if ($tokens === null) {
+			throw new \RuntimeException('Token generation failed for user ' . (int) $user->id);
+		}
 
 		// New-login alert. Same opt-in switch as the regular /login
 		// path; covers QR-pair issuance and any other server-side
