@@ -310,7 +310,7 @@ trait dmTrait
 		if ($this->parentClassNameForLines != "") {
 			$lines = new \stdClass();
 			$lines->type = "repeater";
-			$lines->label = $langs->trans($this->parentLabelForLines);
+			$lines->label = $langs->transnoentities($this->parentLabelForLines);
 			$lines->visible = ["create", "update", "read"];
 			$lines->config = new \stdClass();
 
@@ -692,7 +692,9 @@ trait dmTrait
 					}
 				}
 
-				if (!empty($obj->array_options[$doliside])) {
+				// Same rule as the native fields above: only null is skipped,
+				// an extrafield holding 0 or '' is a value.
+				if (isset($obj->array_options) && is_array($obj->array_options) && ($obj->array_options[$doliside] ?? null) !== null) {
 					$mapped->$appside = $this->exportExtrafieldData($doliside, $obj->array_options[$doliside]);
 					continue;
 				}
@@ -858,7 +860,7 @@ trait dmTrait
 				if (in_array($type, array('select', 'radio', 'checkbox'), true)) {
 					if (array_key_exists($objectid, $param['options'])) {
 						$label = $param['options'][$objectid];
-						return ($label === null || $label === '') ? $objectid : $langs->trans($label);
+						return ($label === null || $label === '') ? $objectid : $langs->transnoentities($label);
 					}
 					return $objectid;
 				}
@@ -1016,7 +1018,7 @@ trait dmTrait
 							// translate each part like Dolibarr's showOutputField
 							// does: dictionary tables (c_*) often store a lang key
 							// in their label column rather than plain text.
-							// $langs->trans() returns its input unchanged when no
+							// $langs->transnoentities() returns its input unchanged when no
 							// translation exists, so free-text labels (e.g. a
 							// company name from a non-dictionary sellist) are left
 							// intact.
@@ -1024,7 +1026,7 @@ trait dmTrait
 							foreach ($fields_label as $field_toshow) {
 								$field_toshow = trim($field_toshow);
 								if ($field_toshow !== '' && isset($obj->{$field_toshow})) {
-									$labelParts[] = $langs->trans($obj->{$field_toshow});
+									$labelParts[] = $langs->transnoentities($obj->{$field_toshow});
 								}
 							}
 							if (!empty($labelParts)) {
