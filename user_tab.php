@@ -1692,7 +1692,7 @@ function viewHistory(token_id) {
 			['<?php echo dol_escape_js($langs->transnoentities("Time")); ?>',
 			 '<?php echo dol_escape_js($langs->transnoentities("Method")); ?>',
 			 '<?php echo dol_escape_js($langs->transnoentities("Endpoint")); ?>',
-			 '<?php echo dol_escape_js($langs->trans("Status")); ?>'].forEach(function(label) {
+			 '<?php echo dol_escape_js($langs->transnoentities("Status")); ?>'].forEach(function(label) {
 				var th = document.createElement('th');
 				th.textContent = label;
 				head.appendChild(th);
@@ -1702,7 +1702,7 @@ function viewHistory(token_id) {
 				var emptyCell = table.insertRow().insertCell();
 				emptyCell.colSpan = 4;
 				emptyCell.className = 'center opacitymedium';
-				emptyCell.textContent = '<?php echo dol_escape_js($langs->trans("NoHistory")); ?>';
+				emptyCell.textContent = '<?php echo dol_escape_js($langs->transnoentities("NoHistory")); ?>';
 			} else {
 				data.forEach(function(item) {
 					var row = table.insertRow();
