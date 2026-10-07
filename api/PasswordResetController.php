@@ -32,6 +32,8 @@ dol_include_once('/smartauth/api/Account/EmailValidationToken.php');
 dol_include_once('/smartauth/api/PasswordPolicy.php');
 // Same reason: clearing the forced-change marker must not depend on autoload.
 dol_include_once('/smartauth/api/PasswordChangeFlag.php');
+// Same reason: the OAuth2 sessions of the subject are revoked on reset.
+dol_include_once('/smartauth/class/smartauthoauthtoken.class.php');
 
 use User;
 use SmartAuth\Api\RateLimiter;
@@ -784,8 +786,8 @@ class PasswordResetController
         }
 
         // OAuth2 tokens (llx_smartauth_oauth_tokens), subject-aware.
-        if (class_exists('\\SmartAuthOAuthToken')) {
-            \SmartAuthOAuthToken::revokeAllForSubject($db, $subject->getType(), $subjectId);
+        if (\SmartAuthOAuthToken::revokeAllForSubject($db, $subject->getType(), $subjectId) < 0) {
+            dol_syslog('[SmartAuth] PasswordResetController::revokeAllSubjectTokens - failed to revoke OAuth2 tokens: ' . $db->lasterror(), LOG_ERR);
         }
     }
 

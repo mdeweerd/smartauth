@@ -118,6 +118,11 @@ class MediumFindingsPoCTest extends DolibarrRealTestCase
         $this->assertStringContainsString('smartauth_auth', $body);
         // Subject-aware revocation (account/member carry fk_user = 0).
         $this->assertStringContainsString('SmartAuthOAuthToken::revokeAllForSubject', $body);
+        // Production has no composer classmap for class/: the class must be
+        // included explicitly, and the revocation must not be skipped when it
+        // is missing (it used to be, silently, behind a class_exists guard).
+        $this->assertStringContainsString("dol_include_once('/smartauth/class/smartauthoauthtoken.class.php')", $src);
+        $this->assertStringNotContainsString("class_exists('\\\\SmartAuthOAuthToken')", $body);
     }
 
     public function testM4_LogoutReadsJwtFamilyId(): void
