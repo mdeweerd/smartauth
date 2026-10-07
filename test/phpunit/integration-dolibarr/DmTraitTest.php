@@ -2285,6 +2285,29 @@ class DmTraitTest extends DolibarrRealTestCase
     }
 
     /**
+     * smartaudio_/smartvideo_/smartfile_/smartsignature_ extrafields are
+     * declared types without a fieldFilterValue* method: publishing one must
+     * not fatal the whole export.
+     */
+    public function testExportMappedDataSurvivesASmartTypeWithoutFilter(): void
+    {
+        $mapper = new class($this->db) extends TestDmTraitClass {
+            protected $listOfPublishedFields = [
+                'rowid' => 'id',
+                'options_smartaudio_note' => 'audio_note',
+            ];
+        };
+        require_once DOL_DOCUMENT_ROOT . '/societe/class/societe.class.php';
+        $obj = new \Societe($this->db);
+        $obj->id = 5;
+        $obj->array_options = ['options_smartaudio_note' => 'note.ogg'];
+
+        $mapped = $mapper->exposeExportMappedData($obj);
+
+        $this->assertSame('note.ogg', $mapped->audio_note ?? null);
+    }
+
+    /**
      * Test exportExtrafieldData with a static select list.
      *
      * For type=select (and radio), param['options'] maps value => label

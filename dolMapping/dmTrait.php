@@ -679,7 +679,14 @@ trait dmTrait
 					$verifType = substr($doliside, 8, strlen($ntype));
 					if ($verifType == $ntype) {
 						$user_function = "fieldFilterValue" . str_replace("_", "", ucfirst($ntype));
-						$mapped->$appside = call_user_func([$this, $user_function], $obj, $doliside);
+						if (is_callable([$this, $user_function])) {
+							$mapped->$appside = call_user_func([$this, $user_function], $obj, $doliside);
+						} else {
+							// Declared type (dmHelper::$smartNewObjectsTypes) without a
+							// dedicated filter yet: publish the stored value as is.
+							dol_syslog("[SmartAuth] exportMappedData: no $user_function() for $doliside, raw value published", LOG_DEBUG);
+							$mapped->$appside = $obj->array_options[$doliside] ?? null;
+						}
 						// dol_syslog("[SmartAuth] #### call $user_function for doliside=$doliside, appside=$appside returns " . json_encode($mapped->{$appside}));
 						continue 2;
 					}
