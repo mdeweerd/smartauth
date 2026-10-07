@@ -867,6 +867,10 @@ trait dmTrait
 						$res = dol_include_once($classpath);
 						if ($res && $classname && class_exists($classname)) {
 							$dolmappingclass = "SmartAuth\\DolibarrMapping\\dm" . $classname;
+							if (!class_exists($dolmappingclass)) {
+								dol_syslog("[SmartAuth] exportExtrafieldData: no mapper $dolmappingclass for link extrafield $name, returning raw value", LOG_WARNING);
+								return $objectid;
+							}
 							$tmpobject = new $classname($this->_db);
 							$mapobject = new $dolmappingclass();
 							$res = $tmpobject->fetch($objectid);
@@ -1085,6 +1089,10 @@ trait dmTrait
 			$res = dol_include_once($classpath);
 			if ($res && $classname && class_exists($classname)) {
 				$dolmappingclass = "SmartAuth\\DolibarrMapping\\dm" . $classname;
+				if (!class_exists($dolmappingclass)) {
+					dol_syslog("[SmartAuth] exportData: no mapper $dolmappingclass for foreign key $name, returning raw value", LOG_WARNING);
+					return $objectid;
+				}
 				$tmpobject = new $classname($this->_db);
 				$mapobject = new $dolmappingclass();
 				$res = $tmpobject->fetch($objectid);

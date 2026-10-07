@@ -2275,6 +2275,16 @@ class DmTraitTest extends DolibarrRealTestCase
     }
 
     /**
+     * A link extrafield to a class without a dm* mapper must not fatal.
+     */
+    public function testExportExtrafieldDataSurvivesALinkWithoutMapper(): void
+    {
+        $result = $this->exportWithExtrafield('link', 'Cregion:core/class/cregion.class.php', 1);
+
+        $this->assertSame(1, (int) $result, 'Without a mapper the raw id is returned');
+    }
+
+    /**
      * Test exportExtrafieldData with a static select list.
      *
      * For type=select (and radio), param['options'] maps value => label
