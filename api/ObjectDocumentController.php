@@ -181,7 +181,11 @@ class ObjectDocumentController
         // Optional filter by modification date
         $since = null;
         if (!empty($payload['since'])) {
-            $since = strtotime($payload['since']);
+            $since = is_string($payload['since']) ? strtotime($payload['since']) : false;
+            if ($since === false) {
+                dol_syslog("[SmartAuth] ObjectDocumentController::index - Invalid since parameter", LOG_WARNING);
+                return [['error' => 'Invalid since parameter'], 400];
+            }
         }
 
         // List files recursively
@@ -282,11 +286,6 @@ class ObjectDocumentController
 
         $fullPathEncoded = $resolved['full_path_encoded'];
         $filename = $resolved['filename'];
-
-        // Check it's a file, not a directory
-        if (!is_file($fullPathEncoded)) {
-            return [['error' => 'Not a file'], 400];
-        }
 
         $mimeType = dol_mimetype($filename);
         $filesize = filesize($fullPathEncoded);
@@ -407,6 +406,10 @@ class ObjectDocumentController
                 dol_syslog("[SmartAuth] ObjectDocumentController::$caller - File from ecm not found on disk: $fullPath", LOG_WARNING);
                 return ['error' => 'File not found', 'status' => 404];
             }
+            if (!is_file($fullPathEncoded)) {
+                dol_syslog("[SmartAuth] ObjectDocumentController::$caller - Not a file: $fullPath", LOG_WARNING);
+                return ['error' => 'Not a file', 'status' => 400];
+            }
 
             $filename = $resolved['filename'];
             $filename = preg_replace('/\.noexe$/i', '', $filename);
@@ -470,6 +473,10 @@ class ObjectDocumentController
         if ($docDirReal === false || $fullReal === false || strpos($fullReal . '/', $docDirReal . '/') !== 0) {
             dol_syslog("[SmartAuth] ObjectDocumentController::$caller - Path escapes docDir: " . $fullPath, LOG_WARNING);
             return ['error' => 'Invalid path', 'status' => 400];
+        }
+        if (!is_file($fullPathEncoded)) {
+            dol_syslog("[SmartAuth] ObjectDocumentController::$caller - Not a file: $fullPath", LOG_WARNING);
+            return ['error' => 'Not a file', 'status' => 400];
         }
 
         $accessCache = array();
@@ -781,10 +788,33 @@ class ObjectDocumentController
     }
 
     /**
+     * Give an ecm_files row a new share hash.
+     *
+     * @param int $ecmId ecm_files rowid
+     * @return string The saved hash, '' when it could not be saved
+     */
+    private function saveShareHash($ecmId)
+    {
+        global $db;
+
+        $share = getRandomPassword(true);
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "ecm_files";
+        $sql .= " SET share = '" . $db->escape($share) . "'";
+        $sql .= " WHERE rowid = " . (int) $ecmId;
+        if (!$db->query($sql)) {
+            dol_syslog("[SmartAuth] ObjectDocumentController::saveShareHash - Failed to save share hash for ecm_files id=" . (int) $ecmId . ": " . $db->lasterror(), LOG_ERR);
+            return '';
+        }
+        return $share;
+    }
+
+    /**
      * Find or create an ecm_files entry for a document file.
      *
      * If the file already has an ecm_files record, returns its data.
-     * Otherwise creates a new record with a share hash for download.
+     * Otherwise creates a new record with a share hash for download, as
+     * core completeFileArrayWithDatabaseInfo() indexes the files it lists:
+     * the share hash is what the download endpoint resolves.
      *
      * @param array $file File info from dol_dir_list
      * @param string $relativePath Path relative to object document directory
@@ -809,13 +839,8 @@ class ObjectDocumentController
             $entry = $ecmIndexed[$ecmKey];
             // Ensure share hash exists
             if (empty($entry['share'])) {
-                $share = getRandomPassword(true);
-                $sql = "UPDATE " . MAIN_DB_PREFIX . "ecm_files";
-                $sql .= " SET share = '" . $db->escape($share) . "'";
-                $sql .= " WHERE rowid = " . (int) $entry['ecm_id'];
-                $db->query($sql);
-                $entry['share'] = $share;
-                $ecmIndexed[$ecmKey]['share'] = $share;
+                $entry['share'] = $this->saveShareHash((int) $entry['ecm_id']);
+                $ecmIndexed[$ecmKey]['share'] = $entry['share'];
             }
             return $entry;
         }
@@ -831,15 +856,13 @@ class ObjectDocumentController
                 $sql .= " SET src_object_type = '" . $db->escape($object->table_element) . "'";
                 $sql .= ", src_object_id = " . (int) $object->id;
                 $sql .= " WHERE rowid = " . (int) $ecmFile->id;
-                $db->query($sql);
+                if (!$db->query($sql)) {
+                    dol_syslog("[SmartAuth] ObjectDocumentController::ensureEcmEntry - Failed to link ecm_files id=" . (int) $ecmFile->id . " to its object: " . $db->lasterror(), LOG_ERR);
+                }
             }
             // Ensure share hash exists
             if (empty($ecmFile->share)) {
-                $ecmFile->share = getRandomPassword(true);
-                $sql = "UPDATE " . MAIN_DB_PREFIX . "ecm_files";
-                $sql .= " SET share = '" . $db->escape($ecmFile->share) . "'";
-                $sql .= " WHERE rowid = " . (int) $ecmFile->id;
-                $db->query($sql);
+                $ecmFile->share = $this->saveShareHash((int) $ecmFile->id);
             }
             $entry = [
                 'ecm_id' => (int) $ecmFile->id,

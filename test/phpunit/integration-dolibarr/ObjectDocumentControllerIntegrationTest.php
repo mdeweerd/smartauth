@@ -759,4 +759,75 @@ class ObjectDocumentControllerIntegrationTest extends DolibarrRealTestCase
         $this->assertEquals('contract.txt', $result[0]['filename']);
         $this->assertEquals($content, base64_decode($result[0]['content']));
     }
+
+    // =========================================================================
+    // Input and storage robustness
+    // =========================================================================
+
+    public function testIndexRejectsANonStringSince(): void
+    {
+        $societe = $this->createTestSociete(['name' => 'SinceArrayCompany']);
+        $this->testDocDir = DOL_DATA_ROOT . '/societe/' . dol_sanitizeFileName($societe->name);
+        @mkdir($this->testDocDir, 0755, true);
+        file_put_contents($this->testDocDir . '/doc.pdf', 'x');
+
+        $result = $this->controller->index([
+            'type' => 'thirdparty',
+            'id' => $societe->id,
+            'user' => $this->testUser,
+            'since' => ['2026-01-01'],
+        ]);
+
+        $this->assertSame(400, $result[1]);
+    }
+
+    /**
+     * Both download modes stream the resolved path: a directory must be
+     * refused before, not handed to readfile().
+     */
+    public function testADirectoryIsNotResolvedAsADocument(): void
+    {
+        $societe = $this->createTestSociete(['name' => 'DirAsDocCompany']);
+        $this->testDocDir = DOL_DATA_ROOT . '/societe/' . dol_sanitizeFileName($societe->name);
+        @mkdir($this->testDocDir . '/sub', 0755, true);
+
+        $m = new \ReflectionMethod(ObjectDocumentController::class, 'resolveDocumentPath');
+        $m->setAccessible(true);
+        $resolved = $m->invoke($this->controller, [
+            'type' => 'thirdparty',
+            'id' => $societe->id,
+            'user' => $this->testUser,
+            'path' => 'sub',
+        ], 'downloadBinary');
+
+        $this->assertArrayHasKey('error', $resolved);
+        $this->assertSame(400, $resolved['status']);
+    }
+
+    /**
+     * A share hash that could not be saved must not be handed out: the
+     * client would get a link that never resolves.
+     */
+    public function testAShareHashThatCouldNotBeSavedIsNotReturned(): void
+    {
+        $societe = $this->createTestSociete(['name' => 'ShareUpdateFailCompany']);
+        $this->testDocDir = DOL_DATA_ROOT . '/societe/' . dol_sanitizeFileName($societe->name);
+        @mkdir($this->testDocDir, 0755, true);
+        file_put_contents($this->testDocDir . '/noshare.pdf', 'x');
+
+        $first = $this->controller->index(['type' => 'thirdparty', 'id' => $societe->id, 'user' => $this->testUser]);
+        $ecmId = (int) $first[0]['documents'][0]['ecm_id'];
+        $this->assertGreaterThan(0, $ecmId);
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "ecm_files SET share = NULL WHERE rowid = " . $ecmId);
+
+        $this->db->query("CREATE TRIGGER smartauth_test_ecm_noupdate BEFORE UPDATE ON " . MAIN_DB_PREFIX . "ecm_files BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+        try {
+            $result = $this->controller->index(['type' => 'thirdparty', 'id' => $societe->id, 'user' => $this->testUser]);
+        } finally {
+            $this->db->query("DROP TRIGGER IF EXISTS smartauth_test_ecm_noupdate");
+        }
+
+        $this->assertSame(200, $result[1]);
+        $this->assertSame('', $result[0]['documents'][0]['share']);
+    }
 }
