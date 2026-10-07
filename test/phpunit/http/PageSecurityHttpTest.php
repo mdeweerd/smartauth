@@ -265,6 +265,20 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertSame(1, $remaining, 'Purging the audit trail is reserved to admins');
     }
 
+    public function testPushLogsListDoesNotShowOtherEntity(): void
+    {
+        $pdo = self::pdo();
+        foreach ([1 => 'Probe push entity1', 2 => 'Probe push entity2'] as $entity => $title) {
+            $pdo->exec("INSERT INTO llx_smartauth_push_logs (subject_type, fk_user, entity, notification_title, success, date_creation)"
+                . " VALUES ('user', 1, " . $entity . ", " . $pdo->quote($title) . ", 1, '2026-01-01 00:00:00')");
+        }
+
+        $body = $this->get('/custom/smartauth/push_logs_list.php')['body'];
+
+        $this->assertTrue(strpos($body, 'Probe push entity1') !== false, 'The push logs of the entity must be listed');
+        $this->assertFalse(strpos($body, 'Probe push entity2') !== false, 'Push logs of entity 2 must not be listed in entity 1');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

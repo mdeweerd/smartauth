@@ -51,7 +51,7 @@ class SmartAuthPushLog extends CommonObject
 	/**
 	 * @var int  Does this object support multicompany module ?
 	 */
-	public $ismultientitymanaged = 0;
+	public $ismultientitymanaged = 1;
 
 	/**
 	 * @var int<0, 1>  Does object support extrafields ? 0=No, 1=Yes
