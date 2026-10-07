@@ -1,5 +1,6 @@
 include:
   - remote: 'https://inligit.fr/cap-rel/gitlab-caprel-settings/-/raw/master/dolibarr-common.yml'
+  - remote: 'https://inligit.fr/cap-rel/gitlab-caprel-settings/-/raw/master/dolibarr-dolinews.yml'
 
 variables:
   DOLIBARR_VERSION_PHP73: ""
@@ -160,45 +161,3 @@ test:lint:
 # submission job runs with an empty token. A token grants the right to submit,
 # never the right to publish: what this sends enters the review queue.
 # =============================================================================
-
-# Is the announcement file acceptable? No network, no token, so this also runs
-# on a merge request coming from a fork.
-annonce:verification:
-  tags:
-    - php-82
-  stage: test
-  rules:
-    - changes:
-        - docs/dolinews.md
-  cache: []
-  dependencies: []
-  script:
-    - |
-      php build/dolinews/publish-article.php "$ANNONCE" --check
-
-# On a version tag: submit the matching announcement.
-annonce:soumission:
-  tags:
-    - php-82
-  stage: annonce
-  rules:
-    - if: $CI_COMMIT_TAG
-  cache: []
-  dependencies: []
-  script:
-    - |
-      if [ ! -f "$ANNONCE" ]; then
-        echo "No $ANNONCE, nothing to announce for this version."
-        exit 0
-      fi
-      # The file is shared by every release, so it is always there: without this
-      # check, forgetting to rewrite it would resubmit the previous announcement
-      # under the new number, silently. Tag v1.3.0 -> 1.3.0.
-      ./build/check-annonce-version.sh "$ANNONCE" "${CI_COMMIT_TAG#v}" || exit 1
-      if [ -z "$DOLINEWS_API_TOKEN" ]; then
-        echo "ERROR: DOLINEWS_API_TOKEN is empty, the announcement was not submitted."
-        echo "       Check the CI/CD variable, and that this tag is protected if the variable is."
-        exit 1
-      fi
-      php build/dolinews/publish-article.php "$ANNONCE"
-

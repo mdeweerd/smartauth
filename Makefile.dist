@@ -83,8 +83,8 @@ phpstan:
 # outdated one must not reach the submission step.
 annonce-check:
 	@if [ -f "$(ANNONCE)" ]; then \
-		./build/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" && \
-		php build/dolinews/publish-article.php "$(ANNONCE)" --check; \
+		vendor/bin/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" && \
+		php vendor/bin/publish-article.php "$(ANNONCE)" --check; \
 	else \
 		echo "no $(ANNONCE), this version goes out without an announcement"; \
 	fi
@@ -96,14 +96,14 @@ annonce:
 		echo "no $(ANNONCE), nothing to announce for this version"; \
 		exit 0; \
 	fi; \
-	./build/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" || exit 1; \
+	vendor/bin/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" || exit 1; \
 	if [ -z "$$DOLINEWS_API_TOKEN" ]; then \
 		echo "ERROR: DOLINEWS_API_TOKEN is empty, the announcement was not submitted."; \
 		echo "       Create the token from your contributor account (Jetons d'API), then:"; \
 		echo "       export DOLINEWS_API_TOKEN=... && make annonce"; \
 		exit 1; \
 	fi; \
-	php build/dolinews/publish-article.php "$(ANNONCE)"
+	php vendor/bin/publish-article.php "$(ANNONCE)"
 
 apidoc:
 	# apidoc -i api/ -o ./documentation -c api/apidoc.json -f ".*.php"

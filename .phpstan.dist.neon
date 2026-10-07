@@ -226,11 +226,6 @@ parameters:
 			- mobile/*
 			- documentation/*
 			- docs/*
-			# Release tooling, never shipped (absent from the buildzip whitelist)
-			# and only ever run by the php-82 announcement jobs. It is written in
-			# PHP 8 (union types, str_contains, str_starts_with), so the php-74
-			# PHPStan job reports it against a floor that does not apply to it.
-			- build/dolinews/*
 			# obapi vendors mikecao/flight, whose test fixture declares an empty
 			# global "class User". It shadowed Dolibarr's and made every
 			# $user->fetch() look undefined. The Sabre and Restler copies are
