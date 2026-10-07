@@ -1112,18 +1112,19 @@ class RouteController
 			'buyer' => $buyer,
 		];
 
-		// Add OAuth2 context if present
-		if (!empty($oauthContext)) {
-			$payload['oauth_client_id'] = $oauthContext['client_id'] ?? null;
-			$payload['oauth_scopes'] = $oauthContext['scopes'] ?? [];
-			$payload['oauth_grant_type'] = $oauthContext['grant_type'] ?? null;
-		}
+		// OAuth2 context, always set (null/empty outside an 'oauth2' route) so the
+		// body can never provide it.
+		$payload['oauth_client_id'] = !empty($oauthContext) ? ($oauthContext['client_id'] ?? null) : null;
+		$payload['oauth_scopes'] = !empty($oauthContext) ? ($oauthContext['scopes'] ?? []) : [];
+		$payload['oauth_grant_type'] = !empty($oauthContext) ? ($oauthContext['grant_type'] ?? null) : null;
 
 		// Flatten data into payload for easier access. Body/query values must NOT
 		// override the auth-injected keys (user, user_id, entity, ...): that guard is a
 		// security property (a request body cannot impersonate another user_id).
+		// array_key_exists and not isset: an injected key worth null (public route)
+		// is still reserved.
 		foreach ($data as $key => $value) {
-			if (!isset($payload[$key])) { // Don't override main keys
+			if (!array_key_exists($key, $payload)) {
 				$payload[$key] = $value;
 			}
 		}
