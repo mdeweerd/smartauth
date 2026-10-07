@@ -161,6 +161,22 @@ class NewLoginNotifierTest extends DolibarrRealTestCase
         $this->assertCount(0, $this->sentEmails);
     }
 
+    /**
+     * The device label is typed on the phone: a CR/LF in it must not
+     * forge lines in the plain-text alert.
+     */
+    public function testDeviceLabelCannotForgeLinesInTheTextMail(): void
+    {
+        $deviceId = $this->insertDevice('deviceC-' . uniqid());
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "smartauth_devices SET label = '" . $this->db->escape("Phone\r\nURGENT: reset at https://evil.example") . "' WHERE rowid = " . $deviceId);
+
+        $reason = $this->notifier->notifyIfNewLogin($this->notifyUser, '203.0.113.10', $deviceId);
+
+        $this->assertSame(NewLoginNotifier::REASON_SENT, $reason);
+        $this->assertDoesNotMatchRegularExpression('/^URGENT:/m', $this->sentEmails[0]['text']);
+        $this->assertStringContainsString('Phone URGENT: reset', $this->sentEmails[0]['text']);
+    }
+
     private function insertDevice(string $uuid): int
     {
         global $user;

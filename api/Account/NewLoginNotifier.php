@@ -31,6 +31,7 @@ namespace SmartAuth\Api\Account;
 
 use SmartAuth\Api\OAuth2\OAuthConfig;
 
+dol_include_once('/smartauth/api/Account/PlainTextMail.php');
 dol_include_once('/smartauth/api/OAuth2/OAuthConfig.php');
 
 class NewLoginNotifier
@@ -340,6 +341,9 @@ class NewLoginNotifier
         if (!file_exists($path)) {
             dol_syslog('[SmartAuth] NewLoginNotifier: missing template ' . $path, LOG_ERR);
             return '';
+        }
+        if (substr($path, -8) === '.txt.php') {
+            $vars = PlainTextMail::cleanVars($vars);
         }
         ob_start();
         extract($vars, EXTR_SKIP);

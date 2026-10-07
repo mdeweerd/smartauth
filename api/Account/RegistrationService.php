@@ -35,6 +35,7 @@ use SmartAuth\Api\OAuth2\SubjectAuthenticator;
 // isStrongPassword() delegates to PasswordPolicy::validate(); production has no
 // composer autoload, so wire the class explicitly to avoid a "Class
 // PasswordPolicy not found" fatal on the self-registration path.
+dol_include_once('/smartauth/api/Account/PlainTextMail.php');
 dol_include_once('/smartauth/api/OAuth2/SubjectAuthenticator.php');
 dol_include_once('/smartauth/api/PasswordPolicy.php');
 
@@ -1189,6 +1190,9 @@ class RegistrationService
         if (!file_exists($path)) {
             dol_syslog('[SmartAuth] RegistrationService: missing email template: ' . $path, LOG_ERR);
             return '';
+        }
+        if (substr($path, -8) === '.txt.php') {
+            $vars = PlainTextMail::cleanVars($vars);
         }
         ob_start();
         extract($vars, EXTR_SKIP);

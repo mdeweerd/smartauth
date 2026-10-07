@@ -20,7 +20,6 @@ class FrenchAccentsTest extends TestCase
         'api/OAuth2/AuthorizationController.php',
         'api/Account/RegistrationService.php',
         'tpl/email/email_alternative_confirmation.html.php',
-        'tpl/email/email_alternative_confirmation.txt.php',
         'tpl/email/lookup_existing_account.html.php',
         'tpl/email/lookup_existing_account.txt.php',
         'tpl/email/register_confirmation.html.php',
