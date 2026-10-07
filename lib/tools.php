@@ -23,8 +23,9 @@
  */
 function parseDeviceInfo($userAgent)
 {
+    // 'icon' is a Dolibarr picto name, for img_picto()
     $device = [
-        'icon' => '💻',
+        'icon' => 'fa-desktop',
         'name' => 'Unknown Device',
         'os' => '',
         'browser' => ''
@@ -36,19 +37,19 @@ function parseDeviceInfo($userAgent)
 
     // Detect mobile devices
     if (preg_match('/iPhone/i', $userAgent)) {
-        $device['icon'] = '📱';
+        $device['icon'] = 'fa-mobile-alt';
         $device['name'] = 'iPhone';
         if (preg_match('/OS (\d+)_(\d+)/i', $userAgent, $matches)) {
             $device['os'] = 'iOS ' . $matches[1] . '.' . $matches[2];
         }
     } elseif (preg_match('/iPad/i', $userAgent)) {
-        $device['icon'] = '📱';
+        $device['icon'] = 'fa-mobile-alt';
         $device['name'] = 'iPad';
         if (preg_match('/OS (\d+)_(\d+)/i', $userAgent, $matches)) {
             $device['os'] = 'iOS ' . $matches[1] . '.' . $matches[2];
         }
     } elseif (preg_match('/Android/i', $userAgent)) {
-        $device['icon'] = '📱';
+        $device['icon'] = 'fa-mobile-alt';
         $device['name'] = 'Android';
         if (preg_match('/Android (\d+\.?\d*)/i', $userAgent, $matches)) {
             $device['os'] = 'Android ' . $matches[1];
@@ -69,7 +70,7 @@ function parseDeviceInfo($userAgent)
     // Detect OS for desktop
     if (empty($device['os'])) {
         if (preg_match('/Windows NT (\d+\.\d+)/i', $userAgent, $matches)) {
-            $device['icon'] = '💻';
+            $device['icon'] = 'fa-desktop';
             $versions = [
                 '10.0' => 'Windows 11/10',
                 '6.3' => 'Windows 8.1',
@@ -78,11 +79,11 @@ function parseDeviceInfo($userAgent)
             ];
             $device['os'] = $versions[$matches[1]] ?? 'Windows';
         } elseif (preg_match('/Mac OS X (\d+)[_\.](\d+)/i', $userAgent, $matches)) {
-            $device['icon'] = '💻';
+            $device['icon'] = 'fa-desktop';
             $device['name'] = 'Mac';
             $device['os'] = 'macOS ' . $matches[1] . '.' . $matches[2];
         } elseif (preg_match('/Linux/i', $userAgent)) {
-            $device['icon'] = '💻';
+            $device['icon'] = 'fa-desktop';
             $device['os'] = 'Linux';
         }
     }
@@ -115,12 +116,13 @@ function getCountryFromIP($ip)
     global $db;
 
     $country = [
-        'flag' => '🌐',
+        'flag' => img_picto('', 'fa-globe'),
         'code' => '',
         'name' => 'Unknown'
     ];
 
-    if (empty($ip) || $ip == '127.0.0.1' || preg_match('/^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./', $ip)) {
+    // Private and reserved ranges, IPv4 and IPv6 (::1, fc00::/7, fe80::/10...)
+    if (empty($ip) || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
         $country['name'] = 'Local Network';
         return $country;
     }
@@ -138,27 +140,18 @@ function getCountryFromIP($ip)
 }
 
 /**
- * Get country flag emoji from country code
+ * Get the flag picto of a country code
  *
  * @param string $countryCode ISO 2-letter country code
- * @return string Flag emoji
+ * @return string HTML of the flag picto
  */
 function getCountryFlag($countryCode)
 {
-    if (empty($countryCode) || strlen($countryCode) != 2) {
-        return '🌐';
+    if (empty($countryCode) || !preg_match('/^[a-zA-Z]{2}$/', $countryCode)) {
+        return img_picto('', 'fa-globe');
     }
 
-    $countryCode = strtoupper($countryCode);
-
-    // Convert country code to flag emoji
-    // Each letter is converted to Regional Indicator Symbol
-    $flag = '';
-    for ($i = 0; $i < 2; $i++) {
-        $flag .= mb_chr(0x1F1E6 + ord($countryCode[$i]) - ord('A'));
-    }
-
-    return $flag;
+    return picto_from_langcode(strtolower($countryCode).'_'.strtoupper($countryCode));
 }
 
 /**
@@ -204,8 +197,8 @@ function getTokenTypeBadge($type)
     global $langs;
 
     if ($type == 'refresh') {
-        return '<span class="badge badge-status4" style="background: #8b5cf6; color: white;">♻️ ' . $langs->trans("Refresh") . '</span>';
+        return '<span class="badge badge-status4" style="background: #8b5cf6; color: white;">' . img_picto('', 'fa-sync-alt') . ' ' . $langs->trans("Refresh") . '</span>';
     } else {
-        return '<span class="badge badge-status4" style="background: #3b82f6; color: white;">🔑 ' . $langs->trans("Access") . '</span>';
+        return '<span class="badge badge-status4" style="background: #3b82f6; color: white;">' . img_picto('', 'fa-key') . ' ' . $langs->trans("Access") . '</span>';
     }
 }

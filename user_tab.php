@@ -1125,10 +1125,10 @@ if ($object->id) {
 				// Special handling for specific fields
 				if ($key == 'rowid') {
 					print '<td class="' . $cssforfield . '">';
-					print dol_escape_htmltag($deviceInfo['icon']) . ' ';
+					print img_picto('', $deviceInfo['icon']) . ' ';
 					print '<strong>#' . $object->id . '</strong><br>';
 					if ($deviceLabel) {
-						print '<span style="color: #6366f1; font-weight: bold;">📝 ' . dol_escape_htmltag($deviceLabel) . '</span><br>';
+						print '<span style="color: #6366f1; font-weight: bold;">' . img_picto('', 'fa-pen') . ' ' . dol_escape_htmltag($deviceLabel) . '</span><br>';
 					}
 					// Parsed from the device label, which the mobile client writes.
 					print '<small style="color: #6b7280;">' . dol_escape_htmltag($deviceInfo['name']);
@@ -1162,7 +1162,7 @@ if ($object->id) {
 					print '<td class="center ' . $cssforfield . '">';
 					$days_left = floor(($db->jdate($obj->date_eol) - time()) / 86400);
 					if ($days_left < 0) {
-						print '<span style="color: #ef4444;">⚠️ ' . $langs->trans("Expired") . '</span>';
+						print '<span style="color: #ef4444;">' . img_picto('', 'warning') . ' ' . $langs->trans("Expired") . '</span>';
 					} elseif ($days_left < 7) {
 						print '<span style="color: #f59e0b;">⏰ ' . dol_print_date($db->jdate($obj->date_eol), 'day') . '</span>';
 						print '<br><small>(' . $days_left . ' ' . $langs->trans("days") . ')</small>';
