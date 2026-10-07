@@ -110,9 +110,32 @@ if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x'
 	$toselect = array();
 }
 
+/**
+ * Load the client $id into $object when it belongs to an entity this admin
+ * manages: fetch() reads by rowid only, the list itself is entity-scoped.
+ *
+ * @return bool
+ */
+$fetchManagedClient = function ($id) use ($object) {
+	if ($object->fetch((int) $id) <= 0) {
+		dol_syslog('smartauth_oauth_clients: client '.((int) $id).' not found', LOG_WARNING);
+		return false;
+	}
+	$entities = array_map('intval', explode(',', getEntity('smartauthoauthclient')));
+	if (!in_array((int) $object->entity, $entities, true)) {
+		dol_syslog('smartauth_oauth_clients: client '.((int) $id).' of entity '.((int) $object->entity).' refused', LOG_WARNING);
+		return false;
+	}
+	return true;
+};
+
+if (in_array($action, array('enable', 'disable', 'confirm_delete'), true) && !empty($id) && !$fetchManagedClient($id)) {
+	setEventMessages($langs->trans('ErrorRecordNotFound'), null, 'errors');
+	$action = '';
+}
+
 // Toggle status
 if ($action == 'enable' && !empty($id)) {
-	$object->fetch($id);
 	$object->status = SmartAuthOAuthClient::STATUS_ENABLED;
 	$result = $object->update($user);
 	if ($result > 0) {
@@ -124,7 +147,6 @@ if ($action == 'enable' && !empty($id)) {
 }
 
 if ($action == 'disable' && !empty($id)) {
-	$object->fetch($id);
 	$object->status = SmartAuthOAuthClient::STATUS_DISABLED;
 	$result = $object->update($user);
 	if ($result > 0) {
@@ -137,7 +159,6 @@ if ($action == 'disable' && !empty($id)) {
 
 // Delete with confirmation
 if ($action == 'confirm_delete' && $confirm == 'yes' && !empty($id)) {
-	$object->fetch($id);
 	$result = $object->delete($user);
 	if ($result > 0) {
 		setEventMessages($langs->trans('OAuthClientDeleted'), null, 'mesgs');
