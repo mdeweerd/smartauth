@@ -221,6 +221,50 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertSame(9, self::tokenStatus($own), 'The owner must not resurrect a revoked token');
     }
 
+    public function testLogsListRefusesUserWithoutReadRight(): void
+    {
+        $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/logs_list.php');
+
+        self::assertForbidden($response, 'The API logs must require smartauth->read');
+    }
+
+    public function testLogsListShowsAReaderTheLogsOfTheirTokensOnly(): void
+    {
+        self::seedLog(self::seedToken(self::$readerId), 1, '/probe-log-reader');
+        self::seedLog(self::seedToken(1), 1, '/probe-log-admin');
+
+        $body = self::requestAs(self::READER, 'GET', '/custom/smartauth/logs_list.php')['body'];
+
+        $this->assertTrue(strpos($body, '/probe-log-reader') !== false, 'A reader must see the logs of their own tokens');
+        $this->assertFalse(strpos($body, '/probe-log-admin') !== false, 'A reader must not see the logs of other users');
+    }
+
+    public function testLogsListDoesNotShowOtherEntity(): void
+    {
+        self::seedLog(self::seedToken(self::$otherEntityUserId, 2), 2, '/probe-log-entity2');
+        self::seedLog(self::seedToken(1), 1, '/probe-log-entity1');
+
+        $body = $this->get('/custom/smartauth/logs_list.php')['body'];
+
+        $this->assertTrue(strpos($body, '/probe-log-entity1') !== false, 'The admin must see the logs of the entity');
+        $this->assertFalse(strpos($body, '/probe-log-entity2') !== false, 'Logs of entity 2 must not be listed in entity 1');
+    }
+
+    public function testLogsListDeleteRefusedToNonAdmin(): void
+    {
+        $logId = self::seedLog(self::seedToken(self::$readerId), 1, '/probe-log-keep');
+
+        self::requestAs(self::READER, 'POST', '/custom/smartauth/logs_list.php', [
+            'action' => 'delete',
+            'confirm' => 'yes',
+            'toselect' => [$logId],
+            'token' => self::csrfTokenOf(self::READER, '/custom/smartauth/logs_list.php'),
+        ]);
+
+        $remaining = (int) self::pdo()->query("SELECT COUNT(*) FROM llx_smartauth_logs WHERE rowid = " . $logId)->fetchColumn();
+        $this->assertSame(1, $remaining, 'Purging the audit trail is reserved to admins');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

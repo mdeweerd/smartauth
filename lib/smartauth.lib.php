@@ -89,3 +89,36 @@ function smartauthAdminPrepareHead()
 
 	return $head;
 }
+
+/**
+ * SQL restriction of llx_smartauth_logs to the rows a user may read.
+ *
+ * A log row belongs to the token it points at (fk_key), hence to the entity of
+ * that token: llx_smartauth_logs.entity is nullable on old rows. A reader sees
+ * the logs of their own tokens; an admin those of every token of the visible
+ * entities. Rows written before authentication carry no token and no tenant:
+ * they belong to the whole instance and only the admins of the main entity see
+ * them.
+ *
+ * @param User   $user  User reading the logs
+ * @param string $alias Alias of llx_smartauth_logs in the query
+ * @return string SQL fragment starting with " AND "
+ */
+function smartauthLogsScopeSql($user, $alias = 't')
+{
+	global $conf;
+
+	$tokens = "SELECT rowid FROM ".MAIN_DB_PREFIX."smartauth_auth WHERE entity IN (".getEntity('auth').")";
+	if (empty($user->admin)) {
+		return " AND ".$alias.".fk_key IN (".$tokens." AND fk_authid = ".((int) $user->id).")";
+	}
+
+	$sql = " AND (".$alias.".fk_key IN (".$tokens.")";
+	if ((int) $conf->entity === 1) {
+		$sql .= " OR ((".$alias.".fk_key IS NULL OR ".$alias.".fk_key = 0)";
+		$sql .= " AND (".$alias.".entity IS NULL OR ".$alias.".entity IN (0, 1)))";
+	}
+	$sql .= ")";
+
+	return $sql;
+}

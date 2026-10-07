@@ -372,6 +372,22 @@ abstract class DolibarrPageTestCase extends TestCase
     }
 
     /**
+     * Insert a log line pointing at $tokenId.
+     *
+     * @return int rowid of the log line
+     */
+    protected static function seedLog(int $tokenId, int $entity, string $url): int
+    {
+        $pdo = self::pdo();
+        $pdo->exec("INSERT INTO llx_smartauth_logs"
+            . " (appuid, fk_key, entity, dol_element, ip, method, http_status, bytes_sent,"
+            . "  content_type, url_requested, fk_device_id)"
+            . " VALUES (" . self::MODULE_NUMERO . ", " . $tokenId . ", " . $entity . ", 'user', '10.7.7.7',"
+            . " 'GET', 200, 10, 'json', " . $pdo->quote($url) . ", 0)");
+        return (int) $pdo->lastInsertId();
+    }
+
+    /**
      * Status of a token row, null when the row does not exist.
      */
     protected static function tokenStatus(int $tokenId): ?int

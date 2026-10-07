@@ -189,18 +189,11 @@ $object->fields = dol_sort_array($object->fields, 'position');
 //$arrayfields['anotherfield'] = array('type'=>'integer', 'label'=>'AnotherField', 'checked'=>1, 'enabled'=>1, 'position'=>90, 'csslist'=>'right');
 $arrayfields = dol_sort_array($arrayfields, 'position');
 
-// There is several ways to check permission.
-// Set $enablepermissioncheck to 1 to enable a minimum low level of checks
-$enablepermissioncheck = 0;
-if ($enablepermissioncheck) {
-	$permissiontoread = $user->hasRight('smartauth', 'logs', 'read');
-	$permissiontoadd = $user->hasRight('smartauth', 'logs', 'write');
-	$permissiontodelete = $user->hasRight('smartauth', 'logs', 'delete');
-} else {
-	$permissiontoread = 1;
-	$permissiontoadd = 1;
-	$permissiontodelete = 1;
-}
+// The module declares a single permission (smartauth->read). The logs are an
+// audit trail: purging them is reserved to admins.
+$permissiontoread = $user->hasRight('smartauth', 'read');
+$permissiontoadd = 0;
+$permissiontodelete = !empty($user->admin);
 
 // Security check (enable the most restrictive one)
 if ($user->socid > 0) accessforbidden();
@@ -253,6 +246,24 @@ if (empty($reshook)) {
 		|| GETPOST('button_search_x', 'alpha') || GETPOST('button_search.x', 'alpha') || GETPOST('button_search', 'alpha')
 	) {
 		$massaction = ''; // Protection to avoid mass action if we force a new search during a mass action confirmation
+	}
+
+	// A posted selection can be forged: keep only the rows this user may read.
+	if (!empty($toselect)) {
+		$selectedIds = array_filter(array_map('intval', (array) $toselect));
+		$toselect = array();
+		if (!empty($selectedIds)) {
+			$sqlsel = "SELECT t.rowid FROM ".MAIN_DB_PREFIX."smartauth_logs as t";
+			$sqlsel .= " WHERE t.rowid IN (".implode(',', $selectedIds).")".smartauthLogsScopeSql($user);
+			$ressel = $db->query($sqlsel);
+			if ($ressel) {
+				while ($objsel = $db->fetch_object($ressel)) {
+					$toselect[] = (int) $objsel->rowid;
+				}
+			} else {
+				dol_syslog('[SmartAuth] logs_list: selection filter failed: '.$db->lasterror(), LOG_ERR);
+			}
+		}
 	}
 
 	// Mass actions
@@ -309,11 +320,8 @@ if (isset($extrafields->attributes[$object->table_element]['label']) && is_array
 $parameters = array();
 $reshook = $hookmanager->executeHooks('printFieldListFrom', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
 $sql .= $hookmanager->resPrint;
-if ($object->ismultientitymanaged == 1) {
-	$sql .= " WHERE t.entity IN (" . getEntity($object->element, (GETPOST('search_current_entity', 'int') ? 0 : 1)) . ")";
-} else {
-	$sql .= " WHERE 1 = 1";
-}
+$sql .= " WHERE 1 = 1";
+$sql .= smartauthLogsScopeSql($user);
 foreach ($search as $key => $val) {
 	if (array_key_exists($key, $object->fields)) {
 		if ($key == 'status' && (int) $search[$key] === -1) {
