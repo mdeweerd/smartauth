@@ -13,6 +13,8 @@
 -- You should have received a copy of the GNU General Public License
 -- along with this program. If not, see https://www.gnu.org/licenses/.
 
+-- No entity column: one row per llx_smartauth_auth row (fk_object), which
+-- carries the entity.
 create table llx_smartauth_auth_extrafields
 (
   rowid                     integer AUTO_INCREMENT PRIMARY KEY,

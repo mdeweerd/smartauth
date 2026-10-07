@@ -1,5 +1,7 @@
 
 -- detect token replay attacks
+-- No entity column: a family is referenced by llx_smartauth_auth.family_id,
+-- whose rows carry the entity, and by the claims of tokens this server signed.
 CREATE TABLE llx_smartauth_token_family (
     rowid INTEGER AUTO_INCREMENT PRIMARY KEY,
     fk_user INTEGER NOT NULL,

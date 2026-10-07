@@ -14,6 +14,8 @@
 -- along with this program.  If not, see https://www.gnu.org/licenses/.
 
 -- Table for sync events (audit trail)
+-- No entity column: reached through its sync client (fk_client), see
+-- llx_smartauth_sync_clients.sql.
 CREATE TABLE llx_smartauth_sync_events (
     rowid INTEGER AUTO_INCREMENT PRIMARY KEY NOT NULL,
     fk_client INTEGER NOT NULL,

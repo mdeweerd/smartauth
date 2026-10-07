@@ -14,6 +14,9 @@
 -- along with this program.  If not, see https://www.gnu.org/licenses/.
 
 -- Table for registered sync clients (linked to devices)
+-- No entity column: a sync client belongs to a device (fk_device ->
+-- llx_smartauth_devices.entity) and is only ever looked up together with its
+-- owner. The data it pulls or pushes is scoped by the entity of the token.
 CREATE TABLE llx_smartauth_sync_clients (
     rowid INTEGER AUTO_INCREMENT PRIMARY KEY NOT NULL,
     fk_device INTEGER NOT NULL,

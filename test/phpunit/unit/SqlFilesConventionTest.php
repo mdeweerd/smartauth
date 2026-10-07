@@ -130,4 +130,25 @@ class SqlFilesConventionTest extends TestCase
         $sql = implode("\n", $this->statements($this->sqlDir() . '/llx_smartauth_logs.sql'));
         $this->assertMatchesRegularExpression('/\bip varchar\(45\)/i', $sql);
     }
+
+    /**
+     * A table without an entity column says how it stays within its tenant.
+     */
+    public function testTablesWithoutEntityExplainTheirIsolation(): void
+    {
+        $undocumented = [];
+        foreach (glob($this->sqlDir() . '/llx_smartauth_*.sql') as $file) {
+            if (substr($file, -8) === '.key.sql') {
+                continue;
+            }
+            $raw = (string) file_get_contents($file);
+            foreach ($this->statements($file) as $statement) {
+                if (preg_match('/^CREATE\s+TABLE\s+(\w+)/i', $statement, $m) && !preg_match('/^\s*entity\b/im', $statement)
+                    && strpos($raw, '-- No entity column:') === false) {
+                    $undocumented[] = $m[1];
+                }
+            }
+        }
+        $this->assertSame([], $undocumented);
+    }
 }
