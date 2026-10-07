@@ -7,6 +7,8 @@ MODULE = smartauth
 DOC_HOST     ?= doc.cap-rel.fr
 DOC_PATH     ?= /home/webs/doc.cap-rel.fr/marginaliamd/data/documents/$(MODULE)
 MARGINALIAMD ?= $(HOME)/dev/marginaliamd
+# Checkout of the shared stubs repository the stubs target copies into
+STUBS_REPO   ?= $(HOME)/dev/caprel-stubs
 
 .DEFAULT_GOAL := help
 .PHONY: help zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews-client
@@ -121,7 +123,6 @@ annonce: $(DOLINEWS_BIN)/publish-article.php
 apidoc:
 	# apidoc -i api/ -o ./documentation -c api/apidoc.json -f ".*.php"
 	apidoc-markdown -i api/ -o ./documentation/doc.md -c api/apidoc.json -f ".*.php"
-	# rsync -avP /documentation/ z.cap-rel.fr://home/webs/z.cap-rel.fr/htdocs/doc/
 
 composerdump:
 	php7.4 /usr/local/bin/composer.phar dump-autoload --optimize --classmap-authoritative --ansi
@@ -151,9 +152,9 @@ stubs: api/*.php dolMapping/*.php
 		--constants \
 		--documented-globals \
 		--out="stubs/dolmapping-stubs.php"
-	if [ ! -d /home/erics/dev/caprel-stubs/${MODULE} ]; then mkdir /home/erics/dev/caprel-stubs/${MODULE}; fi
-	cp -a stubs/* /home/erics/dev/caprel-stubs/${MODULE}
-	echo "stubs copied to /home/erics/dev/caprel-stubs/ please commit that repo !"
+	mkdir -p $(STUBS_REPO)/$(MODULE)
+	cp -a stubs/* $(STUBS_REPO)/$(MODULE)
+	echo "stubs copied to $(STUBS_REPO)/ please commit that repo !"
 
 cleandevsqlite:
 	if [ -d vendor/cap-rel/dolibarr-integration-sqlite/ ]; then cd vendor/cap-rel/dolibarr-integration-sqlite/ && git reset --hard; fi

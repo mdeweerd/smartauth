@@ -34,9 +34,9 @@ $smartauthVendorAutoload = __DIR__."/vendor/autoload.php";
 if (is_file($smartauthVendorAutoload)) {
     require_once $smartauthVendorAutoload;
 } elseif (function_exists('dol_syslog')) {
-    dol_syslog("[SmartAuth] autoload: vendor/autoload.php introuvable (" . $smartauthVendorAutoload . ") - dependances composer (JWT, web-push) indisponibles, lancer 'composer install --no-dev'. L'autoloader de classes SmartAuth reste actif.", LOG_WARNING);
+    dol_syslog("[SmartAuth] autoload: vendor/autoload.php not found (" . $smartauthVendorAutoload . ") - composer dependencies (JWT) unavailable, run 'composer install --no-dev'. The SmartAuth class autoloader stays active.", LOG_WARNING);
 } else {
-    error_log("SmartAuth autoload: vendor/autoload.php introuvable (" . $smartauthVendorAutoload . "), lancer 'composer install --no-dev'.");
+    error_log("SmartAuth autoload: vendor/autoload.php not found (" . $smartauthVendorAutoload . "), run 'composer install --no-dev'.");
 }
 
 // No CORS handling here: including the autoloader must not emit headers. The
@@ -55,7 +55,6 @@ if (is_file($smartauthVendorAutoload)) {
  * @return void
  */
 spl_autoload_register(function ($class) {
-	dol_syslog("[SmartAuth] use spl_autoload from smartAuth for $class");
     $prefix = $base_dir = "";
 
     $map = [
@@ -92,9 +91,6 @@ spl_autoload_register(function ($class) {
 
     // if the file exists, require it
     if (file_exists($file)) {
-		dol_syslog("[SmartAuth] use spl_autoload from smartAuth::require $file");
         require $file;
     }
 });
-
-?>

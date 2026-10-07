@@ -49,4 +49,27 @@ class ModuleIncludesContractTest extends TestCase
         }
         $this->assertSame([], $offenders);
     }
+
+    /**
+     * Nothing tracked points into a developer's home directory.
+     */
+    public function testNoPersonalPathsInBuildFiles(): void
+    {
+        $root = dirname(__DIR__, 3);
+        foreach (['Makefile.dist', '.phpstan-bootstrap.php'] as $file) {
+            $this->assertStringNotContainsString('/home/erics', (string) file_get_contents($root . '/' . $file), $file);
+        }
+    }
+
+    /**
+     * The autoloader runs for every class lookup: no log line per lookup,
+     * and no closing tag that could emit whitespace before headers.
+     */
+    public function testAutoloaderIsQuietAndHasNoClosingTag(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__, 3) . '/autoload.php');
+        $this->assertDoesNotMatchRegularExpression('/\?>\s*$/', $src);
+        $closure = substr($src, (int) strpos($src, 'spl_autoload_register('));
+        $this->assertStringNotContainsString('dol_syslog(', $closure);
+    }
 }
