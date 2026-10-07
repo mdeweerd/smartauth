@@ -308,6 +308,8 @@ if ($action == 'disable' && $id > 0) {
 // takes no confirmation, revoking does: the API calls of the product behind
 // this client stop the moment it leaves the list.
 if ($action == 'grant_api_audience' && $id > 0) {
+	// GET link opening the first-party API to a client.
+	smartauthRequireCsrfToken($action);
 	$object->fetch($id);
 
 	if (\SmartAuth\Api\OAuth2\ApiAudience::grant($db, $object->client_id, (int) $conf->entity)) {

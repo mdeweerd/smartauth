@@ -94,6 +94,8 @@ $setupnotempty = 0;
 $out = "";
 $dest = DOL_DATA_ROOT . "/geoipmaxmind/GeoLite2-City.mmdb";
 if ($action == "download") {
+    // GET link that downloads a database and enables GeoIP.
+    smartauthRequireCsrfToken($action);
     require_once DOL_DOCUMENT_ROOT . '/core/lib/geturl.lib.php';
     $url = "https://raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download/GeoLite2-City.mmdb";
     $dir = dirname($dest);
@@ -155,7 +157,7 @@ if ($action == 'download' || file_exists($dest)) {
     if (file_exists($dest)) {
         print '<p>' . $langs->trans('SetupGeoIPForSmartAuthFileIsPresent', $dest) . '</p>';
     } else {
-        print '<a class="button button-cancel" type="submit" href="' . $_SERVER["PHP_SELF"] . '?action=download">' . $langs->trans('SetupGeoIPForSmartAuth') . '</a>';
+        print '<a class="button button-cancel" type="submit" href="' . $_SERVER["PHP_SELF"] . '?action=download&token=' . newToken() . '">' . $langs->trans('SetupGeoIPForSmartAuth') . '</a>';
     }
 }
 

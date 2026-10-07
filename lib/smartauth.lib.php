@@ -156,3 +156,23 @@ function smartauthPrintListFieldTitles($object, $arrayfields, $param, $sortfield
 		$totalarray['nbfield']++;
 	}
 }
+
+/**
+ * Refuse the request unless it carries the CSRF token of the session.
+ *
+ * For state-changing actions triggered by a GET link: main.inc.php only
+ * checks the token of actions named after its own list (add, del, set,
+ * update...), so a page must check the others itself.
+ *
+ * @param string $action Action being run, for the log
+ * @return void
+ */
+function smartauthRequireCsrfToken($action)
+{
+	$token = (string) GETPOST('token', 'alpha');
+	if ($token === '' || !hash_equals((string) currentToken(), $token)) {
+		global $user;
+		dol_syslog('[SmartAuth] action '.$action.' refused on '.basename($_SERVER['PHP_SELF'] ?? '').': missing or invalid CSRF token (user '.((int) $user->id).')', LOG_WARNING);
+		accessforbidden('Bad value for CSRF token');
+	}
+}

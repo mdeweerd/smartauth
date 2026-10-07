@@ -435,6 +435,44 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertFalse(strpos($response['body'], 'TypeError') !== false || strpos($response['body'], 'Fatal error') !== false, 'The requested class was instantiated');
     }
 
+    private static function constValue(string $name): ?string
+    {
+        $stmt = self::pdo()->prepare("SELECT value FROM llx_const WHERE name = ?");
+        $stmt->execute([$name]);
+        $value = $stmt->fetchColumn();
+        return $value === false ? null : (string) $value;
+    }
+
+    public function testVapidRotationWithoutCsrfTokenIsRefused(): void
+    {
+        $before = self::constValue('SMARTAUTH_VAPID_PUBLIC_KEY');
+        $this->assertNotEmpty($before, 'The module activation generates the VAPID keys');
+
+        $this->get('/custom/smartauth/admin/setup.php?action=vapidregenerate');
+
+        $this->assertSame($before, self::constValue('SMARTAUTH_VAPID_PUBLIC_KEY'), 'A cross-site GET rotated the VAPID keys');
+    }
+
+    public function testApiAudienceGrantWithoutCsrfTokenIsRefused(): void
+    {
+        $pdo = self::pdo();
+        $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
+            . " is_confidential, require_pkce, status, datec, entity)"
+            . " VALUES ('PROBE-AUD', 'probe-audience-client', 'Probe audience', '[]', '[]', '[]', 1, 0, 1, '2026-01-01 00:00:00', 1)");
+        $clientPk = (int) $pdo->lastInsertId();
+
+        $this->get('/custom/smartauth/admin/smartauth_oauth_client_card.php?id=' . $clientPk . '&action=grant_api_audience');
+
+        $this->assertStringNotContainsString('probe-audience-client', (string) self::constValue('SMARTAUTH_API_AUDIENCE'), 'A cross-site GET opened the first-party API to a client');
+    }
+
+    public function testGeoipDownloadWithoutCsrfTokenIsRefused(): void
+    {
+        $this->get('/custom/smartauth/admin/geoip.php?action=download');
+
+        $this->assertNull(self::constValue('MAIN_MODULE_GEOIPMAXMIND'), 'A cross-site GET enabled GeoIP');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

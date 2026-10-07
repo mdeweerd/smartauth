@@ -186,6 +186,8 @@ if ( versioncompare(explode('.', DOL_VERSION), array(15)) < 0 && $action == 'upd
 include DOL_DOCUMENT_ROOT.'/core/actions_setmoduleoptions.inc.php';
 
 if (($action == 'vapidgenerate' || $action == 'vapidregenerate') && !empty($user->admin)) {
+	// GET link: a rotation invalidates every push subscription.
+	smartauthRequireCsrfToken($action);
 	// Generate (or rotate) the global VAPID key pair for Web Push. Never from a
 	// public route: this is an admin-only write. Regeneration invalidates all
 	// existing subscriptions. Wrapped so a broken OpenSSL config shows an error
