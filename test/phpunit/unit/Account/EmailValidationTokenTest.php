@@ -119,7 +119,7 @@ class EmailValidationTokenTest extends TestCase
     public function testMarkUsedExecutesScopedUpdate(): void
     {
         $db = new MockDatabase();
-        $db->setQueryResult(true);
+        $db->setQueryResult(true)->setAffectedRows(1);
 
         $tokens = new EmailValidationToken($db);
         $this->assertTrue($tokens->markUsed(7));
@@ -129,6 +129,19 @@ class EmailValidationTokenTest extends TestCase
         $this->assertStringContainsString('UPDATE ' . MAIN_DB_PREFIX . 'smartauth_email_validation', $sql);
         $this->assertStringContainsString('rowid = 7', $sql);
         $this->assertStringContainsString('used_at IS NULL', $sql);
+    }
+
+    /**
+     * A token a concurrent request already consumed updates no row: that is
+     * a refusal, not a success.
+     */
+    public function testMarkUsedRefusesATokenAlreadyUsed(): void
+    {
+        $db = new MockDatabase();
+        $db->setQueryResult(true)->setAffectedRows(0);
+
+        $tokens = new EmailValidationToken($db);
+        $this->assertFalse($tokens->markUsed(7));
     }
 
     public function testInvalidateActiveForUserReturnsAffectedRows(): void

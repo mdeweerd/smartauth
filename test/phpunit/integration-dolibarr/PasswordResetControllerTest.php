@@ -310,6 +310,34 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         $this->assertEquals(400, $second[1]);
     }
 
+    /**
+     * The token is consumed BEFORE the password is written: if it cannot be
+     * consumed, nothing changes, otherwise it would stay replayable.
+     */
+    public function testConfirmResetChangesNothingWhenTheTokenCannotBeConsumed(): void
+    {
+        $testUser = $this->createTestUser(['email' => 'unconsumable@example.com', 'statut' => 1, 'pass' => 'oldpassword']);
+        $plain = 'unconsumable-token';
+        $this->seedResetToken($plain, 'user', (int) $testUser->id, null, null, 3600);
+        $hashBefore = $this->db->fetch_object($this->db->query("SELECT pass_crypted FROM " . MAIN_DB_PREFIX . "user WHERE rowid = " . (int) $testUser->id))->pass_crypted;
+
+        $this->db->query("CREATE TRIGGER smartauth_test_block_token_use BEFORE UPDATE ON " . MAIN_DB_PREFIX . "smartauth_email_validation"
+            . " BEGIN SELECT RAISE(ABORT, 'forced failure'); END");
+        try {
+            $result = $this->controller->confirmReset([
+                'email' => 'unconsumable@example.com',
+                'token' => $plain,
+                'password' => 'newpassword123',
+            ]);
+        } finally {
+            $this->db->query("DROP TRIGGER IF EXISTS smartauth_test_block_token_use");
+        }
+
+        $this->assertNotEquals(200, $result[1]);
+        $hashAfter = $this->db->fetch_object($this->db->query("SELECT pass_crypted FROM " . MAIN_DB_PREFIX . "user WHERE rowid = " . (int) $testUser->id))->pass_crypted;
+        $this->assertSame($hashBefore, $hashAfter, 'The password changed although the token stays usable');
+    }
+
     public function testConfirmResetUserUpdatesPasswordAndConsumesToken(): void
     {
         $testUser = $this->createTestUser(['email' => 'validreset@example.com', 'statut' => 1, 'pass' => 'oldpassword']);

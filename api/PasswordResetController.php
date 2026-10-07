@@ -516,6 +516,17 @@ class PasswordResetController
             $row['fk_adherent']
         );
 
+        // Consume the single-use token FIRST: if that fails (or a concurrent
+        // request consumed it), the password stays untouched, and a token that
+        // could not be burnt is never left replayable behind a changed password.
+        if (!$tokens->markUsed((int) $row['rowid'])) {
+            dol_syslog("[SmartAuth] PasswordResetController::confirmReset - Token could not be consumed, password left unchanged", LOG_WARNING);
+            return [
+                ['error' => 'Invalid reset token'],
+                400
+            ];
+        }
+
         // One write, on the subject the token was issued for. Dolibarr's own
         // setters carry it over to the other identity of the same person when
         // there is one (llx_user.fk_member links them both ways), so the member
@@ -531,9 +542,6 @@ class PasswordResetController
         // the passwords, but it knows nothing about the sessions smartauth
         // issued, nor about the force-change flag.
         $subjects = $this->linkedSubjects($subject);
-
-        // Consume the single-use token.
-        $tokens->markUsed((int) $row['rowid']);
 
         // The password is now one the user chose: stop forcing a change at
         // login. The user id can come from the token record or from the account

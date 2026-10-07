@@ -208,7 +208,12 @@ class EmailValidationToken
 
         $resql = $this->db->query($sql);
         if (!$resql) {
-            dol_syslog('[SmartAuth] EmailValidationToken: markUsed failed for rowid ' . $rowid, LOG_ERR);
+            dol_syslog('[SmartAuth] EmailValidationToken: markUsed failed for rowid ' . $rowid . ': ' . $this->db->lasterror(), LOG_ERR);
+            return false;
+        }
+        // 0 row: already used (a concurrent request consumed it first).
+        if ((int) $this->db->affected_rows($resql) !== 1) {
+            dol_syslog('[SmartAuth] EmailValidationToken: token rowid ' . $rowid . ' was already used', LOG_WARNING);
             return false;
         }
         return true;
