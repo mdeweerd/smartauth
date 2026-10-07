@@ -128,22 +128,14 @@ if (empty($action) && empty($id) && empty($ref)) {
 // Load object
 include DOL_DOCUMENT_ROOT.'/core/actions_fetchobject.inc.php'; // Must be include, not include_once.
 
-// There is several ways to check permission.
-// Set $enablepermissioncheck to 1 to enable a minimum low level of checks
-$enablepermissioncheck = 0;
-if ($enablepermissioncheck) {
-	$permissiontoread = $user->hasRight('smartauth', 'smartauthdevices', 'read');
-	$permissiontoadd = $user->hasRight('smartauth', 'smartauthdevices', 'write'); // Used by the include of actions_addupdatedelete.inc.php and actions_lineupdown.inc.php
-	$permissiontodelete = $user->hasRight('smartauth', 'smartauthdevices', 'delete') || ($permissiontoadd && isset($object->status) && $object->status == $object::STATUS_DRAFT);
-	$permissionnote = $user->hasRight('smartauth', 'smartauthdevices', 'write'); // Used by the include of actions_setnotes.inc.php
-	$permissiondellink = $user->hasRight('smartauth', 'smartauthdevices', 'write'); // Used by the include of actions_dellink.inc.php
-} else {
-	$permissiontoread = 1;
-	$permissiontoadd = 1; // Used by the include of actions_addupdatedelete.inc.php and actions_lineupdown.inc.php
-	$permissiontodelete = 1;
-	$permissionnote = 1;
-	$permissiondellink = 1;
-}
+// The module declares a single permission (smartauth->read). A reader opens
+// their own devices; editing or deleting one (its tokens go with it) is
+// reserved to admins.
+$permissiontoread = $user->hasRight('smartauth', 'read');
+$permissiontoadd = !empty($user->admin); // Used by the include of actions_addupdatedelete.inc.php and actions_lineupdown.inc.php
+$permissiontodelete = !empty($user->admin);
+$permissionnote = !empty($user->admin); // Used by the include of actions_setnotes.inc.php
+$permissiondellink = !empty($user->admin); // Used by the include of actions_dellink.inc.php
 
 $upload_dir = $conf->smartauth->multidir_output[isset($object->entity) ? $object->entity : 1].'/smartauthdevices';
 
@@ -156,6 +148,12 @@ if (!isModEnabled("smartauth")) {
 	accessforbidden();
 }
 if (!$permissiontoread) {
+	accessforbidden();
+}
+if ($user->socid > 0) {
+	accessforbidden();
+}
+if (!empty($object->id) && !smartauthDevicesUserCanAccess($db, $user, (int) $object->id)) {
 	accessforbidden();
 }
 

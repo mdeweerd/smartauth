@@ -188,18 +188,11 @@ $object->fields = dol_sort_array($object->fields, 'position');
 //$arrayfields['anotherfield'] = array('type'=>'integer', 'label'=>'AnotherField', 'checked'=>1, 'enabled'=>1, 'position'=>90, 'csslist'=>'right');
 $arrayfields = dol_sort_array($arrayfields, 'position');
 
-// There is several ways to check permission.
-// Set $enablepermissioncheck to 1 to enable a minimum low level of checks
-$enablepermissioncheck = 0;
-if ($enablepermissioncheck) {
-	$permissiontoread = $user->hasRight('smartauth', 'smartauthdevices', 'read');
-	$permissiontoadd = $user->hasRight('smartauth', 'smartauthdevices', 'write');
-	$permissiontodelete = $user->hasRight('smartauth', 'smartauthdevices', 'delete');
-} else {
-	$permissiontoread = 1;
-	$permissiontoadd = 1;
-	$permissiontodelete = 1;
-}
+// The module declares a single permission (smartauth->read). A reader lists
+// their own devices; deleting devices (their tokens go with them) is for admins.
+$permissiontoread = $user->hasRight('smartauth', 'read');
+$permissiontoadd = !empty($user->admin);
+$permissiontodelete = !empty($user->admin);
 
 // Security check (enable the most restrictive one)
 if ($user->socid > 0) accessforbidden();
@@ -252,6 +245,14 @@ if (empty($reshook)) {
 		|| GETPOST('button_search_x', 'alpha') || GETPOST('button_search.x', 'alpha') || GETPOST('button_search', 'alpha')
 	) {
 		$massaction = ''; // Protection to avoid mass action if we force a new search during a mass action confirmation
+	}
+
+	// A posted selection can be forged: keep only the devices this user may open.
+	if (!empty($toselect)) {
+		dol_include_once('/smartauth/lib/smartauth_smartauthdevices.lib.php');
+		$toselect = array_values(array_filter(array_map('intval', (array) $toselect), function ($deviceId) use ($db, $user) {
+			return $deviceId > 0 && smartauthDevicesUserCanAccess($db, $user, $deviceId);
+		}));
 	}
 
 	// Mass actions
@@ -312,6 +313,9 @@ if ($object->ismultientitymanaged == 1) {
 	$sql .= " WHERE t.entity IN (" . getEntity($object->element, (GETPOST('search_current_entity', 'int') ? 0 : 1)) . ")";
 } else {
 	$sql .= " WHERE 1 = 1";
+}
+if (empty($user->admin)) {
+	$sql .= " AND t.fk_user_creat = " . ((int) $user->id);
 }
 foreach ($search as $key => $val) {
 	if (array_key_exists($key, $object->fields)) {

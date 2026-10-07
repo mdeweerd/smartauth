@@ -279,6 +279,67 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertFalse(strpos($body, 'Probe push entity2') !== false, 'Push logs of entity 2 must not be listed in entity 1');
     }
 
+    public function testDevicesListShowsAReaderTheirOwnDevicesOnly(): void
+    {
+        self::seedDevice(self::$readerId, 1, 'Probe device of reader');
+        self::seedDevice(1, 1, 'Probe device of admin');
+
+        $body = self::requestAs(self::READER, 'GET', '/custom/smartauth/smartauthdevices_list.php')['body'];
+
+        $this->assertTrue(strpos($body, 'Probe device of reader') !== false, 'A reader must see their own devices');
+        $this->assertFalse(strpos($body, 'Probe device of admin') !== false, 'A reader must not see the devices of other users');
+    }
+
+    public function testDevicesListRefusesUserWithoutReadRight(): void
+    {
+        self::assertForbidden(
+            self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/smartauthdevices_list.php'),
+            'The device list must require smartauth->read'
+        );
+    }
+
+    public function testDeviceCardRefusesTheDeviceOfAnotherUser(): void
+    {
+        $adminDevice = self::seedDevice(1, 1, 'Probe admin device card');
+
+        $body = self::requestAs(self::READER, 'GET', '/custom/smartauth/smartauthdevices_card.php?id=' . $adminDevice)['body'];
+
+        $this->assertFalse(strpos($body, 'Probe admin device card') !== false, 'A reader must not open the device of another user');
+    }
+
+    public function testDeviceCardRefusesADeviceOfAnotherEntity(): void
+    {
+        $foreign = self::seedDevice(self::$otherEntityUserId, 2, 'Probe entity2 device card');
+
+        $body = $this->get('/custom/smartauth/smartauthdevices_card.php?id=' . $foreign)['body'];
+
+        $this->assertFalse(strpos($body, 'Probe entity2 device card') !== false, 'An admin of entity 1 must not open a device of entity 2');
+    }
+
+    public function testDeviceCardDeleteRefusedToItsOwner(): void
+    {
+        $own = self::seedDevice(self::$readerId, 1, 'Probe device kept');
+
+        self::requestAs(self::READER, 'POST', '/custom/smartauth/smartauthdevices_card.php?id=' . $own, [
+            'action' => 'confirm_delete',
+            'confirm' => 'yes',
+            'id' => (string) $own,
+            'token' => self::csrfTokenOf(self::READER, '/custom/smartauth/smartauthdevices_list.php'),
+        ]);
+
+        $remaining = (int) self::pdo()->query("SELECT COUNT(*) FROM llx_smartauth_devices WHERE rowid = " . $own)->fetchColumn();
+        $this->assertSame(1, $remaining, 'Deleting a device (and its tokens) is reserved to admins');
+    }
+
+    public function testDeviceDocumentRefusesTheDeviceOfAnotherUser(): void
+    {
+        $adminDevice = self::seedDevice(1, 1, 'Probe admin device doc');
+
+        $body = self::requestAs(self::READER, 'GET', '/custom/smartauth/smartauthdevices_document.php?id=' . $adminDevice)['body'];
+
+        self::assertForbidden(['status' => 200, 'body' => $body], 'A reader must not reach the files of the device of another user');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

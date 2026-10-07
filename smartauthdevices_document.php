@@ -122,16 +122,10 @@ if ($id > 0 || !empty($ref)) {
 	$upload_dir = $conf->smartauth->multidir_output[$object->entity ? $object->entity : $conf->entity]."/smartauthdevices/".get_exdir(0, 0, 0, 1, $object);
 }
 
-// There is several ways to check permission.
-// Set $enablepermissioncheck to 1 to enable a minimum low level of checks
-$enablepermissioncheck = 0;
-if ($enablepermissioncheck) {
-	$permissiontoread = $user->rights->smartauth->smartauthdevices->read;
-	$permissiontoadd = $user->rights->smartauth->smartauthdevices->write; // Used by the include of actions_addupdatedelete.inc.php and actions_linkedfiles.inc.php
-} else {
-	$permissiontoread = 1;
-	$permissiontoadd = 1;
-}
+// The module declares a single permission (smartauth->read). Managing the
+// files of a device is reserved to admins.
+$permissiontoread = $user->hasRight('smartauth', 'read');
+$permissiontoadd = !empty($user->admin); // Used by the include of actions_addupdatedelete.inc.php and actions_linkedfiles.inc.php
 
 // Security check (enable the most restrictive one)
 //if ($user->socid > 0) accessforbidden();
@@ -145,6 +139,9 @@ if (!$permissiontoread) {
 	accessforbidden();
 }
 if (empty($object->id)) {
+	accessforbidden();
+}
+if ($user->socid > 0 || !smartauthDevicesUserCanAccess($db, $user, (int) $object->id)) {
 	accessforbidden();
 }
 
@@ -244,10 +241,7 @@ print '</div>';
 print dol_get_fiche_end();
 
 $modulepart = 'smartauth';
-//$permissiontoadd = $user->rights->smartauth->smartauthdevices->write;
-$permissiontoadd = 1;
-//$permtoedit = $user->rights->smartauth->smartauthdevices->write;
-$permtoedit = 1;
+$permtoedit = $permissiontoadd;
 $param = '&id='.$object->id;
 
 //$relativepathwithnofile='smartauthdevices/' . dol_sanitizeFileName($object->id).'/';

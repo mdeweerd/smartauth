@@ -357,10 +357,7 @@ abstract class DolibarrPageTestCase extends TestCase
     protected static function seedToken(int $userId, int $entity = 1, string $ip = '10.9.9.9'): int
     {
         $pdo = self::pdo();
-        $pdo->exec("INSERT INTO llx_smartauth_devices (entity, label, uuid, fk_user_creat, date_creation, status)"
-            . " VALUES (" . $entity . ", 'Seeded device', " . $pdo->quote('uuid-' . uniqid('', true))
-            . ", " . $userId . ", '2026-01-01 00:00:00', 1)");
-        $deviceId = (int) $pdo->lastInsertId();
+        $deviceId = self::seedDevice($userId, $entity, 'Seeded device');
 
         $pdo->exec("INSERT INTO llx_smartauth_auth"
             . " (appuid, salt, date_creation, date_lastused, date_eol, fk_user_creat, fk_authid,"
@@ -368,6 +365,20 @@ abstract class DolibarrPageTestCase extends TestCase
             . " VALUES (" . self::MODULE_NUMERO . ", 'salt', '2026-01-01 00:00:00', '2026-01-01 00:00:00',"
             . " '2099-01-01 00:00:00', " . $userId . ", " . $userId . ", 'user', 'access',"
             . " " . $pdo->quote($ip) . ", " . $deviceId . ", 1, " . $entity . ")");
+        return (int) $pdo->lastInsertId();
+    }
+
+    /**
+     * Insert a device owned by $userId.
+     *
+     * @return int rowid of the device
+     */
+    protected static function seedDevice(int $userId, int $entity, string $label): int
+    {
+        $pdo = self::pdo();
+        $pdo->exec("INSERT INTO llx_smartauth_devices (entity, ref, label, uuid, fk_user_creat, date_creation, status)"
+            . " VALUES (" . $entity . ", " . $pdo->quote('DEV-' . uniqid()) . ", " . $pdo->quote($label) . ", "
+            . $pdo->quote('uuid-' . uniqid('', true)) . ", " . $userId . ", '2026-01-01 00:00:00', 1)");
         return (int) $pdo->lastInsertId();
     }
 

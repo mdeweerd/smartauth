@@ -73,3 +73,39 @@ function smartauthdevicesPrepareHead($object)
 
 	return $head;
 }
+
+/**
+ * May $user open the device $deviceId? The row must belong to a visible
+ * entity, and to $user unless $user is an admin. Read from the table: fetch()
+ * loads by rowid without entity clause, and the class disables its entity
+ * field when multicompany is off.
+ *
+ * @param DoliDB $db       Database handler
+ * @param User   $user     User opening the device
+ * @param int    $deviceId Row id of llx_smartauth_devices
+ * @return bool
+ */
+function smartauthDevicesUserCanAccess($db, $user, $deviceId)
+{
+	$sql = "SELECT entity, fk_user_creat FROM ".MAIN_DB_PREFIX."smartauth_devices WHERE rowid = ".((int) $deviceId);
+	$resql = $db->query($sql);
+	if (!$resql) {
+		dol_syslog('[SmartAuth] smartauthdevices: access check failed on device '.((int) $deviceId).': '.$db->lasterror(), LOG_ERR);
+		return false;
+	}
+	$obj = $db->fetch_object($resql);
+	if (!$obj) {
+		return false;
+	}
+
+	$allowedEntities = array_map('intval', explode(',', getEntity('smartauthdevices')));
+	if (!in_array((int) $obj->entity, $allowedEntities, true)) {
+		dol_syslog('[SmartAuth] smartauthdevices: cross-entity access refused on device '.((int) $deviceId).' (user '.((int) $user->id).')', LOG_WARNING);
+		return false;
+	}
+	if (empty($user->admin) && (int) $obj->fk_user_creat !== (int) $user->id) {
+		dol_syslog('[SmartAuth] smartauthdevices: device '.((int) $deviceId).' of user '.((int) $obj->fk_user_creat).' refused to user '.((int) $user->id), LOG_WARNING);
+		return false;
+	}
+	return true;
+}
