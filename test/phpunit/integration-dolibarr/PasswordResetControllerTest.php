@@ -640,7 +640,64 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         $this->assertStringContainsString('success', strtolower($result[0]['message']));
     }
 
+    public function testConfirmResetLogsOutTheSessionsAndRevokesTheirFamilies(): void
+    {
+        $testUser = $this->createTestUser(['email' => 'familyreset@example.com', 'statut' => 1, 'pass' => 'oldpassword']);
+        list($familyId, $tokenId) = $this->seedSession((int) $testUser->id);
+        $plain = 'family-reset-token';
+        $this->seedResetToken($plain, 'user', (int) $testUser->id, null, null, 3600);
+
+        $result = $this->controller->confirmReset(['email' => 'familyreset@example.com', 'token' => $plain, 'password' => 'newpassword123']);
+
+        $this->assertEquals(200, $result[1]);
+        $this->assertSame(9, $this->tokenStatus($tokenId), 'A reset logs the session out (status 9), it does not draft it');
+        $this->assertSame(1, $this->familyRevoked($familyId), 'The family must be revoked too');
+    }
+
+    public function testChangePasswordLogsOutTheOtherSessions(): void
+    {
+        $testUser = $this->createTestUser(['email' => 'othersessions@example.com', 'statut' => 1, 'pass' => 'correctpassword']);
+        list($currentFamily, $currentToken) = $this->seedSession((int) $testUser->id);
+        list($otherFamily, $otherToken) = $this->seedSession((int) $testUser->id);
+
+        $result = $this->controller->changePassword([
+            'user' => $testUser,
+            'current_password' => 'correctpassword',
+            'new_password' => 'newpassword123',
+            'jwt_family_id' => $currentFamily,
+        ]);
+
+        $this->assertEquals(200, $result[1]);
+        $this->assertSame(9, $this->tokenStatus($otherToken), 'Another session must be logged out');
+        $this->assertSame(1, $this->familyRevoked($otherFamily));
+        $this->assertSame(1, $this->tokenStatus($currentToken), 'The session that changed the password stays open');
+    }
+
     // ==================== helpers ====================
+
+    /**
+     * One token family with one active token of $userId.
+     *
+     * @return array{0:int,1:int} family id, token id
+     */
+    private function seedSession(int $userId): array
+    {
+        $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "smartauth_token_family (fk_user, created_at, last_refresh_at) VALUES (" . $userId . ", " . time() . ", " . time() . ")");
+        $familyId = (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'smartauth_token_family');
+        $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "smartauth_auth (appuid, salt, date_creation, fk_user_creat, fk_authid, auth_element, family_id, status, entity, fk_device_id)"
+            . " VALUES (1, 's', '" . $this->db->idate(dol_now()) . "', " . $userId . ", " . $userId . ", 'user', " . $familyId . ", 1, 1, 0)");
+        return array($familyId, (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'smartauth_auth'));
+    }
+
+    private function tokenStatus(int $tokenId): int
+    {
+        return (int) $this->db->fetch_object($this->db->query("SELECT status FROM " . MAIN_DB_PREFIX . "smartauth_auth WHERE rowid = " . $tokenId))->status;
+    }
+
+    private function familyRevoked(int $familyId): int
+    {
+        return (int) $this->db->fetch_object($this->db->query("SELECT revoked FROM " . MAIN_DB_PREFIX . "smartauth_token_family WHERE rowid = " . $familyId))->revoked;
+    }
 
     /**
      * Count active (unused, non-expired) + used reset tokens for a subject.

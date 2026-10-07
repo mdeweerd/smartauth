@@ -772,7 +772,7 @@ class PasswordResetController
      * @param TokenSubject $subject
      * @return void
      */
-    private function revokeAllSubjectTokens(TokenSubject $subject): void
+    private function revokeAllSubjectTokens(TokenSubject $subject, int $keepFamilyId = 0): void
     {
         global $db;
 
@@ -786,11 +786,23 @@ class PasswordResetController
         } else {
             $authElement = 'user';
         }
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth"
-            . " SET status = 0"
-            . " WHERE fk_authid = " . $subjectId
-            . " AND auth_element = '" . $db->escape($authElement) . "'"
-            . " AND status = 1";
+        $scope = " WHERE fk_authid = " . $subjectId
+            . " AND auth_element = '" . $db->escape($authElement) . "'";
+        if ($keepFamilyId > 0) {
+            // changePassword(): the session that made the change stays open.
+            $scope .= " AND (family_id IS NULL OR family_id <> " . $keepFamilyId . ")";
+        }
+
+        // Families first: a revoked family refuses any refresh, which the
+        // token rows alone do not guarantee.
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_token_family SET revoked = 1"
+            . " WHERE rowid IN (SELECT family_id FROM " . MAIN_DB_PREFIX . "smartauth_auth" . $scope . " AND family_id IS NOT NULL)";
+        if (!$db->query($sql)) {
+            dol_syslog('[SmartAuth] PasswordResetController::revokeAllSubjectTokens - failed to revoke token families: ' . $db->lasterror(), LOG_ERR);
+        }
+
+        // 9 = AuthController::STATUS_LOGOUT, the status of a session ended on purpose.
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET status = 9" . $scope . " AND status = 1";
         if (!$db->query($sql)) {
             dol_syslog('[SmartAuth] PasswordResetController::revokeAllSubjectTokens - failed to revoke JWT tokens: ' . $db->lasterror(), LOG_ERR);
         }
@@ -844,7 +856,13 @@ class PasswordResetController
 
         // Reload user to get current password hash
         $userObj = new User($db);
-        $userObj->fetch($user->id);
+        if ($userObj->fetch($user->id) <= 0) {
+            dol_syslog("[SmartAuth] PasswordResetController::changePassword - cannot load user ID " . (int) $user->id . ": " . $userObj->error, LOG_ERR);
+            return [
+                ['error' => 'Authentication required'],
+                401
+            ];
+        }
 
         // Verify current password
         require_once DOL_DOCUMENT_ROOT . '/core/lib/security.lib.php';
@@ -884,6 +902,11 @@ class PasswordResetController
         // login, otherwise the PWA keeps routing them to /change-password.
         $entity = isset($arr['entity']) ? (int) $arr['entity'] : (int) $conf->entity;
         PasswordChangeFlag::clear($db, (int) $user->id, $entity);
+
+        // As after a reset, the other sessions end: someone who knew the old
+        // password must not keep a session opened with it. The session of
+        // this request (its token family) stays open.
+        $this->revokeAllSubjectTokens(TokenSubject::user((int) $user->id, (int) ($user->socid ?? 0)), (int) ($arr['jwt_family_id'] ?? 0));
 
         SmartAuthLogger::debug("PasswordResetController::changePassword - Password changed for user ID: " . $user->id);
 
