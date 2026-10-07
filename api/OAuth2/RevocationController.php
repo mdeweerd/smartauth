@@ -34,6 +34,7 @@ namespace SmartAuth\Api\OAuth2;
 
 dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
 dol_include_once('/smartauth/class/smartauthoauthtoken.class.php');
+dol_include_once('/smartauth/api/OAuth2/ClientCredentialsReader.php');
 dol_include_once('/smartauth/api/OAuth2/ResponseTrait.php');
 dol_include_once('/smartauth/api/OAuth2/ResponseException.php');
 
@@ -106,7 +107,12 @@ class RevocationController
         // Optional: authenticate client
         // Per RFC 7009, client authentication is OPTIONAL for revocation
         // But if provided, we should validate it
-        $this->client = $this->authenticateClientIfProvided($params);
+        $credentials = ClientCredentialsReader::read($params);
+        if ($credentials['error'] !== null) {
+            $this->sendError('invalid_request', $credentials['error'], 400);
+            return;
+        }
+        $this->client = $this->authenticateClientIfProvided($credentials);
 
         // Attempt to revoke the token
         $this->revokeTokenByValue($token, $tokenTypeHint);
@@ -187,6 +193,7 @@ class RevocationController
             return true;
         }
 
+        dol_syslog('[SmartAuth] RevocationController: Failed to revoke refresh token id=' . (int) $tokenRecord->id, LOG_ERR);
         return false;
     }
 
@@ -233,24 +240,8 @@ class RevocationController
                     dol_syslog('[SmartAuth] RevocationController: Access token revoked (jti=' . $jti . ')', LOG_INFO);
                     return true;
                 }
+                dol_syslog('[SmartAuth] RevocationController: Failed to revoke access token (jti=' . $jti . ')', LOG_ERR);
             }
-        }
-
-        // Token might be expired but still in database - try finding by token hash
-        // This handles the case where JWT is invalid but we still want to revoke the record
-        $tokenRecord = new \SmartAuthOAuthToken($this->db);
-        $tokenHash = hash('sha256', $token);
-        $result = $tokenRecord->fetchByTokenHash($tokenHash);
-
-        if ($result > 0 && $tokenRecord->isAccessToken()) {
-            if ($this->client !== null && $tokenRecord->fk_client !== $this->client->id) {
-                return false;
-            }
-            if (!$tokenRecord->isRevoked()) {
-                $tokenRecord->revoke();
-                dol_syslog('[SmartAuth] RevocationController: Access token revoked by hash', LOG_INFO);
-            }
-            return true;
         }
 
         return false;
@@ -262,12 +253,11 @@ class RevocationController
      * Per RFC 7009, client authentication is optional for revocation.
      * But if credentials are provided, they must be valid.
      *
-     * @param array $params Request parameters
+     * @param array $credentials ClientCredentialsReader::read() result
      * @return \SmartAuthOAuthClient|null Client if authenticated, null otherwise
      */
-    private function authenticateClientIfProvided(array $params): ?\SmartAuthOAuthClient
+    private function authenticateClientIfProvided(array $credentials): ?\SmartAuthOAuthClient
     {
-        $credentials = $this->getClientCredentials($params);
         $clientId = $credentials['client_id'];
         $clientSecret = $credentials['client_secret'];
 
@@ -295,45 +285,6 @@ class RevocationController
         }
 
         return $client;
-    }
-
-    /**
-     * Extract client credentials from request
-     *
-     * @param array $params POST parameters
-     * @return array ['client_id' => string|null, 'client_secret' => string|null]
-     */
-    private function getClientCredentials(array $params): array
-    {
-        $clientId = null;
-        $clientSecret = null;
-
-        // Try HTTP Basic Auth first
-        if (!empty($_SERVER['PHP_AUTH_USER'])) {
-            $clientId = $_SERVER['PHP_AUTH_USER'];
-            $clientSecret = $_SERVER['PHP_AUTH_PW'] ?? null;
-        } elseif (!empty($_SERVER['HTTP_AUTHORIZATION'])) {
-            $auth = $_SERVER['HTTP_AUTHORIZATION'];
-            if (stripos($auth, 'Basic ') === 0) {
-                $decoded = base64_decode(substr($auth, 6));
-                if ($decoded !== false) {
-                    $parts = explode(':', $decoded, 2);
-                    $clientId = urldecode($parts[0]);
-                    $clientSecret = isset($parts[1]) ? urldecode($parts[1]) : null;
-                }
-            }
-        }
-
-        // Fall back to POST body
-        if (empty($clientId)) {
-            $clientId = $params['client_id'] ?? null;
-            $clientSecret = $params['client_secret'] ?? null;
-        }
-
-        return [
-            'client_id' => $clientId,
-            'client_secret' => $clientSecret,
-        ];
     }
 
     /**

@@ -39,6 +39,7 @@ namespace SmartAuth\Api\OAuth2;
 dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
 dol_include_once('/smartauth/class/smartauthoauthcode.class.php');
 dol_include_once('/smartauth/class/smartauthoauthtoken.class.php');
+dol_include_once('/smartauth/api/OAuth2/ClientCredentialsReader.php');
 dol_include_once('/smartauth/api/OAuth2/TokenSubject.php');
 dol_include_once('/smartauth/api/OAuth2/ResponseTrait.php');
 dol_include_once('/smartauth/api/OAuth2/ResponseException.php');
@@ -141,7 +142,12 @@ class TokenController
         }
 
         // Authenticate client
-        $this->client = $this->authenticateClient($params);
+        $credentials = ClientCredentialsReader::read($params);
+        if ($credentials['error'] !== null) {
+            $this->sendError('invalid_request', $credentials['error'], 400);
+            return;
+        }
+        $this->client = $this->authenticateClient($credentials);
         if ($this->client === null) {
             $this->sendError('invalid_client', 'Client authentication failed', 401);
             return;
@@ -688,12 +694,11 @@ class TokenController
      * - POST body parameters (client_secret_post)
      * - No authentication for public clients (none)
      *
-     * @param array $params Request parameters
+     * @param array $credentials ClientCredentialsReader::read() result
      * @return \SmartAuthOAuthClient|null Authenticated client or null
      */
-    private function authenticateClient(array $params): ?\SmartAuthOAuthClient
+    private function authenticateClient(array $credentials): ?\SmartAuthOAuthClient
     {
-        $credentials = $this->getClientCredentials($params);
         $clientId = $credentials['client_id'];
         $clientSecret = $credentials['client_secret'];
 
@@ -725,45 +730,6 @@ class TokenController
         }
 
         return $client;
-    }
-
-    /**
-     * Extract client credentials from request
-     *
-     * @param array $params POST parameters
-     * @return array ['client_id' => string, 'client_secret' => string|null]
-     */
-    private function getClientCredentials(array $params): array
-    {
-        $clientId = null;
-        $clientSecret = null;
-
-        // Try HTTP Basic Auth first
-        if (!empty($_SERVER['PHP_AUTH_USER'])) {
-            $clientId = $_SERVER['PHP_AUTH_USER'];
-            $clientSecret = $_SERVER['PHP_AUTH_PW'] ?? null;
-        } elseif (!empty($_SERVER['HTTP_AUTHORIZATION'])) {
-            $auth = $_SERVER['HTTP_AUTHORIZATION'];
-            if (strpos($auth, 'Basic ') === 0) {
-                $decoded = base64_decode(substr($auth, 6));
-                if ($decoded !== false) {
-                    $parts = explode(':', $decoded, 2);
-                    $clientId = urldecode($parts[0]);
-                    $clientSecret = isset($parts[1]) ? urldecode($parts[1]) : null;
-                }
-            }
-        }
-
-        // Fall back to POST body
-        if (empty($clientId)) {
-            $clientId = $params['client_id'] ?? null;
-            $clientSecret = $params['client_secret'] ?? null;
-        }
-
-        return [
-            'client_id' => $clientId,
-            'client_secret' => $clientSecret,
-        ];
     }
 
     /**

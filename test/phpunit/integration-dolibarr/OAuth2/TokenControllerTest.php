@@ -88,6 +88,40 @@ class TokenControllerTest extends OAuthTestCase
     }
 
     /**
+     * RFC 6749 2.3: one authentication method per request.
+     */
+    public function testBasicAndBodyCredentialsTogetherAreRefused(): void
+    {
+        $client = $this->createTestClientFromFixture('confidential');
+
+        $response = $this->simulateTokenRequest(
+            ['grant_type' => 'client_credentials', 'client_secret' => 'test-secret-confidential-12345'],
+            $client->client_id,
+            'test-secret-confidential-12345'
+        );
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertEquals('invalid_request', $response->getErrorCode());
+    }
+
+    /**
+     * A body client_id naming another client than the Basic one is refused.
+     */
+    public function testBasicAndBodyClientIdMismatchIsRefused(): void
+    {
+        $client = $this->createTestClientFromFixture('confidential');
+
+        $response = $this->simulateTokenRequest(
+            ['grant_type' => 'client_credentials', 'client_id' => 'someone-else'],
+            $client->client_id,
+            'test-secret-confidential-12345'
+        );
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertEquals('invalid_request', $response->getErrorCode());
+    }
+
+    /**
      * Test method must be POST
      */
     public function testMethodMustBePost(): void

@@ -25,6 +25,9 @@ class TokenControllerIntegrationTest extends DolibarrRealTestCase
     {
         parent::setUp();
         $this->controller = new TokenController($this->db);
+        // Basic credentials left by another test would be a second
+        // authentication method next to the body ones.
+        unset($_SERVER['PHP_AUTH_USER'], $_SERVER['PHP_AUTH_PW'], $_SERVER['HTTP_AUTHORIZATION']);
 
         // Enable test mode to throw ResponseException instead of exit
         TokenController::enableTestMode();
@@ -36,7 +39,7 @@ class TokenControllerIntegrationTest extends DolibarrRealTestCase
         // Clean up $_SERVER and $_POST
         unset($_SERVER['REQUEST_METHOD']);
         unset($_SERVER['CONTENT_TYPE']);
-        unset($_SERVER['HTTP_AUTHORIZATION']);
+        unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['PHP_AUTH_USER'], $_SERVER['PHP_AUTH_PW']);
         $_POST = [];
         parent::tearDown();
     }
@@ -273,7 +276,7 @@ class TokenControllerIntegrationTest extends DolibarrRealTestCase
         $method->setAccessible(true);
 
         // Will return null because client doesn't exist, but tests the parsing
-        $result = $method->invoke($this->controller, []);
+        $result = $method->invoke($this->controller, \SmartAuth\Api\OAuth2\ClientCredentialsReader::read([]));
 
         $this->assertNull($result);
     }
@@ -286,10 +289,10 @@ class TokenControllerIntegrationTest extends DolibarrRealTestCase
         $method->setAccessible(true);
 
         // Will return null because client doesn't exist, but tests the fallback to POST
-        $result = $method->invoke($this->controller, [
+        $result = $method->invoke($this->controller, \SmartAuth\Api\OAuth2\ClientCredentialsReader::read([
             'client_id' => 'test_client',
             'client_secret' => 'test_secret',
-        ]);
+        ]));
 
         $this->assertNull($result);
     }

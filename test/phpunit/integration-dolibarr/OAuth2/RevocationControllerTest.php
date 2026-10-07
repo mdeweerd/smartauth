@@ -231,6 +231,35 @@ class RevocationControllerTest extends OAuthTestCase
         } catch (ResponseException $e) {
             $this->assertEquals(200, $e->getStatusCode());
         }
+
+        // The owning client authenticated: the token must really be revoked.
+        $tokenRecord = new \SmartAuthOAuthToken($this->db);
+        $this->assertGreaterThan(0, $tokenRecord->fetchByToken($tokenData['token']));
+        $this->assertTrue($tokenRecord->isRevoked());
+    }
+
+    /**
+     * RFC 6749 2.3: one authentication method per request. A secret in the
+     * body next to Basic credentials is refused, not silently dropped.
+     */
+    public function testBasicAndBodyCredentialsTogetherAreRefused(): void
+    {
+        $client = $this->createTestClientFromFixture('confidential');
+        $user = $this->createTestUser();
+        $tokenData = $this->createRefreshToken($client, $user, ['openid', 'offline_access']);
+
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_SERVER['PHP_AUTH_USER'] = $client->client_id;
+        $_SERVER['PHP_AUTH_PW'] = 'test-secret-confidential-12345';
+        $_POST = ['token' => $tokenData['token'], 'client_secret' => 'test-secret-confidential-12345'];
+
+        try {
+            $this->controller->handleRevoke();
+            $this->fail('Expected ResponseException was not thrown');
+        } catch (ResponseException $e) {
+            $this->assertEquals(400, $e->getStatusCode());
+            $this->assertEquals('invalid_request', $e->getErrorCode());
+        }
     }
 
     /**
