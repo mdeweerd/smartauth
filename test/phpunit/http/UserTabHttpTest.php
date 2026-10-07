@@ -246,4 +246,27 @@ class UserTabHttpTest extends DolibarrPageTestCase
 
         $this->assertSame(9, self::tokenStatus($tokenId), 'The revoke link of the page must still work');
     }
+
+    /**
+     * Submit the token mass action the way the browser does: with the hidden
+     * fields the searchFormList form actually carries, nothing added by hand.
+     */
+    public function testTokenMassRevokeFromTheRenderedForm(): void
+    {
+        $tokenId = self::seedToken(self::ADMIN_ID);
+        $body = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID)['body'];
+
+        $this->assertSame(1, preg_match('#<form method="POST" id="searchFormList" action="([^"]*)">(.*?)</form>#s', $body, $form));
+        preg_match_all('#<input type="hidden" name="([^"]+)" value="([^"]*)"#', $form[2], $hidden, PREG_SET_ORDER);
+        $fields = array();
+        foreach ($hidden as $field) {
+            $fields[$field[1]] = html_entity_decode($field[2]);
+        }
+        $fields['action'] = 'masstokenrevoke';
+        $fields['toselect'] = array($tokenId);
+
+        self::request('POST', html_entity_decode($form[1]), $fields);
+
+        $this->assertSame(9, self::tokenStatus($tokenId), 'The mass revoke button of the tab must revoke the selected token');
+    }
 }

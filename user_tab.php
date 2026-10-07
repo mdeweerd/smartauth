@@ -990,6 +990,10 @@ if ($object->id) {
 	$massactionbutton = '';
 
 	print '<form method="POST" id="searchFormList" action="' . $_SERVER["PHP_SELF"] . '">' . "\n";
+	// main.inc.php refuses any POST without the CSRF token, and the mass
+	// actions act on the tokens of the displayed user.
+	print '<input type="hidden" name="token" value="' . newToken() . '">' . "\n";
+	print '<input type="hidden" name="id" value="' . ((int) $targetUserId) . '">' . "\n";
 
 	$newcardbutton = '';
 
