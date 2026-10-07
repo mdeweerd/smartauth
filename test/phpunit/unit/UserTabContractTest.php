@@ -275,4 +275,14 @@ class UserTabContractTest extends TestCase
         $this->assertStringNotContainsString('passsword', self::$source);
         $this->assertStringNotContainsString('$caneditpassword', self::$source);
     }
+
+    /**
+     * doActions ran twice per request, the first time with the parameters of
+     * a thirdparty card: hooks acted twice on the same POST.
+     */
+    public function testDoActionsHookRunsOnce(): void
+    {
+        $this->assertSame(1, substr_count(self::$source, "executeHooks('doActions'"));
+        $this->assertStringNotContainsString("array('id' => \$socid)", self::$source);
+    }
 }
