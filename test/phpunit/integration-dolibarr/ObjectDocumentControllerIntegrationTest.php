@@ -37,6 +37,8 @@ class ObjectDocumentControllerIntegrationTest extends DolibarrRealTestCase
         }
         $conf->societe->enabled = 1;
         $conf->societe->dir_output = DOL_DATA_ROOT . '/societe';
+        // Read by dol_check_secure_access_document(), as on a real instance.
+        $conf->societe->multidir_output = [1 => DOL_DATA_ROOT . '/societe'];
 
         // Enable thirdparty read permissions for test user
         if (!empty($this->testUser) && is_object($this->testUser)) {
@@ -561,6 +563,59 @@ class ObjectDocumentControllerIntegrationTest extends DolibarrRealTestCase
         $this->assertArrayHasKey('documents', $result[0]);
 
         // Cleanup - don't delete to avoid $conf->project error
+    }
+
+    /**
+     * projet->lire alone does not open every project: the documents of a
+     * private project the user is not a contact of must stay out of reach,
+     * as dol_check_secure_access_document() decides for document.php.
+     */
+    public function testProjectDocumentsOfAHiddenProjectAreRefused(): void
+    {
+        global $conf, $db;
+
+        $conf->modules['projet'] = 1;
+        foreach (array('projet', 'project') as $key) {
+            if (!isset($conf->$key) || !is_object($conf->$key)) {
+                $conf->$key = new \stdClass();
+            }
+            $conf->$key->enabled = 1;
+            $conf->$key->dir_output = DOL_DATA_ROOT . '/projet';
+            $conf->$key->multidir_output = array(1 => DOL_DATA_ROOT . '/projet');
+        }
+
+        require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
+        $project = new \Project($db);
+        $project->ref = 'PRIV-' . uniqid();
+        $project->title = 'Private project';
+        $project->public = 0;
+        $project->statut = 1;
+        $this->assertGreaterThan(0, $project->create($this->testUser), (string) $project->error);
+
+        $this->testDocDir = DOL_DATA_ROOT . '/projet/' . $project->ref;
+        @mkdir($this->testDocDir, 0755, true);
+        file_put_contents($this->testDocDir . '/secret.pdf', 'Secret specs');
+
+        $reader = $this->createTestUser(array('login' => 'docreader_' . uniqid(), 'admin' => 0));
+        $reader->admin = 0;
+        $reader->rights = new \stdClass();
+        $reader->rights->projet = (object) array('lire' => 1, 'read' => 1);
+
+        // The router makes the caller the global user, which the core
+        // project check (checkUserAccessToObject) reads.
+        global $user;
+        $savedUser = $user;
+        $user = $reader;
+        try {
+            $index = $this->controller->index(array('type' => 'project', 'id' => $project->id, 'user' => $reader, 'entity' => 1));
+            $download = $this->controller->download(array('type' => 'project', 'id' => $project->id, 'path' => 'secret.pdf', 'user' => $reader, 'entity' => 1));
+        } finally {
+            $user = $savedUser;
+        }
+        $listed = array_column($index[0]['documents'] ?? array(), 'filename');
+        $this->assertNotContains('secret.pdf', $listed, 'The documents of a hidden project must not be listed');
+
+        $this->assertArrayNotHasKey('content', $download[0], 'The document of a hidden project must not be served');
     }
 
     public function testIndexWithProjectTypeReturnsErrorWhenModuleDisabled(): void

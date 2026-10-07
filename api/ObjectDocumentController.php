@@ -189,10 +189,16 @@ class ObjectDocumentController
         // Load existing ecm_files entries for this object
         $ecmIndexed = $this->loadEcmFilesForObject($object);
 
+        $entity = (int) ($payload['entity'] ?? $conf->entity);
+        $accessCache = array();
+
         $documents = [];
         foreach ($files as $file) {
             // Skip if filtered by date
             if ($since && $file['date'] <= $since) {
+                continue;
+            }
+            if (!$this->documentAccessAllowed(dirname($file['fullname']), $file['name'], $user, $entity, $accessCache)) {
                 continue;
             }
 
@@ -463,6 +469,12 @@ class ObjectDocumentController
         if ($docDirReal === false || $fullReal === false || strpos($fullReal . '/', $docDirReal . '/') !== 0) {
             dol_syslog("[SmartAuth] ObjectDocumentController::$caller - Path escapes docDir: " . $fullPath, LOG_WARNING);
             return ['error' => 'Invalid path', 'status' => 400];
+        }
+
+        $accessCache = array();
+        $entity = (int) ($payload['entity'] ?? $conf->entity);
+        if (!$this->documentAccessAllowed(dirname($fullPath), basename($fullPath), $validation['user'], $entity, $accessCache)) {
+            return ['error' => 'File not found', 'status' => 404];
         }
 
         $filename = basename($fullPath);
@@ -986,6 +998,33 @@ class ObjectDocumentController
     }
 
     /**
+     * Whether $user may read the files of $dir, as document.php decides it
+     * (dol_check_secure_access_document): beyond the module read right, this
+     * applies the per-object rules (project visibility, external users bound
+     * to their thirdparty...). Answers are cached per directory.
+     *
+     * @param string $dir      Absolute directory of the file, under DOL_DATA_ROOT
+     * @param string $filename File name
+     * @param \User  $user     Authenticated user
+     * @param int    $entity   Caller's entity id
+     * @param array<string,bool> $cache Answers already computed, by directory
+     * @return bool
+     */
+    private function documentAccessAllowed($dir, $filename, \User $user, $entity, array &$cache)
+    {
+        $dir = rtrim((string) $dir, '/');
+        if (array_key_exists($dir, $cache)) {
+            return $cache[$dir];
+        }
+        $root = rtrim(DOL_DATA_ROOT, '/') . '/';
+        if (strpos($dir . '/', $root) !== 0) {
+            dol_syslog('[SmartAuth] ObjectDocumentController::documentAccessAllowed - directory outside DOL_DATA_ROOT: ' . $dir, LOG_WARNING);
+            return $cache[$dir] = false;
+        }
+        return $cache[$dir] = $this->shareHashAccessAllowed(substr($dir, strlen($root)), $filename, $user, (int) $entity);
+    }
+
+    /**
      * Determine whether the caller may read the file behind a share hash.
      *
      * Mirrors SmartFileController::_loadAndValidateFile : extract modulepart
@@ -1008,6 +1047,14 @@ class ObjectDocumentController
 
         $modulepart = $tmp[0] ?? '';
         $original_file = (($tmp[1] ?? '') ? $tmp[1] . '/' : '') . $filename;
+
+        // Directory names that differ from the modulepart document.php knows:
+        // under 'projet' the generic branch would only test projet->lire and
+        // skip the per-project visibility.
+        $modulepartOfDirectory = array('projet' => 'project', 'categorie' => 'category');
+        if (isset($modulepartOfDirectory[$modulepart])) {
+            $modulepart = $modulepartOfDirectory[$modulepart];
+        }
 
         if (empty($modulepart)) {
             dol_syslog('[SmartAuth] ObjectDocumentController::shareHashAccessAllowed - modulepart not derivable from filepath: ' . $filepath, LOG_WARNING);
@@ -1180,6 +1227,8 @@ class ObjectDocumentController
 
         $documents = [];
         $accessibleIds = [];
+        $entity = (int) ($payload['entity'] ?? $conf->entity);
+        $accessCache = array();
 
         foreach ($objects as $obj) {
             $accessibleIds[] = $obj['id'];
@@ -1197,6 +1246,9 @@ class ObjectDocumentController
             foreach ($files as $file) {
                 // Skip files not modified since last sync
                 if ($since > 0 && $file['date'] <= $since) {
+                    continue;
+                }
+                if (!$this->documentAccessAllowed(dirname($file['fullname']), $file['name'], $user, $entity, $accessCache)) {
                     continue;
                 }
 
