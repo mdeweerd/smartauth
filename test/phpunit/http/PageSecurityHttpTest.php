@@ -70,6 +70,70 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         self::assertTrue(strpos($response['body'], 'Access denied') !== false, $message);
     }
 
+    /**
+     * @return array{status:int, body:string}
+     */
+    private static function postAuthList(?string $login, array $fields): array
+    {
+        $fields['token'] = self::csrfTokenOf($login, '/custom/smartauth/auth_list.php');
+        return $login === null
+            ? self::request('POST', '/custom/smartauth/auth_list.php', $fields)
+            : self::requestAs($login, 'POST', '/custom/smartauth/auth_list.php', $fields);
+    }
+
+    public function testAuthListMassDisableSkipsTokensOfOtherUsers(): void
+    {
+        $foreign = self::seedToken(1);
+
+        self::postAuthList(self::READER, [
+            'massaction' => 'disable',
+            'confirmmassaction' => '1',
+            'toselect' => [$foreign],
+        ]);
+
+        $this->assertSame(1, self::tokenStatus($foreign), 'A reader must not disable the token of another user');
+    }
+
+    public function testAuthListMassDisableActsOnOwnToken(): void
+    {
+        $own = self::seedToken(self::$readerId);
+
+        self::postAuthList(self::READER, [
+            'massaction' => 'disable',
+            'confirmmassaction' => '1',
+            'toselect' => [$own],
+        ]);
+
+        $this->assertNotSame(1, self::tokenStatus($own), 'The owner must still be able to disable their token');
+        $this->assertNotNull(self::tokenStatus($own), 'Disabling must keep the row');
+    }
+
+    public function testAuthListMassDeleteRefusedToNonAdmin(): void
+    {
+        $own = self::seedToken(self::$readerId);
+
+        self::postAuthList(self::READER, [
+            'action' => 'delete',
+            'confirm' => 'yes',
+            'toselect' => [$own],
+        ]);
+
+        $this->assertSame(1, self::tokenStatus($own), 'Deleting tokens is reserved to admins');
+    }
+
+    public function testAuthListMassDeleteSkipsOtherEntity(): void
+    {
+        $foreignEntity = self::seedToken(self::$otherEntityUserId, 2);
+
+        self::postAuthList(null, [
+            'action' => 'delete',
+            'confirm' => 'yes',
+            'toselect' => [$foreignEntity],
+        ]);
+
+        $this->assertSame(1, self::tokenStatus($foreignEntity), 'An admin of entity 1 must not delete a token of entity 2');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

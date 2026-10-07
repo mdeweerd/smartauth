@@ -59,6 +59,31 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         return $obj ? (int) $obj->status : null;
     }
 
+    public function testFilterActionableKeepsOwnTokensOfVisibleEntities(): void
+    {
+        $own = $this->seedToken((int) $this->testUser->id);
+        $foreign = $this->seedToken($this->otherUserId);
+        $otherEntity = $this->seedToken((int) $this->testUser->id);
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET entity = 2 WHERE rowid = " . $otherEntity);
+
+        $kept = $this->tokenAdmin->filterActionable([$own, $foreign, $otherEntity, 'x', 0], '1', (int) $this->testUser->id);
+
+        $this->assertSame([$own => (int) $this->testUser->id], $kept);
+    }
+
+    public function testFilterActionableWithoutOwnerKeepsEveryOwnerOfTheEntity(): void
+    {
+        $own = $this->seedToken((int) $this->testUser->id);
+        $foreign = $this->seedToken($this->otherUserId);
+        $otherEntity = $this->seedToken($this->otherUserId);
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET entity = 2 WHERE rowid = " . $otherEntity);
+
+        $kept = $this->tokenAdmin->filterActionable([$own, $foreign, $otherEntity], '1', 0);
+
+        ksort($kept);
+        $this->assertSame([$own => (int) $this->testUser->id, $foreign => $this->otherUserId], $kept);
+    }
+
     public function testRevokeDisablesTokenButKeepsRow(): void
     {
         $tokenId = $this->seedToken((int) $this->testUser->id);

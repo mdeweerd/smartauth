@@ -189,18 +189,11 @@ $object->fields = dol_sort_array($object->fields, 'position');
 //$arrayfields['anotherfield'] = array('type'=>'integer', 'label'=>'AnotherField', 'checked'=>1, 'enabled'=>1, 'position'=>90, 'csslist'=>'right');
 $arrayfields = dol_sort_array($arrayfields, 'position');
 
-// There is several ways to check permission.
-// Set $enablepermissioncheck to 1 to enable a minimum low level of checks
-$enablepermissioncheck = 0;
-if ($enablepermissioncheck) {
-	$permissiontoread = $user->hasRight('smartauth', 'auth', 'read');
-	$permissiontoadd = $user->hasRight('smartauth', 'auth', 'write');
-	$permissiontodelete = $user->hasRight('smartauth', 'auth', 'delete');
-} else {
-	$permissiontoread = 1;
-	$permissiontoadd = 1;
-	$permissiontodelete = 1;
-}
+// The module declares a single permission (smartauth->read). A reader manages
+// their own tokens only; deleting rows (audit trail of sessions) is for admins.
+$permissiontoread = $user->hasRight('smartauth', 'read');
+$permissiontoadd = 0;
+$permissiontodelete = !empty($user->admin);
 
 // Security check (enable the most restrictive one)
 if ($user->socid > 0) accessforbidden();
@@ -255,6 +248,15 @@ if (empty($reshook)) {
 		$massaction = ''; // Protection to avoid mass action if we force a new search during a mass action confirmation
 	}
 
+	// A selection is posted by the browser and can be forged: keep only the
+	// tokens of the visible entities, and of the caller unless admin.
+	if (!empty($toselect)) {
+		dol_include_once('/smartauth/class/smartauthusertokenadmin.class.php');
+		$tokenAdmin = new SmartAuthUserTokenAdmin($db);
+		$actionableTokens = $tokenAdmin->filterActionable($toselect, getEntity('auth'), empty($user->admin) ? (int) $user->id : 0);
+		$toselect = array_keys($actionableTokens);
+	}
+
 	// Mass actions
 	$objectclass = 'SmartAuth';
 	$objectlabel = 'SmartAuth';
@@ -263,14 +265,12 @@ if (empty($reshook)) {
 
 	// You can add more action here
 	// if ($action == 'xxx' && $permissiontoxxx) ...
-	if ($massaction == 'disable') {
-		$objToDisable = new SmartAuth($db);
-		foreach ($toselect as $keytodisable) {
-			$resToDisable = $objToDisable->fetch((int) $keytodisable);
-			if ($resToDisable > 0) {
-				$objToDisable->setDisabled($user);
-			} else {
-				dol_syslog("[SmartAuth] error on disable token id #" . $keytodisable, LOG_ERR);
+	if ($massaction == 'disable' && !empty($actionableTokens)) {
+		// revoke() also revokes the token family, so the session cannot
+		// come back through /refresh.
+		foreach ($actionableTokens as $tokenToDisable => $tokenOwner) {
+			if ($tokenAdmin->revoke((int) $tokenToDisable, (int) $tokenOwner) !== SmartAuthUserTokenAdmin::RES_OK) {
+				dol_syslog("[SmartAuth] error on disable token id #" . $tokenToDisable, LOG_ERR);
 			}
 		}
 	}

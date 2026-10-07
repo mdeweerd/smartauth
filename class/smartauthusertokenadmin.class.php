@@ -80,6 +80,58 @@ class SmartAuthUserTokenAdmin
     }
 
     /**
+     * Keep, out of a selection posted by a list page, only the tokens the
+     * caller may act on: rows of the visible entities and, unless the caller
+     * manages every user ($ownerId = 0), rows owned by $ownerId. A forged id
+     * outside that scope is logged and dropped.
+     *
+     * @param array<int|string> $tokenIds Selected ids (toselect[])
+     * @param string $entityList Comma-separated entity ids, as getEntity() returns
+     * @param int $ownerId Restrict to tokens of this user, 0 for no restriction
+     * @return array<int,int> token id => owner user id (fk_authid)
+     */
+    public function filterActionable(array $tokenIds, string $entityList, int $ownerId): array
+    {
+        $ids = array();
+        foreach ($tokenIds as $one) {
+            if ((int) $one > 0) {
+                $ids[(int) $one] = (int) $one;
+            }
+        }
+        if (empty($ids)) {
+            return array();
+        }
+        $entities = array_filter(array_map('intval', explode(',', $entityList)), function ($e) {
+            return $e >= 0;
+        });
+        if (empty($entities)) {
+            dol_syslog('[SmartAuth] SmartAuthUserTokenAdmin: no visible entity, selection dropped', LOG_WARNING);
+            return array();
+        }
+
+        $sql = "SELECT rowid, fk_authid FROM " . MAIN_DB_PREFIX . self::AUTH_TABLE;
+        $sql .= " WHERE rowid IN (" . implode(',', $ids) . ")";
+        $sql .= " AND entity IN (" . implode(',', $entities) . ")";
+        if ($ownerId > 0) {
+            $sql .= " AND fk_authid = " . (int) $ownerId;
+        }
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            dol_syslog('[SmartAuth] SmartAuthUserTokenAdmin: selection filter failed: ' . $this->db->lasterror(), LOG_ERR);
+            return array();
+        }
+
+        $allowed = array();
+        while ($obj = $this->db->fetch_object($resql)) {
+            $allowed[(int) $obj->rowid] = (int) $obj->fk_authid;
+        }
+        foreach (array_diff_key($ids, $allowed) as $dropped) {
+            dol_syslog('[SmartAuth] SmartAuthUserTokenAdmin: token #' . $dropped . ' dropped from the selection, out of the caller scope', LOG_WARNING);
+        }
+        return $allowed;
+    }
+
+    /**
      * Family id of a token row, or 0 when the row carries none (legacy tokens
      * predate the family mechanism).
      */
