@@ -283,7 +283,7 @@ class RouteController
 			return; // Error already handled
 		}
 
-		list($user, $entity, $token_id, $buyer, $family_id, $device_id) = $authContext;
+		list($user, $entity, $token_id, $buyer, $family_id, $device_id, $oauthContext) = $authContext;
 
 		// Execute controller action
 		self::executeAction(
@@ -296,7 +296,7 @@ class RouteController
 			$buyer,
 			$family_id,
 			$device_id,
-			null,
+			$oauthContext,
 			$urlParams
 		);
 	}
