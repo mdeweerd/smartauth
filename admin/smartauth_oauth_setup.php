@@ -77,6 +77,7 @@ $error = 0;
 $dolibarrClientExists = false;
 $dolibarrClientId = 'dolibarr-erp';
 $sql = "SELECT rowid FROM ".MAIN_DB_PREFIX."smartauth_oauth_clients WHERE client_id = '".$db->escape($dolibarrClientId)."'";
+$sql .= " AND entity IN (".getEntity('smartauthoauthclient').")";
 $resql = $db->query($sql);
 if ($resql && $db->num_rows($resql) > 0) {
 	$dolibarrClientExists = true;
@@ -146,23 +147,34 @@ if ($action == 'test_connection') {
 
 	$discoveryUrl = rtrim($issuer, '/').'/.well-known/openid-configuration';
 
-	$ch = curl_init($discoveryUrl);
-	curl_setopt_array($ch, array(
-		CURLOPT_RETURNTRANSFER => true,
-		CURLOPT_TIMEOUT => 5,
-		CURLOPT_CONNECTTIMEOUT => 2,
-		CURLOPT_SSL_VERIFYPEER => true,
-		CURLOPT_SSL_VERIFYHOST => 2,
-	));
-
-	$response = curl_exec($ch);
-	$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-	$curlError = curl_error($ch);
-	curl_close($ch);
+	// getURLContent() applies the proxy and TLS setup of Dolibarr. The issuer
+	// is usually this very server, hence a local URL is allowed (2).
+	// A health check: short timeouts (as the previous cURL call had), restored
+	// right after so the rest of the request keeps the instance setup.
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/geturl.lib.php';
+	$savedTimeouts = array(
+		'MAIN_USE_CONNECT_TIMEOUT' => $conf->global->MAIN_USE_CONNECT_TIMEOUT ?? null,
+		'MAIN_USE_RESPONSE_TIMEOUT' => $conf->global->MAIN_USE_RESPONSE_TIMEOUT ?? null,
+	);
+	$conf->global->MAIN_USE_CONNECT_TIMEOUT = 2;
+	$conf->global->MAIN_USE_RESPONSE_TIMEOUT = 5;
+	$result = getURLContent($discoveryUrl, 'GET', '', 1, array('Accept: application/json'), array('http', 'https'), 2);
+	foreach ($savedTimeouts as $timeoutName => $timeoutValue) {
+		if ($timeoutValue === null) {
+			unset($conf->global->$timeoutName);
+		} else {
+			$conf->global->$timeoutName = $timeoutValue;
+		}
+	}
+	$response = is_array($result) ? (string) ($result['content'] ?? '') : '';
+	$httpCode = is_array($result) ? (int) ($result['http_code'] ?? 0) : 0;
+	$curlError = is_array($result) ? (string) ($result['curl_error_msg'] ?? '') : 'getURLContent failed';
 
 	if ($curlError) {
+		dol_syslog('[SmartAuth] oauth setup: discovery test of '.$discoveryUrl.' failed: '.$curlError, LOG_WARNING);
 		setEventMessages($langs->trans('SmartAuthDolibarrTestFailed', $curlError), null, 'errors');
 	} elseif ($httpCode !== 200) {
+		dol_syslog('[SmartAuth] oauth setup: discovery test of '.$discoveryUrl.' answered HTTP '.$httpCode, LOG_WARNING);
 		setEventMessages($langs->trans('SmartAuthDolibarrTestFailed', 'HTTP '.$httpCode), null, 'errors');
 	} else {
 		$config = json_decode($response, true);
@@ -485,7 +497,8 @@ if ($oauthEnabled) {
 
 		// Get redirect URI from database
 		$redirectUriDisplay = '';
-		$sql = "SELECT redirect_uris FROM ".MAIN_DB_PREFIX."smartauth_oauth_clients WHERE client_id = 'dolibarr-erp'";
+		$sql = "SELECT redirect_uris FROM ".MAIN_DB_PREFIX."smartauth_oauth_clients WHERE client_id = '".$db->escape($dolibarrClientId)."'";
+		$sql .= " AND entity IN (".getEntity('smartauthoauthclient').")";
 		$resql = $db->query($sql);
 		if ($resql && $obj = $db->fetch_object($resql)) {
 			$uris = json_decode($obj->redirect_uris, true);
@@ -518,10 +531,9 @@ if ($oauthEnabled) {
 		print '<tr class="oddeven">';
 		print '<td>'.$langs->trans("SmartAuthDolibarrInstallDoc").'</td>';
 		print '<td>';
-		$docPath = dol_buildpath('/smartauth/docs/install_dolibarr_client.md', 0);
-		print '<a href="'.dol_buildpath('/smartauth/docs/install_dolibarr_client.md', 1).'" target="_blank">';
+		print '<a href="'.dol_buildpath('/smartauth/docs/users/oauth.md', 1).'" target="_blank">';
 		print img_picto('', 'file', 'class="pictofixedwidth"');
-		print 'install_dolibarr_client.md';
+		print 'docs/users/oauth.md';
 		print '</a>';
 		print '</td>';
 		print '</tr>';

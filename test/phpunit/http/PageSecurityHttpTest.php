@@ -515,6 +515,28 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertSame(1800, (int) $row['access_token_lifetime']);
     }
 
+    /**
+     * The internal Dolibarr client of entity 2 must not stop entity 1 from
+     * creating its own.
+     */
+    public function testOAuthSetupLooksForTheDolibarrClientOfItsEntity(): void
+    {
+        $pdo = self::pdo();
+        $pdo->exec("DELETE FROM llx_smartauth_oauth_clients WHERE client_id = 'dolibarr-erp'");
+        $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
+            . " is_confidential, require_pkce, status, datec, entity)"
+            . " VALUES ('DOLIBARR-INTERNAL', 'dolibarr-erp', 'Dolibarr ERP', '[]', '[]', '[]', 0, 1, 1, '2026-01-01 00:00:00', 2)");
+
+        $pdo->exec("DELETE FROM llx_const WHERE name = 'SMARTAUTH_OAUTH_ENABLED'");
+        $pdo->exec("INSERT INTO llx_const (name, entity, value, type, visible) VALUES ('SMARTAUTH_OAUTH_ENABLED', 1, '1', 'chaine', 0)");
+
+        $body = $this->get('/custom/smartauth/admin/smartauth_oauth_setup.php')['body'];
+        $pdo->exec("DELETE FROM llx_smartauth_oauth_clients WHERE client_id = 'dolibarr-erp'");
+        $pdo->exec("DELETE FROM llx_const WHERE name = 'SMARTAUTH_OAUTH_ENABLED'");
+
+        $this->assertStringContainsString('Create Dolibarr Client', $body, 'The client of entity 2 is taken for the one of entity 1');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');
