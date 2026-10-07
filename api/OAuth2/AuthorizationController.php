@@ -593,6 +593,23 @@ class AuthorizationController
             return [$user->getFullName($GLOBALS['langs']), (string) $user->login];
         }
 
+        // member subject: llx_adherent, never llx_societe_account (same ids,
+        // different people).
+        if ($this->subject !== null && $this->subject->isMember()) {
+            $sql = 'SELECT login, firstname, lastname, societe FROM ' . MAIN_DB_PREFIX . 'adherent WHERE rowid = ' . (int) $this->subject->getId();
+            $resql = $this->db->query($sql);
+            $obj = $resql ? $this->db->fetch_object($resql) : null;
+            if (!is_object($obj)) {
+                dol_syslog('[SmartAuth] AuthorizationController::subjectDisplay member ' . (int) $this->subject->getId() . ' not found: ' . $this->db->lasterror(), LOG_WARNING);
+                return ['', ''];
+            }
+            $memberName = trim((string) $obj->firstname . ' ' . (string) $obj->lastname);
+            if ($memberName === '') {
+                $memberName = (string) $obj->societe;
+            }
+            return [$memberName !== '' ? $memberName : (string) $obj->login, (string) $obj->login];
+        }
+
         // account subject
         $login = '';
         $socName = '';
