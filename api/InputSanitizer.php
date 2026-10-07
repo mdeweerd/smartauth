@@ -206,7 +206,8 @@ class InputSanitizer
 	}
 
 	/**
-	 * Dispatch sanitization based on type
+	 * Dispatch sanitization based on type: external sanitizers registered
+	 * through smartmaker_addSanitizers first, then the built-in types.
 	 *
 	 * @param mixed  $value Raw value
 	 * @param string $type  Sanitization type
@@ -215,7 +216,7 @@ class InputSanitizer
 	 *
 	 * @return mixed Sanitized value
 	 */
-	private static function sanitizeByType($value, string $type, array $rules, string $field)
+	public static function sanitizeByType($value, string $type, array $rules, string $field)
 	{
 		// Check for external sanitizer first
 		$externalSanitizers = self::loadExternalSanitizers();
@@ -249,10 +250,10 @@ class InputSanitizer
 			case self::TYPE_FLOAT:
 				$float = self::sanitizeFloat($value);
 				if (isset($rules['min']) && $float < $rules['min']) {
-					$float = $rules['min'];
+					$float = (float) $rules['min'];
 				}
 				if (isset($rules['max']) && $float > $rules['max']) {
-					$float = $rules['max'];
+					$float = (float) $rules['max'];
 				}
 				return $float;
 

@@ -348,6 +348,42 @@ class RouteControllerTest extends TestCase
     // =============================================
 
     /**
+     * A float field keeps its numeric type (it used to fall to the string
+     * default branch).
+     */
+    public function testSanitizeFieldFloat(): void
+    {
+        $method = $this->getPrivateMethod('sanitizeField');
+
+        $result = $method->invoke(null, '12.5', ['type' => 'float', 'max' => 10], 'amount');
+
+        $this->assertSame(10.0, (float) $result);
+        $this->assertIsFloat($result);
+    }
+
+    /**
+     * A sanitizer registered by a module through smartmaker_addSanitizers
+     * must apply to real requests, which go through sanitizeField().
+     */
+    public function testSanitizeFieldUsesExternalSanitizers(): void
+    {
+        $cache = new \ReflectionProperty(\SmartAuth\Api\InputSanitizer::class, 'externalSanitizers');
+        $cache->setAccessible(true);
+        $cache->setValue(null, ['phone_digits' => function ($value) {
+            return preg_replace('/[^0-9]/', '', (string) $value);
+        }]);
+
+        try {
+            $method = $this->getPrivateMethod('sanitizeField');
+            $result = $method->invoke(null, '+33 6 12-34', ['type' => 'phone_digits'], 'phone');
+        } finally {
+            $cache->setValue(null, null);
+        }
+
+        $this->assertSame('3361234', $result);
+    }
+
+    /**
      * Test sanitizeField with string type
      */
     public function testSanitizeFieldString(): void

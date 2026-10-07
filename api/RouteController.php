@@ -518,46 +518,9 @@ class RouteController
 	 */
 	private static function sanitizeField($value, array $rules, string $field)
 	{
-		$type = $rules['type'] ?? InputSanitizer::TYPE_STRING;
-		$maxLen = $rules['maxLen'] ?? InputSanitizer::MAX_STRING_LENGTH;
-
-		switch ($type) {
-			case InputSanitizer::TYPE_EMAIL:
-				return InputSanitizer::sanitizeEmail($value);
-
-			case InputSanitizer::TYPE_UUID:
-				return InputSanitizer::sanitizeUUID($value);
-
-			case InputSanitizer::TYPE_INT:
-				$int = InputSanitizer::sanitizeInt($value);
-				if (isset($rules['min']) && $int < $rules['min']) {
-					$int = $rules['min'];
-				}
-				if (isset($rules['max']) && $int > $rules['max']) {
-					$int = $rules['max'];
-				}
-				return $int;
-
-			case InputSanitizer::TYPE_BOOL:
-				return InputSanitizer::sanitizeBool($value);
-
-			case InputSanitizer::TYPE_ALPHANUMERIC:
-				return InputSanitizer::sanitizeAlphanumeric($value, $maxLen);
-
-			case InputSanitizer::TYPE_RAW:
-				// No sanitization (for passwords, etc.)
-				return $value;
-
-			case InputSanitizer::TYPE_ARRAY:
-				if (!is_array($value)) {
-					return [];
-				}
-				return InputSanitizer::sanitizeArray($value, $rules['itemType'] ?? InputSanitizer::TYPE_STRING, $rules);
-
-			case InputSanitizer::TYPE_STRING:
-			default:
-				return InputSanitizer::sanitizeString($value, $maxLen);
-		}
+		// Single implementation: InputSanitizer also applies the sanitizers
+		// that modules register through smartmaker_addSanitizers.
+		return InputSanitizer::sanitizeByType($value, (string) ($rules['type'] ?? InputSanitizer::TYPE_STRING), $rules, $field);
 	}
 
 	/**
