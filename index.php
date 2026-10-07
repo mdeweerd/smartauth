@@ -91,8 +91,6 @@ print load_fiche_titre($langs->trans("SmartAuthDashboard"), '', 'smartauth.png@s
 
 // Quick actions bar
 print '<div class="tabsAction">';
-// print '<a class="butAction" href="'.DOL_URL_ROOT.'/custom/smartauth/auth_list.php">'.$langs->trans("ViewAllTokens").'</a>';
-// print '<a class="butAction" href="'.DOL_URL_ROOT.'/custom/smartauth/logs_list.php">'.$langs->trans("ViewLogs").'</a>';
 print '</div>';
 
 print '<div class="fichecenter">';
@@ -116,7 +114,7 @@ print '<span class="info-box-text" style="color: rgba(255,255,255,0.8); font-siz
 print '<span class="info-box-number" style="font-size: 32px; font-weight: bold;">'.number_format($stats['active_tokens'], 0, ',', ' ').'</span>';
 print '<div style="font-size: 11px; margin-top: 5px; opacity: 0.9;">';
 $pct_change = $stats['tokens_change_pct'];
-$arrow = $pct_change >= 0 ? '↑' : '↓';
+$arrow = '<span class="fa fa-arrow-'.($pct_change >= 0 ? 'up' : 'down').'"></span>';
 $color = $pct_change >= 0 ? '#4ade80' : '#f87171';
 print '<span style="color: '.$color.';">'.$arrow.' '.abs($pct_change).'%</span> vs last 7 days';
 print '</div>';
@@ -188,7 +186,7 @@ if (!empty($alerts)) {
 		print '<div style="margin: 5px 0; padding: 8px; background: white; border-radius: 4px; font-size: 13px;">';
 		print $icon.' <strong>'.dol_escape_htmltag($alert['title']).'</strong>: '.dol_escape_htmltag($alert['message']);
 		if (!empty($alert['link'])) {
-			print ' <a href="'.$alert['link'].'" style="color: #2563eb;">'.dol_escape_htmltag($langs->trans("ViewDetails")).' →</a>';
+			print ' <a href="'.dol_escape_htmltag($alert['link']).'" style="color: #2563eb;">'.dol_escape_htmltag($langs->trans("ViewDetails")).' <span class="fa fa-arrow-right"></span></a>';
 		}
 		print '</div>';
 	}
@@ -259,7 +257,7 @@ if (!empty($top_users)) {
 
 		// Actions
 		print '<td class="right">';
-		print '<a href="'.DOL_URL_ROOT.'/custom/smartauth/auth_list.php?search_user='.$user_stat['user_id'].'" class="butAction" style="padding: 5px 10px; margin: 0;">'.dol_escape_htmltag($langs->trans("ViewTokens")).'</a>';
+		print '<a href="'.dol_buildpath('/smartauth/auth_list.php', 1).'?search_user='.((int) $user_stat['user_id']).'" class="butAction" style="padding: 5px 10px; margin: 0;">'.dol_escape_htmltag($langs->trans("ViewTokens")).'</a>';
 		print '</td>';
 
 		print '</tr>';
@@ -283,13 +281,13 @@ print '<div style="font-weight: bold; margin-bottom: 10px; color: #374151;">';
 print '<i class="fa fa-link"></i> '.$langs->trans("QuickLinks");
 print '</div>';
 print '<div style="display: flex; flex-direction: column; gap: 8px;">';
-print '<a href="'.DOL_URL_ROOT.'/custom/smartauth/auth_list.php" class="valignmiddle" style="padding: 8px; background: white; border-radius: 4px; display: block;">';
+print '<a href="'.dol_buildpath('/smartauth/auth_list.php', 1).'" class="valignmiddle" style="padding: 8px; background: white; border-radius: 4px; display: block;">';
 print '<i class="fa fa-list"></i> '.$langs->trans("ManageTokens");
 print '</a>';
-print '<a href="'.DOL_URL_ROOT.'/custom/smartauth/logs_list.php" class="valignmiddle" style="padding: 8px; background: white; border-radius: 4px; display: block;">';
+print '<a href="'.dol_buildpath('/smartauth/logs_list.php', 1).'" class="valignmiddle" style="padding: 8px; background: white; border-radius: 4px; display: block;">';
 print '<i class="fa fa-file-text"></i> '.$langs->trans("ViewLogs");
 print '</a>';
-print '<a href="'.DOL_URL_ROOT.'/custom/smartauth/admin/setup.php" class="valignmiddle" style="padding: 8px; background: white; border-radius: 4px; display: block;">';
+print '<a href="'.dol_buildpath('/smartauth/admin/setup.php', 1).'" class="valignmiddle" style="padding: 8px; background: white; border-radius: 4px; display: block;">';
 print '<i class="fa fa-cog"></i> '.$langs->trans("Configuration");
 print '</a>';
 print '</div>';
@@ -551,7 +549,7 @@ function getSecurityAlerts($db, $canSeeInstanceWide = false)
 				'type' => 'replay_attack',
 				'title' => 'Replay Attack Detected',
 				'message' => $obj->count.' token families revoked in last 24h due to suspicious activity',
-				'link' => DOL_URL_ROOT.'/custom/smartauth/auth_list.php?search_status=9'
+				'link' => dol_buildpath('/smartauth/auth_list.php', 1).'?search_status=9'
 			];
 		}
 	}
