@@ -285,4 +285,14 @@ class UserTabContractTest extends TestCase
         $this->assertSame(1, substr_count(self::$source, "executeHooks('doActions'"));
         $this->assertStringNotContainsString("array('id' => \$socid)", self::$source);
     }
+
+    /**
+     * The token list and the log list printed their column titles with the
+     * same 20-line loop, copied: one helper now builds both.
+     */
+    public function testColumnTitlesAreBuiltByOneHelper(): void
+    {
+        $this->assertSame(0, substr_count(self::$source, "the 'small' css must not be used for the title label"), 'Column title loop still inlined');
+        $this->assertSame(2, substr_count(self::$source, 'smartauthPrintListFieldTitles('));
+    }
 }

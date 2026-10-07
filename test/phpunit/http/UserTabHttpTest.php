@@ -112,6 +112,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
             'The tab must render; a failing list query would void the isolation assertions'
         );
         $this->assertStringContainsString('data-rowid', $response['body'], 'The token list must have rows');
+        $this->assertSame(2, substr_count($response['body'], 'sortfield=t.ip'), 'Both lists (tokens, logs) must render their sortable column titles');
     }
 
     /**

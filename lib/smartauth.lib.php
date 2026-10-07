@@ -122,3 +122,37 @@ function smartauthLogsScopeSql($user, $alias = 't')
 
 	return $sql;
 }
+
+/**
+ * Print the sortable column titles of a list built on $object->fields, for
+ * the columns checked in $arrayfields (same rendering as the ModuleBuilder
+ * lists).
+ *
+ * @param CommonObject $object     Object whose fields describe the columns
+ * @param array        $arrayfields Columns definition, keyed 't.<field>'
+ * @param string       $param      Extra URL parameters of the sort links
+ * @param string       $sortfield  Current sort field
+ * @param string       $sortorder  Current sort order
+ * @param array        $totalarray Totals of the list, 'nbfield' is incremented
+ * @return void
+ */
+function smartauthPrintListFieldTitles($object, $arrayfields, $param, $sortfield, $sortorder, &$totalarray)
+{
+	foreach ($object->fields as $key => $val) {
+		if (empty($arrayfields['t.'.$key]['checked'])) {
+			continue;
+		}
+		$cssforfield = (empty($val['csslist']) ? (empty($val['css']) ? '' : $val['css']) : $val['csslist']);
+		if ($key == 'status') {
+			$cssforfield .= ($cssforfield ? ' ' : '').'center';
+		} elseif (in_array($val['type'], array('date', 'datetime', 'timestamp'))) {
+			$cssforfield .= ($cssforfield ? ' ' : '').'center';
+		} elseif (in_array($val['type'], array('double(24,8)', 'double(6,3)', 'integer', 'real', 'price')) && !in_array($key, array('id', 'rowid', 'ref', 'status')) && $val['label'] != 'TechnicalID' && empty($val['arrayofkeyval'])) {
+			$cssforfield .= ($cssforfield ? ' ' : '').'right';
+		}
+		// The 'small' css must not be used for a title label
+		$cssforfield = preg_replace('/small\s*/', '', $cssforfield);
+		print getTitleFieldOfList($arrayfields['t.'.$key]['label'], 0, $_SERVER['PHP_SELF'], 't.'.$key, '', $param, ($cssforfield ? 'class="'.$cssforfield.'"' : ''), $sortfield, $sortorder, ($cssforfield ? $cssforfield.' ' : ''), 0, (empty($val['helplist']) ? '' : $val['helplist']))."\n";
+		$totalarray['nbfield']++;
+	}
+}
