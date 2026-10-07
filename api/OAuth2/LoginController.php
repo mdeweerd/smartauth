@@ -59,7 +59,9 @@ class LoginController
     const RATE_LIMIT_IP_WINDOW = 300;
 
     /**
-     * Maximum login attempts per username
+     * Maximum failed attempts on one login from one address. Keyed on the
+     * pair so that a stranger guessing a known login does not lock its
+     * owner out everywhere.
      */
     const RATE_LIMIT_USER_MAX = 5;
 
@@ -67,6 +69,13 @@ class LoginController
      * Rate limit window for username (seconds)
      */
     const RATE_LIMIT_USER_WINDOW = 900;
+
+    /**
+     * Ceiling on failed attempts on one login from all addresses, against a
+     * guess spread over many addresses. Reaching it locks the login for
+     * everyone: the price of bounding distributed guessing.
+     */
+    const RATE_LIMIT_LOGIN_MAX = 50;
 
     /**
      * CSRF token session key
@@ -204,30 +213,7 @@ class LoginController
         // Get client IP for rate limiting
         $clientIp = $this->getClientIp();
 
-        // Check rate limit by IP
-        $ipCheck = $this->rateLimiter->checkLimit(
-            $clientIp,
-            self::RATE_LIMIT_ACTION,
-            self::RATE_LIMIT_IP_MAX,
-            self::RATE_LIMIT_IP_WINDOW
-        );
-
-        if (!$ipCheck['allowed']) {
-            dol_syslog('[SmartAuth] LoginController: Rate limited IP ' . $clientIp, LOG_WARNING);
-            $this->redirectWithError($errorRedirectBase, 'rate_limited');
-            return;
-        }
-
-        // Check rate limit by username
-        $userCheck = $this->rateLimiter->checkLimit(
-            'user:' . strtolower($username),
-            self::RATE_LIMIT_ACTION,
-            self::RATE_LIMIT_USER_MAX,
-            self::RATE_LIMIT_USER_WINDOW
-        );
-
-        if (!$userCheck['allowed']) {
-            dol_syslog('[SmartAuth] LoginController: Rate limited user ' . $username, LOG_WARNING);
+        if ($this->isThrottled($clientIp, $username)) {
             $this->redirectWithError($errorRedirectBase, 'rate_limited');
             return;
         }
@@ -236,9 +222,7 @@ class LoginController
         $subject = $this->subjectAuthenticator->authenticate($username, $password);
         $success = ($subject !== null);
 
-        // Record attempt for rate limiting
-        $this->rateLimiter->recordAttempt($clientIp, self::RATE_LIMIT_ACTION, $success);
-        $this->rateLimiter->recordAttempt('user:' . strtolower($username), self::RATE_LIMIT_ACTION, $success);
+        $this->recordLoginAttempt($clientIp, $username, $success);
 
         if (!$success) {
             dol_syslog('[SmartAuth] LoginController: Authentication failed for ' . $username, LOG_INFO);
@@ -260,9 +244,11 @@ class LoginController
             return;
         }
 
-        // Authentication successful - reset rate limit for this user
+        // Authentication successful: clear this address and this pair. The
+        // login-wide ceiling is left to expire, a success from one address
+        // says nothing about the guesses made from the others.
         $this->rateLimiter->reset($clientIp, self::RATE_LIMIT_ACTION);
-        $this->rateLimiter->reset('user:' . strtolower($username), self::RATE_LIMIT_ACTION);
+        $this->rateLimiter->reset($this->pairLockKey($clientIp, $username), self::RATE_LIMIT_ACTION);
 
         // Create session
         $this->sessionManager->createSession($subject);
@@ -296,6 +282,52 @@ class LoginController
             ]);
             session_start();
         }
+    }
+
+    /**
+     * Rate limiter key of one (address, login) pair. The login is hashed to
+     * fit the 255-character identifier column whatever its length.
+     */
+    private function pairLockKey(string $ip, string $username): string
+    {
+        return 'ipuser:' . $ip . '|' . hash('sha256', strtolower($username));
+    }
+
+    /**
+     * Is a login attempt from this address on this login refused?
+     *
+     * Three buckets: the address, the (address, login) pair, and a loose
+     * login-wide ceiling.
+     *
+     * @return bool
+     */
+    private function isThrottled(string $ip, string $username): bool
+    {
+        $buckets = [
+            [$ip, self::RATE_LIMIT_IP_MAX, self::RATE_LIMIT_IP_WINDOW, 'IP ' . $ip],
+            [$this->pairLockKey($ip, $username), self::RATE_LIMIT_USER_MAX, self::RATE_LIMIT_USER_WINDOW, 'login ' . $username . ' from ' . $ip],
+            ['user:' . strtolower($username), self::RATE_LIMIT_LOGIN_MAX, self::RATE_LIMIT_USER_WINDOW, 'login ' . $username . ' (all addresses)'],
+        ];
+        foreach ($buckets as $bucket) {
+            $check = $this->rateLimiter->checkLimit($bucket[0], self::RATE_LIMIT_ACTION, $bucket[1], $bucket[2]);
+            if (empty($check['allowed'])) {
+                dol_syslog('[SmartAuth] LoginController: Rate limited ' . $bucket[3], LOG_WARNING);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Count one login attempt in the three buckets of isThrottled().
+     *
+     * @return void
+     */
+    private function recordLoginAttempt(string $ip, string $username, bool $success): void
+    {
+        $this->rateLimiter->recordAttempt($ip, self::RATE_LIMIT_ACTION, $success);
+        $this->rateLimiter->recordAttempt($this->pairLockKey($ip, $username), self::RATE_LIMIT_ACTION, $success);
+        $this->rateLimiter->recordAttempt('user:' . strtolower($username), self::RATE_LIMIT_ACTION, $success);
     }
 
     /**
