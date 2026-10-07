@@ -217,7 +217,14 @@ if (empty($reshook)) {
 
 	$triggermodname = 'SMARTAUTH_AUTH_MODIFY'; // Name of trigger action code to execute when we modify record
 
-	// Actions cancel, add, update, update_extras, confirm_validate, confirm_delete, confirm_deleteline, confirm_clone, confirm_close, confirm_setdraft, confirm_reopen
+	// A token has no reference and no validation step: the generic handler
+	// below would call a validate() method SmartAuth does not have.
+	if ($action == 'confirm_validate') {
+		dol_syslog('[SmartAuth] auth_card: confirm_validate ignored, tokens are not validated', LOG_WARNING);
+		$action = '';
+	}
+
+	// Actions cancel, add, update, update_extras, confirm_delete, confirm_deleteline, confirm_clone, confirm_close, confirm_setdraft, confirm_reopen
 	include DOL_DOCUMENT_ROOT.'/core/actions_addupdatedelete.inc.php';
 
 	// Actions when linking object each other

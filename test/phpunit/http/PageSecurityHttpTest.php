@@ -193,6 +193,24 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertSame(0, self::countTokensWithElement('forged-by-reader'), 'A reader must not create token rows');
     }
 
+    /**
+     * Tokens have no validation step: the generic confirm_validate action
+     * must be ignored, not end in a fatal error on a missing method.
+     */
+    public function testAuthCardIgnoresTheGenericValidateAction(): void
+    {
+        $token = self::seedToken(1);
+        $response = self::request('POST', '/custom/smartauth/auth_card.php?id=' . $token, [
+            'action' => 'confirm_validate',
+            'confirm' => 'yes',
+            'token' => self::csrfTokenOf(null, '/custom/smartauth/auth_list.php'),
+        ]);
+
+        $this->assertLessThan(500, $response['status']);
+        $this->assertStringNotContainsString('Fatal error', $response['body']);
+        $this->assertSame(1, self::tokenStatus($token));
+    }
+
     public function testAuthCardShowsOwnTokenToItsOwner(): void
     {
         $own = self::seedToken(self::$readerId);

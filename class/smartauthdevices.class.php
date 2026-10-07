@@ -235,10 +235,26 @@ class SmartAuthDevices extends \CommonObject
 	 */
 	public function create(User $user, $notrigger = false)
 	{
+		// A device is created validated (final ref, validated status): both
+		// steps succeed or neither is kept.
+		$this->db->begin();
+
 		$resultcreate = $this->createCommon($user, (int) $notrigger);
+		if ($resultcreate <= 0) {
+			dol_syslog("[SmartAuth] SmartAuthDevices::create - createCommon failed: " . $this->error, LOG_ERR);
+			$this->db->rollback();
+			return $resultcreate;
+		}
 
 		$resultvalidate = $this->validate($user, (int) $notrigger);
+		if ($resultvalidate < 0) {
+			dol_syslog("[SmartAuth] SmartAuthDevices::create - validation of device " . ((int) $this->id) . " failed: " . $this->error, LOG_ERR);
+			$this->db->rollback();
+			$this->id = 0;
+			return -1;
+		}
 
+		$this->db->commit();
 		return $resultcreate;
 	}
 
@@ -434,8 +450,8 @@ class SmartAuthDevices extends \CommonObject
 			dol_syslog("[SmartAuth] ".get_class($this) . "::validate()", LOG_DEBUG);
 			$resql = $this->db->query($sql);
 			if (!$resql) {
-				dol_print_error($this->db);
 				$this->error = $this->db->lasterror();
+				dol_syslog("[SmartAuth] " . get_class($this) . "::validate - update failed: " . $this->error, LOG_ERR);
 				$error++;
 			}
 

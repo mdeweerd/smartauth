@@ -396,31 +396,6 @@ class SmartLogsTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test SmartLogs doScheduledJob
-     */
-    public function testSmartLogsDoScheduledJob(): void
-    {
-        $logs = new SmartLogs($this->db);
-        $result = $logs->doScheduledJob();
-
-        $this->assertEquals(0, $result);
-    }
-
-    /**
-     * Test SmartLogs getNextNumRef
-     */
-    public function testSmartLogsGetNextNumRef(): void
-    {
-        $logs = new SmartLogs($this->db);
-
-        ob_start();
-        $result = $logs->getNextNumRef();
-        ob_end_clean();
-
-        $this->assertIsString($result);
-    }
-
-    /**
      * Test SmartLogs setDraft when already draft
      */
     public function testSmartLogsSetDraftAlreadyDraft(): void

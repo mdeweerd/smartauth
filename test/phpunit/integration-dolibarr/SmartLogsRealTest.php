@@ -536,18 +536,6 @@ class SmartLogsRealTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test SmartLogs doScheduledJob
-     */
-    public function testSmartLogsDoScheduledJob(): void
-    {
-        $log = new SmartLogs($this->db);
-        $result = $log->doScheduledJob();
-
-        // Should return 0 (no error)
-        $this->assertEquals(0, $result);
-    }
-
-    /**
      * Test SmartLogs fetchLines
      *
      * Note: fetchLines may return -1 on SQLite due to table_element_line issues

@@ -67,6 +67,30 @@ class SmartAuthDevicesClassTest extends DolibarrRealTestCase
     }
 
     /**
+     * create() validates the new device (final ref, validated status). When
+     * that step fails the device must not be left behind half-created.
+     */
+    public function testCreateIsUndoneWhenValidationFails(): void
+    {
+        $uuid = 'test-uuid-novalidate-' . uniqid();
+        $device = new SmartAuthDevices($this->db);
+        $device->label = 'Not validated';
+        $device->uuid = $uuid;
+        $device->status = SmartAuthDevices::STATUS_DRAFT;
+        $device->entity = 1;
+
+        $this->db->query("CREATE TRIGGER smartauth_test_device_novalidate BEFORE UPDATE ON " . MAIN_DB_PREFIX . "smartauth_devices BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+        try {
+            $result = $device->create($this->testUser);
+        } finally {
+            $this->db->query("DROP TRIGGER IF EXISTS smartauth_test_device_novalidate");
+        }
+
+        $this->assertLessThan(0, $result);
+        $this->assertDatabaseMissing('smartauth_devices', ['uuid' => $uuid]);
+    }
+
+    /**
      * Test SmartAuthDevices fetch by ID
      */
     public function testSmartAuthDevicesFetchById(): void

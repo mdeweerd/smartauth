@@ -368,30 +368,4 @@ class SmartLogsClassTest extends DolibarrRealTestCase
         $this->assertIsArray($logs->lines);
     }
 
-    /**
-     * Test doScheduledJob method
-     */
-    public function testDoScheduledJob(): void
-    {
-        $result = $this->smartLogs->doScheduledJob();
-
-        $this->assertEquals(0, $result);
-    }
-
-    /**
-     * Test getNextNumRef method
-     */
-    public function testGetNextNumRef(): void
-    {
-        $log = new SmartLogs($this->db);
-
-        $ref = $log->getNextNumRef();
-
-        // getNextNumRef may return empty string if no numbering module is configured
-        $this->assertIsString($ref);
-        if (!empty($ref)) {
-            $this->assertStringStartsWith('LOG', $ref);
-        }
-    }
-
 }

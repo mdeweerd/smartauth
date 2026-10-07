@@ -423,33 +423,6 @@ class SmartAuthClassTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test SmartAuth validate method
-     */
-    public function testSmartAuthValidate(): void
-    {
-        $auth = new SmartAuth($this->db);
-        $auth->appuid = 1;
-        $auth->salt = bin2hex(random_bytes(16));
-        $auth->fk_user_creat = $this->testUser->id;
-        $auth->fk_authid = $this->testUser->id;
-        $auth->auth_element = 'user';
-        $auth->fk_device_id = $this->testDevice->id;
-        $auth->token_type = 'access';
-        $auth->status = SmartAuth::STATUS_DRAFT;
-        $auth->ip = '127.0.0.1';
-        $auth->entity = 1;
-        $auth->create($this->testUser);
-
-        // Validate the auth
-        $result = $auth->validate($this->testUser);
-
-        // validate may fail on SQLite due to ecm_files table or other compatibility issues
-        // Even if it returns > 0, the database update might not succeed completely
-        // Just verify the method completed without errors
-        $this->assertTrue($result > 0 || $result >= -1);
-    }
-
-    /**
      * Test SmartAuth setDraft method
      */
     public function testSmartAuthSetDraft(): void
@@ -679,19 +652,6 @@ class SmartAuthClassTest extends DolibarrRealTestCase
             $this->assertNotEmpty($auth->salt);
             $this->assertEquals('user', $auth->auth_element);
         }
-    }
-
-    /**
-     * Test SmartAuth getNextNumRef method
-     */
-    public function testSmartAuthGetNextNumRef(): void
-    {
-        $auth = new SmartAuth($this->db);
-
-        $ref = $auth->getNextNumRef();
-
-        // getNextNumRef may return empty string if no numbering module is configured
-        $this->assertIsString($ref);
     }
 
     /**
@@ -1473,11 +1433,7 @@ class SmartAuthClassTest extends DolibarrRealTestCase
         $auth->entity = 1;
         $auth->create($this->testUser);
 
-        // Draft -> Validated
-        $result = $auth->validate($this->testUser);
-        $this->assertTrue($result > 0 || $result >= -1);
-
-        // Set to validated manually for next test
+        // Tokens have no validation step: set the status directly
         $auth->status = SmartAuth::STATUS_VALIDATED;
         $auth->update($this->testUser);
 
@@ -1579,56 +1535,6 @@ class SmartAuthClassTest extends DolibarrRealTestCase
     // =====================================================
     // NEW TESTS FOR IMPROVED COVERAGE - 80%+ GOAL
     // =====================================================
-
-    /**
-     * Test validate when already validated (should return 0)
-     */
-    public function testSmartAuthValidateAlreadyValidated(): void
-    {
-        $auth = new SmartAuth($this->db);
-        $auth->appuid = 1;
-        $auth->salt = bin2hex(random_bytes(16));
-        $auth->fk_user_creat = $this->testUser->id;
-        $auth->fk_authid = $this->testUser->id;
-        $auth->auth_element = 'user';
-        $auth->fk_device_id = $this->testDevice->id;
-        $auth->token_type = 'access';
-        $auth->status = SmartAuth::STATUS_VALIDATED;
-        $auth->ip = '127.0.0.1';
-        $auth->entity = 1;
-        $auth->create($this->testUser);
-
-        // Try to validate again
-        $result = $auth->validate($this->testUser);
-
-        // Should return 0 because already validated
-        $this->assertEquals(0, $result);
-    }
-
-    /**
-     * Test validate with notrigger parameter
-     */
-    public function testSmartAuthValidateWithNotrigger(): void
-    {
-        $auth = new SmartAuth($this->db);
-        $auth->appuid = 1;
-        $auth->salt = bin2hex(random_bytes(16));
-        $auth->fk_user_creat = $this->testUser->id;
-        $auth->fk_authid = $this->testUser->id;
-        $auth->auth_element = 'user';
-        $auth->fk_device_id = $this->testDevice->id;
-        $auth->token_type = 'access';
-        $auth->status = SmartAuth::STATUS_DRAFT;
-        $auth->ip = '127.0.0.1';
-        $auth->entity = 1;
-        $auth->create($this->testUser);
-
-        // Validate with notrigger
-        $result = $auth->validate($this->testUser, 1);
-
-        // May succeed or fail depending on environment
-        $this->assertTrue($result > 0 || $result >= -1);
-    }
 
     /**
      * Test setDraft when already in draft (should return 0)
@@ -2072,31 +1978,6 @@ class SmartAuthClassTest extends DolibarrRealTestCase
         // Check if specimen initialized some properties
         if ($result > 0) {
             $this->assertNotEmpty($auth->fk_user_creat);
-        }
-    }
-
-    /**
-     * Test getNextNumRef with missing SMARTAUTH_MYOBJECT_ADDON config
-     */
-    public function testSmartAuthGetNextNumRefMissingConfig(): void
-    {
-        global $conf;
-
-        // Save original value
-        $original = $conf->global->SMARTAUTH_MYOBJECT_ADDON ?? null;
-
-        // Unset the config
-        unset($conf->global->SMARTAUTH_MYOBJECT_ADDON);
-
-        $auth = new SmartAuth($this->db);
-        $ref = $auth->getNextNumRef();
-
-        // Should use default mod_auth_standard
-        $this->assertIsString($ref);
-
-        // Restore original value
-        if ($original !== null) {
-            $conf->global->SMARTAUTH_MYOBJECT_ADDON = $original;
         }
     }
 

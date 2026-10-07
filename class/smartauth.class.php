@@ -254,11 +254,7 @@ class SmartAuth extends CommonObject
 	 */
 	public function create(User $user, $notrigger = false)
 	{
-		$resultcreate = $this->createCommon($user, (int) $notrigger);
-
-		//$resultvalidate = $this->validate($user, $notrigger);
-
-		return $resultcreate;
+		return $this->createCommon($user, (int) $notrigger);
 	}
 
 	/**
@@ -396,138 +392,6 @@ class SmartAuth extends CommonObject
 		return $this->deleteLineCommon($user, $idline, (int) $notrigger);
 	}
 
-
-	/**
-	 *	Validate object
-	 *
-	 *	@param		User	$user     		User making status change
-	 *  @param		int		$notrigger		1=Does not execute triggers, 0= execute triggers
-	 *	@return  	int						<=0 if OK, 0=Nothing done, >0 if KO
-	 */
-	public function validate($user, $notrigger = 0)
-	{
-		global $conf, $langs;
-
-		require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
-
-		$error = 0;
-
-		// Protection
-		if ($this->status == self::STATUS_VALIDATED) {
-			dol_syslog("[SmartAuth] ".get_class($this) . "::validate action abandonned: already validated", LOG_WARNING);
-			return 0;
-		}
-
-		/* if (! ((!getDolGlobalInt('MAIN_USE_ADVANCED_PERMS') && $user->hasRight('smartauth','write'))
-		 || (getDolGlobalInt('MAIN_USE_ADVANCED_PERMS') && !empty($user->rights->smartauth->auth->auth_advance->validate))))
-		 {
-		 $this->error='NotEnoughPermissions';
-		 dol_syslog("[SmartAuth] ".get_class($this)."::valid ".$this->error, LOG_ERR);
-		 return -1;
-		 }*/
-
-		$now = dol_now();
-
-		$this->db->begin();
-
-		// Define new ref
-		if (!$error && (preg_match('/^[\(]?PROV/i', (string) $this->ref) || empty($this->ref))) { // empty should not happened, but when it occurs, the test save life
-			$num = $this->getNextNumRef();
-		} else {
-			$num = $this->ref;
-		}
-		$this->newref = $num;
-
-		if (!empty($num)) {
-			// Validate
-			$sql = "UPDATE " . MAIN_DB_PREFIX . $this->table_element;
-			$sql .= " SET ref = '" . $this->db->escape($num) . "',";
-			$sql .= " status = " . self::STATUS_VALIDATED;
-			if (!empty($this->fields['date_validation'])) {
-				$sql .= ", date_validation = '" . $this->db->idate($now) . "'";
-			}
-			if (!empty($this->fields['fk_user_valid'])) {
-				$sql .= ", fk_user_valid = " . ((int) $user->id);
-			}
-			$sql .= " WHERE rowid = " . ((int) $this->id);
-
-			dol_syslog("[SmartAuth] ".get_class($this) . "::validate()", LOG_DEBUG);
-			$resql = $this->db->query($sql);
-			if (!$resql) {
-				dol_print_error($this->db);
-				$this->error = $this->db->lasterror();
-				$error++;
-			}
-
-			if (!$error && !$notrigger) {
-				// Call trigger
-				$result = $this->call_trigger('MYOBJECT_VALIDATE', $user);
-				if ($result < 0) {
-					$error++;
-				}
-				// End call triggers
-			}
-		}
-
-		if (!$error) {
-			$this->oldref = $this->ref;
-
-			// Rename directory if dir was a temporary ref
-			if (preg_match('/^[\(]?PROV/i', (string) $this->ref)) {
-				// Now we rename also files into index
-				$sql = 'UPDATE ' . MAIN_DB_PREFIX . "ecm_files set filename = CONCAT('" . $this->db->escape($this->newref) . "', SUBSTR(filename, " . (strlen($this->ref) + 1) . ")), filepath = 'auth/" . $this->db->escape($this->newref) . "'";
-				$sql .= " WHERE filename LIKE '" . $this->db->escape($this->ref) . "%' AND filepath = 'auth/" . $this->db->escape($this->ref) . "' and entity = " . $conf->entity;
-				$resql = $this->db->query($sql);
-				if (!$resql) {
-					$error++;
-					$this->error = $this->db->lasterror();
-				}
-				$sql = 'UPDATE ' . MAIN_DB_PREFIX . "ecm_files set filepath = 'auth/" . $this->db->escape($this->newref) . "'";
-				$sql .= " WHERE filepath = 'auth/" . $this->db->escape($this->ref) . "' and entity = " . $conf->entity;
-				$resql = $this->db->query($sql);
-				if (!$resql) {
-					$error++;
-					$this->error = $this->db->lasterror();
-				}
-
-				// We rename directory ($this->ref = old ref, $num = new ref) in order not to lose the attachments
-				$oldref = dol_sanitizeFileName($this->ref);
-				$newref = dol_sanitizeFileName($num);
-				$dirsource = $conf->smartauth->dir_output . '/auth/' . $oldref;
-				$dirdest = $conf->smartauth->dir_output . '/auth/' . $newref;
-				if (!$error && file_exists($dirsource)) {
-					dol_syslog("[SmartAuth] ".get_class($this) . "::validate() rename dir " . $dirsource . " into " . $dirdest);
-
-					if (@rename($dirsource, $dirdest)) {
-						dol_syslog("[SmartAuth] Rename ok");
-						// Rename docs starting with $oldref with $newref
-						$listoffiles = dol_dir_list($conf->smartauth->dir_output . '/auth/' . $newref, 'files', 1, '^' . preg_quote($oldref, '/'));
-						foreach ($listoffiles as $fileentry) {
-							$dirsource = $fileentry['name'];
-							$dirdest = preg_replace('/^' . preg_quote($oldref, '/') . '/', $newref, $dirsource);
-							$dirsource = $fileentry['path'] . '/' . $dirsource;
-							$dirdest = $fileentry['path'] . '/' . $dirdest;
-							@rename($dirsource, $dirdest);
-						}
-					}
-				}
-			}
-		}
-
-		// Set new ref and current status
-		if (!$error) {
-			$this->ref = $num;
-			$this->status = self::STATUS_VALIDATED;
-		}
-
-		if (!$error) {
-			$this->db->commit();
-			return 1;
-		} else {
-			$this->db->rollback();
-			return -1;
-		}
-	}
 
 
 	/**
@@ -860,7 +724,8 @@ class SmartAuth extends CommonObject
 
 			$this->db->free($result);
 		} else {
-			dol_print_error($this->db);
+			$this->error = $this->db->lasterror();
+			dol_syslog("[SmartAuth] " . get_class($this) . "::info - query failed: " . $this->error, LOG_ERR);
 		}
 	}
 
@@ -877,63 +742,6 @@ class SmartAuth extends CommonObject
 		// $this->property2 = ...
 
 		$this->initAsSpecimenCommon();
-	}
-
-	/**
-	 *  Returns the reference to the following non used object depending on the active numbering module.
-	 *
-	 *  @return string      		Object free reference
-	 */
-	public function getNextNumRef()
-	{
-		global $langs, $conf;
-		$langs->load("smartauth@smartauth");
-
-		if (!getDolGlobalString('SMARTAUTH_MYOBJECT_ADDON')) {
-			$conf->global->SMARTAUTH_MYOBJECT_ADDON = 'mod_auth_standard';
-		}
-
-		if (getDolGlobalString('SMARTAUTH_MYOBJECT_ADDON')) {
-			$mybool = false;
-
-			$file = getDolGlobalString('SMARTAUTH_MYOBJECT_ADDON') . ".php";
-			$classname = getDolGlobalString('SMARTAUTH_MYOBJECT_ADDON');
-
-			// Include file with class
-			$dirmodels = array_merge(array('/'), (array) $conf->modules_parts['models']);
-			foreach ($dirmodels as $reldir) {
-				$dir = dol_buildpath($reldir . "core/modules/smartauth/");
-
-				// Load file with numbering class (if found)
-				$mybool |= @include_once $dir . $file;
-			}
-
-			// $mybool is built with |=, so it holds 0 or 1, never false: the
-			// strict test never fired and a missing addon went unreported.
-			if (empty($mybool)) {
-				dol_print_error(null, "Failed to include file " . $file);
-				return '';
-			}
-
-			if (class_exists($classname)) {
-				$obj = new $classname();
-				$numref = $obj->getNextValue($this);
-
-				if ($numref != '' && $numref != '-1') {
-					return $numref;
-				} else {
-					$this->error = $obj->error;
-					//dol_print_error($this->db,get_class($this)."::getNextNumRef ".$obj->error);
-					return "";
-				}
-			} else {
-				print $langs->trans("Error") . " " . $langs->trans("ClassNotFound") . ' ' . $classname;
-				return "";
-			}
-		} else {
-			print $langs->trans("ErrorNumberingModuleNotSetup", $this->element);
-			return "";
-		}
 	}
 
 	/**
