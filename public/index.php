@@ -38,7 +38,7 @@
 // ============================================================================
 
 // Set error reporting for production
-error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT);
+error_reporting(E_ALL & ~E_DEPRECATED);
 ini_set('display_errors', '0');
 
 // Custom error handler for JSON responses
@@ -54,7 +54,6 @@ set_exception_handler(function ($e) {
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-header('X-XSS-Protection: 1; mode=block');
 
 // ============================================================================
 // Bootstrap Dolibarr
