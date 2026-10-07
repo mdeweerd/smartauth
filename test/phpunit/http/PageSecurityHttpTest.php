@@ -340,6 +340,18 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         self::assertForbidden(['status' => 200, 'body' => $body], 'A reader must not reach the files of the device of another user');
     }
 
+    public function testOAuthClientListShowsEnabledClientsByDefault(): void
+    {
+        $pdo = self::pdo();
+        $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
+            . " is_confidential, require_pkce, status, datec, entity)"
+            . " VALUES ('PROBE-EN', 'probe-enabled-client', 'Probe enabled client', '[]', '[]', '[]', 1, 0, 1, '2026-01-01 00:00:00', 1)");
+
+        $body = $this->get('/custom/smartauth/admin/smartauth_oauth_clients.php')['body'];
+
+        $this->assertTrue(strpos($body, 'probe-enabled-client') !== false, 'An enabled client must be listed without any filter');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

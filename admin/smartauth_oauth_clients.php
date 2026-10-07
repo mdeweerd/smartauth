@@ -92,7 +92,9 @@ if (!$sortorder) {
 // Search filters
 $search_name = GETPOST('search_name', 'alpha');
 $search_client_id = GETPOST('search_client_id', 'alpha');
-$search_status = (int) (GETPOST('search_status', 'int'));
+// '' = no filter: GETPOST() answers '' for an absent parameter, which an
+// (int) cast turned into 0 = STATUS_DISABLED, so only disabled clients showed.
+$search_status = (GETPOSTISSET('search_status') && GETPOST('search_status', 'alpha') !== '') ? (int) GETPOST('search_status', 'int') : '';
 
 // Initialize object
 $object = new SmartAuthOAuthClient($db);
