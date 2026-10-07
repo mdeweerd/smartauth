@@ -1643,7 +1643,7 @@ class AuthController
 
 		$sql = "SELECT revoked, refresh_count, fk_user";
 		$sql .= " FROM " . MAIN_DB_PREFIX . "smartauth_token_family";
-		$sql .= " WHERE rowid = '" . $db->escape($family_id) . "'";
+		$sql .= " WHERE rowid = " . ((int) $family_id);
 
 		$resql = $db->query($sql);
 		if (!$resql || $db->num_rows($resql) == 0) {
@@ -1675,7 +1675,7 @@ class AuthController
 		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_token_family";
 		$sql .= " SET last_refresh_at = " . time();
 		$sql .= ", refresh_count = " . (int) $new_count;
-		$sql .= " WHERE rowid = '" . $db->escape($family_id) . "'";
+		$sql .= " WHERE rowid = " . ((int) $family_id);
 
 		$db->query($sql);
 	}
@@ -1938,7 +1938,7 @@ class AuthController
 		// Mark family as revoked
 		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_token_family";
 		$sql .= " SET revoked = 1";
-		$sql .= " WHERE rowid = '" . $db->escape($family_id) . "'";
+		$sql .= " WHERE rowid = " . ((int) $family_id);
 		if (!$db->query($sql)) {
 			dol_syslog(
 				"[SmartAuth] _revokeTokenFamily: family flag UPDATE failed for family $family_id"

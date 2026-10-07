@@ -353,4 +353,14 @@ class AuthControllerTest extends TestCase
 
         $this->assertStringNotContainsString("false === strpos(\$token, '|') > 0", $src);
     }
+
+    /**
+     * family_id is an integer key: cast it like the other queries do.
+     */
+    public function testFamilyIdIsCastToInt(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__, 3) . '/api/AuthController.php');
+
+        $this->assertStringNotContainsString("rowid = '\" . \$db->escape(\$family_id) . \"'", $src);
+    }
 }
