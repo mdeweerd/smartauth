@@ -304,18 +304,47 @@ final class SubjectAuthenticator
             return null;
         }
 
-        if (!password_verify($password, $storedHash)) {
-            if (!hash_equals($storedHash, md5($password))) {
-                return null;
-            }
+        // Every format the core login accepts (functions_dolibarr.php):
+        // password_hash, then the legacy sha1md5 / md5 / salted dol_hash ones.
+        $isModernHash = ($storedHash[0] === '$');
+        $matched = $isModernHash ? password_verify($password, $storedHash) : self::legacyHashMatches($password, $storedHash);
+        if (!$matched) {
+            dol_syslog('[SmartAuth] SubjectAuthenticator: bad password for user_id=' . (int) $user->id, LOG_DEBUG);
+            return null;
+        }
+        if (!$isModernHash) {
             dol_syslog(
-                '[SmartAuth] SubjectAuthenticator: legacy MD5 password matched for user_id=' . (int) $user->id
-                . ' - upgrade Dolibarr password storage (MAIN_SECURITY_USE_PASSWORD_HASH=1)',
+                '[SmartAuth] SubjectAuthenticator: legacy password hash matched for user_id=' . (int) $user->id
+                . ' - upgrade Dolibarr password storage (MAIN_SECURITY_HASH_ALGO=password_hash)',
                 LOG_WARNING
             );
         }
 
         return TokenSubject::user((int) $user->id, (int) $user->socid);
+    }
+
+    /**
+     * dol_verifyHash() for a non password_hash value, compared in constant
+     * time (the core uses ==).
+     *
+     * @param string $password   Typed password
+     * @param string $storedHash Stored legacy hash
+     * @return bool
+     */
+    private static function legacyHashMatches($password, $storedHash)
+    {
+        if (getDolGlobalString('MAIN_SECURITY_HASH_ALGO') === 'password_hash') {
+            // Same length dispatch as dol_verifyHash().
+            $len = strlen($storedHash);
+            if ($len === 32) {
+                return hash_equals($storedHash, dol_hash($password, '3'));
+            }
+            if ($len === 40) {
+                return hash_equals($storedHash, dol_hash($password, '2'));
+            }
+            return false;
+        }
+        return hash_equals($storedHash, dol_hash($password, '0'));
     }
 
     /**

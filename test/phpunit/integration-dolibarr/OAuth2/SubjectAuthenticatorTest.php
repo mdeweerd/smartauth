@@ -122,6 +122,35 @@ class SubjectAuthenticatorTest extends DolibarrRealTestCase
         $this->assertTrue($subject->isInternalUser());
     }
 
+    /**
+     * llx_user hashes go through dol_verifyHash(), as for the core login:
+     * an account still stored as sha1(md5()) (pre password_hash Dolibarr)
+     * must log in, and only with its own password.
+     */
+    public function testUserLoginAcceptsEveryDolibarrHashFormat(): void
+    {
+        global $conf;
+
+        $login = 'agent_sha1md5_' . uniqid();
+        $user = $this->createTestUser(['login' => $login, 'pass' => 'AgentPass123', 'statut' => 1]);
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "user SET pass_crypted = '" . dol_hash('AgentPass123', '2') . "' WHERE rowid = " . (int) $user->id);
+        $savedAlgo = $conf->global->MAIN_SECURITY_HASH_ALGO ?? null;
+        $conf->global->MAIN_SECURITY_HASH_ALGO = 'password_hash';
+        try {
+            $this->assertNull($this->auth->authenticate($login, 'WrongPass123'));
+            $subject = $this->auth->authenticate($login, 'AgentPass123');
+        } finally {
+            if ($savedAlgo === null) {
+                unset($conf->global->MAIN_SECURITY_HASH_ALGO);
+            } else {
+                $conf->global->MAIN_SECURITY_HASH_ALGO = $savedAlgo;
+            }
+        }
+
+        $this->assertInstanceOf(TokenSubject::class, $subject);
+        $this->assertSame((int) $user->id, $subject->getId());
+    }
+
     public function testSourceUserOnlyRejectsAccountCredentials(): void
     {
         global $conf;

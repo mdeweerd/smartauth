@@ -408,7 +408,7 @@ class HighFindingsPoCTest extends DolibarrRealTestCase
         $source = file_get_contents(dirname(__DIR__, 4) . '/api/OAuth2/SubjectAuthenticator.php');
 
         $this->assertStringContainsString(
-            "hash_equals(\$storedHash, md5(\$password))",
+            "hash_equals(\$storedHash, dol_hash(\$password, '3'))",
             $source,
             'H-4 fix: MD5 fallback must use hash_equals (constant time) - no !==/=='
         );
@@ -418,7 +418,7 @@ class HighFindingsPoCTest extends DolibarrRealTestCase
             'H-4 fix: the timing-leaky !== comparison must be gone'
         );
         $this->assertStringContainsString(
-            'legacy MD5 password matched',
+            'legacy password hash matched',
             $source,
             'H-4 fix: an MD5 match must be logged so the admin is warned'
         );
