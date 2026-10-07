@@ -139,7 +139,7 @@ class SmartAuth extends CommonObject
 		'salt' => array('type' => 'varchar(32)', 'label' => 'smartAuthSalt', 'enabled' => '1', 'position' => 20, 'notnull' => 0, 'visible' => -1,),
 		'date_creation' => array('type' => 'datetime', 'label' => 'Datecreation', 'enabled' => '1', 'position' => 25, 'notnull' => 1, 'visible' => 1,),
 		'date_lastused' => array('type' => 'datetime', 'label' => 'Datelastused', 'enabled' => '1', 'position' => 30, 'notnull' => 0, 'visible' => 1,),
-		'ip' => array('type' => 'varchar(50)', 'label' => 'smartAuthLastIP', 'enabled' => '1', 'position' => 35, 'notnull' => 0, 'visible' => 1, 'default' => ''),
+		'ip' => array('type' => 'varchar(50)', 'label' => 'smartAuthLastIP', 'enabled' => '1', 'position' => 35, 'notnull' => 0, 'visible' => 1, 'default' => '', 'searchall' => 1),
 		// refresh_count is hidden in lists: token rotation creates a new
 		// row at every refresh, so the counter on the visible (current)
 		// row stays at 0. The historical count is on the previous (now

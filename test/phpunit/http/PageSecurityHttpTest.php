@@ -352,6 +352,30 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertTrue(strpos($body, 'probe-enabled-client') !== false, 'An enabled client must be listed without any filter');
     }
 
+    /**
+     * @dataProvider searchAllListProvider
+     */
+    public function testGlobalSearchDoesNotBreakTheList(string $page): void
+    {
+        $response = $this->get('/custom/smartauth/' . $page . '?search_all=probe');
+
+        $this->assertSame(200, $response['status']);
+        $this->assertFalse(strpos($response['body'], 'Fatal error') !== false || strpos($response['body'], 'TypeError') !== false, $page . ' fails on search_all');
+        $this->assertTrue(strpos($response['body'], 'FilterOnInto') !== false || strpos($response['body'], 'divsearchfieldfilter') !== false, $page . ' must render the global filter');
+    }
+
+    /**
+     * @return array<string,array{0:string}>
+     */
+    public function searchAllListProvider(): array
+    {
+        return [
+            'tokens'  => ['auth_list.php'],
+            'logs'    => ['logs_list.php'],
+            'devices' => ['smartauthdevices_list.php'],
+        ];
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');
