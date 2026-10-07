@@ -136,7 +136,7 @@ class SmartAuth extends CommonObject
 	public $fields = array(
 		'rowid' => array('type' => 'integer', 'label' => 'TechnicalID', 'enabled' => '1', 'position' => 10, 'notnull' => 1, 'visible' => -1, 'showoncombobox' => 1),
 		'appuid' => array('type' => 'integer', 'label' => 'smartAuthAppuid', 'enabled' => '1', 'position' => 15, 'notnull' => 0, 'visible' => 1,),
-		'salt' => array('type' => 'varchar(32)', 'label' => 'smartAuthSalt', 'enabled' => '1', 'position' => 20, 'notnull' => 0, 'visible' => -1,),
+		'salt' => array('type' => 'varchar(32)', 'label' => 'smartAuthSalt', 'enabled' => '1', 'position' => 20, 'notnull' => 0, 'visible' => 0,),
 		'date_creation' => array('type' => 'datetime', 'label' => 'Datecreation', 'enabled' => '1', 'position' => 25, 'notnull' => 1, 'visible' => 1,),
 		'date_lastused' => array('type' => 'datetime', 'label' => 'Datelastused', 'enabled' => '1', 'position' => 30, 'notnull' => 0, 'visible' => 1,),
 		'ip' => array('type' => 'varchar(50)', 'label' => 'smartAuthLastIP', 'enabled' => '1', 'position' => 35, 'notnull' => 0, 'visible' => 1, 'default' => '', 'searchall' => 1),

@@ -409,6 +409,20 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertStringNotContainsString('logs_card.php', $asc, 'Link to a page that does not exist');
     }
 
+    /**
+     * The salt is part of the signing key of the token: no screen shows it.
+     */
+    public function testTokenCardDoesNotShowTheSalt(): void
+    {
+        $token = self::seedToken(1);
+        self::pdo()->exec("UPDATE llx_smartauth_auth SET salt = 'saltprobe0123456789abcdef0123456' WHERE rowid = " . $token);
+
+        $body = $this->get('/custom/smartauth/auth_card.php?id=' . $token)['body'];
+
+        $this->assertTrue(strpos($body, 'smartAuthLastIP') !== false || strpos($body, '10.9.9.9') !== false, 'The card must render');
+        $this->assertFalse(strpos($body, 'saltprobe0123456789abcdef0123456') !== false, 'The token salt is displayed');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');
