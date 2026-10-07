@@ -997,8 +997,32 @@ class RouteController
 			return false;
 		}
 
+		// Same re-validation as the JWT path: a service user disabled or past
+		// its validity window loses the API now, not when the token expires.
+		$subjectDisabled = ((int) ($user->statut ?? 0) !== 1);
+		if (!$subjectDisabled && method_exists($user, 'isNotIntoValidityDateRange') && $user->isNotIntoValidityDateRange()) {
+			$subjectDisabled = true;
+		}
+		if ($subjectDisabled) {
+			dol_syslog("[SmartAuth] handleOAuth2Authentication: subject no longer active -> 401. client=" . $clientId
+				. ", user_id=" . $user->id . ", statut=" . var_export($user->statut ?? null, true), LOG_WARNING);
+			self::insertLogs(null, 401, 'Subject disabled', null);
+			\json_reply('Authentication failed', 401);
+			return false;
+		}
+
+		// The token acts in the entity of its client: the user must belong to
+		// it (or be a superadmin of entity 0).
+		$entity = (int) $client->entity;
+		if (!in_array((int) $user->entity, array(0, $entity), true)) {
+			dol_syslog("[SmartAuth] handleOAuth2Authentication: user " . $user->id . " of entity " . ((int) $user->entity)
+				. " refused for client " . $clientId . " of entity " . $entity, LOG_WARNING);
+			self::insertLogs(null, 401, 'Subject outside the client entity', null);
+			\json_reply('Authentication failed', 401);
+			return false;
+		}
+
 		// Set entity context
-		$entity = $client->entity;
 		$user->entity = $entity;
 		$_SESSION["dol_entity"] = $entity;
 		$conf->entity = $entity;

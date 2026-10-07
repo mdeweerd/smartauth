@@ -317,6 +317,19 @@ class SmartAuthOAuthClient extends CommonObject
         }
 
         $result = $this->fetchCommon($id, $ref);
+
+        // The entity field is disabled when multicompany is off, so
+        // fetchCommon() leaves it empty: callers switch $conf to this entity.
+        if ($result > 0 && empty($this->entity)) {
+            $resql = $this->db->query("SELECT entity FROM " . MAIN_DB_PREFIX . $this->table_element . " WHERE rowid = " . ((int) $this->id));
+            $obj = $resql ? $this->db->fetch_object($resql) : null;
+            if ($obj) {
+                $this->entity = (int) $obj->entity;
+            } else {
+                dol_syslog("[SmartAuth] SmartAuthOAuthClient::fetch entity lookup failed on client " . ((int) $this->id) . ": " . $this->db->lasterror(), LOG_ERR);
+                return -1;
+            }
+        }
         return $result;
     }
 
