@@ -57,8 +57,10 @@ DOLISTORE_HEADED = $(if $(HEADLESS),,--headed)
 DEMO_ZIP_ROOT ?= /home/groups/devs/code/modules-dolibarr/zip
 DEMO_DROP     ?= $(DEMO_ZIP_ROOT)/support
 DEMO_URL      ?=
-# Only erics can push the boxes to the server: the script is in his home
-DEMO_UPLOAD   ?= /home/erics/bin/upload_zip_demo.sh
+# Script pushing the boxes to the server. It lives in the home of the single
+# account allowed to run it, so its path belongs in the unversioned
+# Makefile.local (DEMO_UPLOAD = ...), never in this file.
+DEMO_UPLOAD   ?= upload_zip_demo.sh
 
 help:
 	@echo ''
@@ -226,7 +228,7 @@ dolitest-howto:
 	@echo '=========================================================================='
 	@echo ' DEMO dolitest.fr: the archive is in the box, NOT online yet.'
 	@echo ''
-	@echo ' 1. Logged in as user erics, run:'
+	@echo ' 1. Logged in as the account that owns the demo boxes, run:'
 	@echo '        $(DEMO_UPLOAD)'
 	@echo ' 2. Then on the dolitest.fr server:'
 	@echo '        cd /var/www/doliclone && make demo-publish'
