@@ -597,7 +597,7 @@ class RouteController
 	 * Handle authentication and load user context
 	 *
 	 * For protected routes ($protected === true):
-	 * - Validates JWT token via AuthController::Check()
+	 * - Validates JWT token via AuthController::check()
 	 * - Loads Dolibarr User object
 	 * - Sets entity context and reloads configuration
 	 * - Loads associated third-party (Societe) if exists
@@ -643,11 +643,9 @@ class RouteController
 
 		SmartAuthLogger::debug("SmartAuth handleAuthentication: JWT (SmartAuth) path");
 
-		$ac = new AuthController();
-
 		// Check JWT token
 		try {
-			$decoded = $ac->Check();
+			$decoded = AuthController::check();
 		} catch (Exception $e) {
 			dol_syslog("[SmartAuth] Auth check failed: " . $e->getMessage(), LOG_WARNING);
 			self::insertLogs(null, 401, 'Authentication failed', null);

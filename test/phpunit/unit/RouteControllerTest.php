@@ -1350,4 +1350,15 @@ class RouteControllerTest extends TestCase
 
         $this->assertEquals('9.10.11.12', $ip);
     }
+
+    /**
+     * AuthController::check() is static: call it as such, with its real case.
+     */
+    public function testTokenCheckIsCalledStatically(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__, 3) . '/api/RouteController.php');
+
+        $this->assertStringNotContainsString('->Check(', $src);
+        $this->assertStringContainsString('AuthController::check()', $src);
+    }
 }
