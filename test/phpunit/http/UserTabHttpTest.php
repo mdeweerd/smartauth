@@ -298,4 +298,29 @@ class UserTabHttpTest extends DolibarrPageTestCase
         $this->assertStringContainsString('XSSPROBE', $body, 'The device must be listed');
         $this->assertStringNotContainsString('<b>XSSPROBE</b>', $body, 'A device label reaches the page unescaped');
     }
+
+    /**
+     * The SmartAuth tab is not a document tab: it must not let anyone delete
+     * (or upload) files in the documents directory of the displayed user.
+     */
+    public function testTabDoesNotManageTheUserDocuments(): void
+    {
+        $dir = self::$vendorPath . '/documents/users/' . self::ADMIN_ID;
+        @mkdir($dir, 0775, true);
+        file_put_contents($dir . '/keep-me.txt', 'user document');
+        $csrf = self::csrfTokenOf(null, '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
+
+        try {
+            $response = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID
+                . '&action=confirm_deletefile&confirm=yes&urlfile=keep-me.txt&token=' . $csrf);
+
+            $this->assertFileExists($dir . '/keep-me.txt', 'The SmartAuth tab deleted a document of the user');
+            // On this harness dol_delete_file() refuses the ".." of the data
+            // root, so a processed deletion shows as the redirect that ends
+            // actions_linkedfiles.inc.php rather than as a missing file.
+            $this->assertSame(200, $response['status'], 'The tab processed a file action on the user documents');
+        } finally {
+            @unlink($dir . '/keep-me.txt');
+        }
+    }
 }

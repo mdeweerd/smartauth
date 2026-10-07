@@ -128,7 +128,7 @@ if ($id) {
 		|| (($user->id != $id) && $user->hasRight("user", "user", "write")));
 }
 
-$permissiontoadd = $caneditfield;	// Used by the include of actions_addupdatedelete.inc.php and actions_linkedfiles
+$permissiontoadd = $caneditfield;
 $permtoedit = $caneditfield;
 
 // Security check
@@ -178,9 +178,6 @@ $object = new User($db);
 if ($id > 0 || !empty($ref)) {
 	$result = $object->fetch($id, $ref, '', 1);
 	$object->getrights();
-	//$upload_dir = $conf->user->multidir_output[$object->entity] . "/" . $object->id ;
-	// For users, the upload_dir is always $conf->user->entity for the moment
-	$upload_dir = $conf->user->dir_output . "/" . $object->id;
 }
 
 // Initialize technical object to manage hooks of page. Note that conf->hooks_modules contains array of hook context
@@ -196,10 +193,6 @@ $parameters = array('id' => $targetUserId);
 $reshook = $hookmanager->executeHooks('doActions', $parameters, $object, $action); // Note that $action and $object may have been modified by some hooks
 if ($reshook < 0) {
 	setEventMessages($hookmanager->error, $hookmanager->errors, 'errors');
-}
-
-if (empty($reshook)) {
-	include DOL_DOCUMENT_ROOT . '/core/actions_linkedfiles.inc.php';
 }
 
 // revoke, delete_token and rename are GET links. main.inc.php only checks the
