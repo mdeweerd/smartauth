@@ -1,5 +1,60 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.54 -- 20261007
+
+ - Stop answering any origin with credentials in CORS outside the API router
+ - Require the read right and scope the dashboard, logs and push logs to the entity
+ - Restrict token, device and log pages to their owner, admins and the current entity
+ - Check the CSRF token on token revoke, delete and rename links and on setup links
+ - Fix stored XSS in the token history and device details of the user tab
+ - Revalidate the OAuth2 service user status and entity on every M2M call
+ - Keep reserved payload keys out of reach of the request body
+ - Apply mapper visibility rules to sync pull, push and conflict resolution
+ - Never store or return secret columns in sync conflicts
+ - Check Dolibarr document access rules on every listed or downloaded document
+ - Revoke OAuth2 sessions on every password reset
+ - Revoke mobile sessions and anonymise contact and thirdparty on account self-deletion
+ - Throttle alternative e-mail requests and require a consent for the client
+ - Reject redirect targets that browsers turn into protocol-relative URLs
+ - Strip JavaScript from account page sections provided by other modules
+ - Escape stored extrafield values in sellist label lookups
+ - Lock SSO logins per address and per login with a login-wide ceiling
+ - Verify user passwords against every Dolibarr hash format
+ - Check typ, kid and issuer on session cookies and logout hints
+ - Refuse mixed client authentication methods on the OAuth2 token endpoint
+ - Serialise self-service registrations per address and refuse taken logins
+ - Log out other sessions when the password is changed from the account page
+ - Consume the reset token before writing the new password
+ - Keep uploads and temp files under the module data root and escape download names
+ - Keep a single Content-Security-Policy on the OAuth portal
+ - Hide the token salt from every screen
+ - Cancel the tokens and families of a deleted device
+ - Refuse toggling or deleting an OAuth client of another entity
+ - Escape LIKE wildcards in list searches and text filters
+ - Admit internal users at the SSO login, as the Dolibarr back office SSO requires
+ - Make the Dolibarr back office SSO callback reach the SmartAuth login handler
+ - Show members correctly on the OAuth consent page
+ - Stop the login loop when an application asks for prompt=login
+ - Answer invalid_grant instead of a server error when a refresh token rotation races
+ - Answer 500 instead of an empty token when token storage fails
+ - Refuse to issue tokens when their device family cannot be created
+ - Show the token revocation message on the OAuth logout page
+ - List every OAuth client when no status filter is chosen
+ - Restore the global search field of the token, log and device lists
+ - Restore the application list on MySQL with ONLY_FULL_GROUP_BY
+ - Fix fatal errors on category sellists, smart extrafields and links without mapper
+ - Export extrafields holding 0 and keep mapper labels free of HTML entities
+ - Report malformed sync changes per entry and detect delete conflicts
+ - Send push notifications to recipients by entity and group rights
+ - Keep the port in the VAPID audience and restrict push urgency to RFC 8030 values
+ - Let admins purge the push send journal
+ - Replace the route cache atomically and skip broken route files
+ - Enable the cleanup job on module activation
+ - Store token renames in the device label
+ - Index token lookup columns and widen logged IP addresses for IPv6
+ - Restore French accents and align translations without overriding core keys
+ - Use Dolibarr pictos instead of emojis
+
 ## 2.0.52 -- 20260925
 
  - password reset now goes through the Dolibarr object
