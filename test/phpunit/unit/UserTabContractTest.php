@@ -231,7 +231,7 @@ class UserTabContractTest extends TestCase
     public static function provideContractTranslationKeys(): array
     {
         $keys = [
-            'TokenDeleted',
+            'SmartAuthTokenDeleted',
             'ConfirmDeleteToken',
             'DeleteToken',
             'ErrorDeletingToken',

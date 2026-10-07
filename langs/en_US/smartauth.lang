@@ -26,41 +26,28 @@ ModuleSmartauthDesc=Smartauth description
 # Admin page
 #
 SmartauthSetup=Smartauth setup
-Settings=Settings
 SmartauthSetupPage=Smartauth setup page
-SMARTAUTH_MYPARAM1=My param 1
-SMARTAUTH_MYPARAM1Tooltip=My param 1 tooltip
-SMARTAUTH_MYPARAM2=My param 2
-SMARTAUTH_MYPARAM2Tooltip=My param 2 tooltip
-
 
 #
 # About page
 #
-About=About
 SmartauthAbout=About Smartauth
-SmartauthAboutPage=Smartauth about page
 
 #
 # Sample page
 #
 SmartauthArea=Home Smartauth
-MyPageName=My page name
 
 #
 # Sample widget
 #
-MyWidget=My widget
-MyWidgetDescription=My widget description
 
 #
 # Sample widget
 #
-Appuid=application
 Datecreation=Created on
 Datelastused=View the
 Dateeol=Expiry date
-IpAddr=IP address
 SMARTAUTH_TOKEN_EOL_DAYS=Time (in days) after which a token expires
 SMARTAUTH_DEBUG=Enable debug mode
 SMARTAUTH_DEBUGTooltip=Enables SmartAuth debug logs in Dolibarr log file (dolibarr.log). Useful for diagnosing authentication, token or PWA issues.
@@ -70,7 +57,6 @@ SMARTAUTH_TRUSTED_PROXIESTooltip=Comma-separated list of trusted proxy IP addres
 # Generic
 #
 SmartAuthMainMenu=SmartAuth
-ListOfTokens=List of active tokens
 Smartauth=Smartauth
 SmartAuth=SmartAuth
 Auth=Auth
@@ -80,8 +66,6 @@ SmartAuthDevices=SmartAuth Devices
 SmartAuthDevicess=SmartAuth Devices
 SmartAuthHereIsYourLastKeys=Here are your last API keys. Follow this link to see the <a href="%s">complete list</a>
 SmartAuthAPILogs=API connection history
-ConfirmActionAuth=Are you sure you want to perform this action on this token?
-ConfirmActionSmartAuthDevices=Are you sure you want to perform this action on this device?
 DeleteAuth=Delete auth token
 DeleteSmartAuthDevices=Delete device
 
@@ -100,7 +84,6 @@ ActiveNow=Active now
 ViewTokens=View tokens
 ViewDetails=View details
 QuickLinks=Quick links
-ViewAllTokens=View all tokens
 ViewLogs=View logs
 ManageTokens=Manage tokens
 RecentRateLimitBlocks=Recent rate limit blocks
@@ -118,7 +101,7 @@ ReplayAttacksDetected=Replay attacks detected
 TokenRevoked=Token successfully revoked
 ErrorRevokingToken=Error revoking token
 TokenNotFound=Token not found
-TokenDeleted=Token successfully deleted
+SmartAuthTokenDeleted=Token successfully deleted
 ErrorDeletingToken=Error deleting token
 DeleteToken=Delete token
 ConfirmDeleteToken=Are you sure you want to permanently delete this token? This action cannot be undone.
@@ -224,7 +207,6 @@ CopySecretNow=Copy and save this secret in a secure location now.
 SecretStoredHashed=Secret is stored encrypted
 ErrorInvalidRedirectURI=Invalid redirect URI: %s
 Copied=Copied!
-Copy=Copy
 
 # Scopes
 ScopeOpenID=Required for OpenID Connect
@@ -284,11 +266,8 @@ SmartAuthDolibarrRedirectUri=Redirect URI
 SmartAuthDolibarrRedirectUriHelp=Update this URI to match your Dolibarr installation URL
 SmartAuthDolibarrInstallDoc=Installation documentation
 SmartAuthDolibarrCopyFile=Copy the authentication file to Dolibarr
-SmartAuthDolibarrFilePath=File to copy
 
 # QR pair (cross-device pairing)
-QrPairPageTitle=Pair a mobile device
-QrPairScanInstruction=Open the app on your mobile and scan the QR code below.
 QrPairWaitingScan=Waiting for the QR to be scanned...
 QrPairWaitingConfirm=Mobile detected. Check the details below, then authorise.
 QrPairConfirm=Authorise this mobile
@@ -357,13 +336,6 @@ ConfirmRevokeSelectedTokens=Revoke all selected tokens? The matching devices wil
 ConfirmDeleteSelectedTokens=Permanently delete all selected tokens? This action cannot be undone.
 TokensMassRevoked=%s token(s) revoked
 TokensMassDeleted=%s token(s) deleted
-SmartAuthUserDevicePickTitle=Which device are you using?
-SmartAuthUserDevicePickHint=If this device is not in the list, create it.
-SmartAuthUserDeviceNewLabel=New device
-SmartAuthUserDeviceIconPhone=Phone
-SmartAuthUserDeviceIconTablet=Tablet
-SmartAuthUserDeviceIconLaptop=Laptop
-SmartAuthUserDeviceIconDesktop=Desktop
 SmartauthVapidKeys=Web Push - VAPID keys
 SmartauthVapidPublicKey=VAPID public key
 SmartauthVapidKeyNotConfigured=Not configured (generate the keys to enable Web Push)
@@ -399,8 +371,28 @@ SmartAuthNewVersionAvailable = SmartAuth: a newer version is available (installe
 SmartAuthPleaseWait = Please wait...
 NoData = No data
 Configuration = Configuration
-Loading = Loading
+SmartAuthLoading = Loading
 Rename = Rename
 bytes = bytes
-hours = hours
-minutes = minutes
+SmartAuthHours = hours
+SmartAuthMinutes = minutes
+
+#
+# Pages, menus and setup
+#
+AuthElementID=Linked to
+AuthElementKey=SmartAuth key
+AuthElementSource=Link type
+smartAuthAppuid=Application
+SMARTAUTH_CLEAN_LOGS=Automatic cleanup of logs
+SmartAuthCloseDialog=Close
+SMARTAUTH_COLLECT_LOGS=Enable collection of web logs
+SMARTAUTH_COLLECT_LOGSTooltip=When enabled, every API request is recorded in the database so you can review the history of actions made through the API
+SMARTAUTH_DEFAULT_USER=Default user ID used for anonymous actions
+SmartauthDescription=Toolbox for network connection of mobile applications
+SmartAuthDevicesMenu=Devices
+smartAuthLastIP=From IP
+SMARTAUTH_LAST_LOGS=Log retention period when automatic cleanup is enabled
+smartAuthSalt=Salt
+SmartAuthTime=Time
+SmartAuthTokensMenu=Tokens

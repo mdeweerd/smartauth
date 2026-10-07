@@ -236,7 +236,7 @@ if ($action == 'delete_token' && $permtoedit) {
 		$tokenAdmin = new SmartAuthUserTokenAdmin($db);
 		$res = $tokenAdmin->delete((int) $token_id, (int) $id);
 		if ($res === SmartAuthUserTokenAdmin::RES_OK) {
-			setEventMessages($langs->trans("TokenDeleted"), null, 'mesgs');
+			setEventMessages($langs->trans("SmartAuthTokenDeleted"), null, 'mesgs');
 			header("Location: " . $_SERVER['PHP_SELF'] . '?id=' . $id);
 			exit;
 		} elseif ($res === SmartAuthUserTokenAdmin::RES_DB_ERROR) {
@@ -1642,7 +1642,7 @@ function viewHistory(token_id) {
 	var modalContent = document.createElement('div');
 	modalContent.style.cssText = 'background: white; padding: 30px; border-radius: 8px; max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto;';
 
-	modalContent.innerHTML = '<h3><?php echo dol_escape_js($langs->transnoentities("TokenActivityHistory")); ?></h3><div id="historyContent"><?php echo dol_escape_js($langs->transnoentities("Loading")); ?>...</div><br><button type="button" class="button" onclick="document.getElementById(\'historyModal\').remove();"><?php echo dol_escape_js($langs->transnoentities("Close")); ?></button>';
+	modalContent.innerHTML = '<h3><?php echo dol_escape_js($langs->transnoentities("TokenActivityHistory")); ?></h3><div id="historyContent"><?php echo dol_escape_js($langs->transnoentities("SmartAuthLoading")); ?>...</div><br><button type="button" class="button" onclick="document.getElementById(\'historyModal\').remove();"><?php echo dol_escape_js($langs->transnoentities("SmartAuthCloseDialog")); ?></button>';
 
 	modal.appendChild(modalContent);
 	document.body.appendChild(modal);
@@ -1657,7 +1657,7 @@ function viewHistory(token_id) {
 			table.className = 'noborder centpercent';
 			var head = table.insertRow();
 			head.className = 'liste_titre';
-			['<?php echo dol_escape_js($langs->transnoentities("Time")); ?>',
+			['<?php echo dol_escape_js($langs->transnoentities("SmartAuthTime")); ?>',
 			 '<?php echo dol_escape_js($langs->transnoentities("Method")); ?>',
 			 '<?php echo dol_escape_js($langs->transnoentities("Endpoint")); ?>',
 			 '<?php echo dol_escape_js($langs->transnoentities("Status")); ?>'].forEach(function(label) {

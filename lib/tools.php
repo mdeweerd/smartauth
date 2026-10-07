@@ -174,10 +174,10 @@ function getRelativeTime($timestamp)
         return '<span style="color: #10b981; font-weight: bold;">' . $langs->trans("ActiveNow") . '</span>';
     } elseif ($diff < 3600) {
         $mins = floor($diff / 60);
-        return $mins . ' ' . $langs->trans("minutes");
+        return $mins . ' ' . $langs->trans("SmartAuthMinutes");
     } elseif ($diff < 86400) {
         $hours = floor($diff / 3600);
-        return $hours . ' ' . $langs->trans("hours");
+        return $hours . ' ' . $langs->trans("SmartAuthHours");
     } elseif ($diff < 2592000) {
         $days = floor($diff / 86400);
         return $days . ' ' . $langs->trans("days");

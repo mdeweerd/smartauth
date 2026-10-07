@@ -20,20 +20,16 @@ SmartAuthMainMenu = SmartAuth
 SmartAuthLogsMenu = Journaux (Logs)
 SmartAuthPushLogsMenu = Notifications push
 SmartAuthTokensMenu = Jetons
-ListOfTokens = Liste des jetons actifs
-SmartauthDescription = Boite à outil pour connexion réseau des applications mobiles
+SmartauthDescription = Boîte à outils de connexion réseau des applications mobiles
 
 # Module label 'ModuleSmartauthName'
 ModuleSmartauthName = Smartauth
-ModuleSmartauthDesc = Boite à outil pour connexion réseau des applications mobiles SmartMaker !
+ModuleSmartauthDesc = Boîte à outils de connexion réseau des applications mobiles SmartMaker !
 
 SmartauthSetup = Smartauth setup
-Settings = Settings
 SmartauthSetupPage = Smartauth setup page
 
-About = About
 SmartauthAbout = About Smartauth
-SmartauthAboutPage = Smartauth about page
 
 SmartauthArea = Gestion des jetons d'accès
 
@@ -42,15 +38,8 @@ smartAuthSalt = Salage
 Datecreation = Date création
 Datelastused = Dernière connexion
 Dateeol = Date péremption
-IpAddr = Adresse IP
 SMARTAUTH_TOKEN_EOL_DAYS = Délais (en jours) au bout duquel un jeton est périmé
-smartAuthID=ID
-smartAuthApp=Application
-smartAuthUserOrSoc=Utilisateur/Société
-smartAuthCreated=Date de création du jeton
-smartAuthLastUsed=Dernière connexion
 smartAuthLastIP=Depuis l'IP
-smartAuthEOL=Fin de vie du jeton
 AuthElementID=Lié à
 AuthElementSource=Type de lien
 SMARTAUTH_DEFAULT_USER = Identifiant utilisateur par défaut à utiliser pour les actions anonymes
@@ -58,7 +47,6 @@ SMARTAUTH_COLLECT_LOGS = Activer la collecte des journaux (logs) webs
 SMARTAUTH_COLLECT_LOGSTooltip = Si vous activez cette option chaque requête sur l'API sera consignée dans la base de données vous pourrez ainsi consulter l'historique des actions réalisées via l'API
 SMARTAUTH_DEBUG = Activer le mode debug
 SMARTAUTH_DEBUGTooltip = Active les logs de débogage SmartAuth dans le fichier de log Dolibarr (dolibarr.log). Utile pour diagnostiquer les problèmes d'authentification, de tokens ou de PWA.
-SmartAuthHereIsYourKeys = Liste de vos clés d'API SmartAuth
 SmartAuthHereIsYourLastKeys = Vous trouverez ci dessous vos dernières clés d'API. suivez ce lien pour consulter la <a href="%s">liste complète</a>
 SmartAuthAPILogs = Historique des connexions réalisées
 
@@ -67,7 +55,6 @@ SMARTAUTH_LAST_LOGS = Durée de conservation des journaux (logs) si le nettoyage
 SMARTAUTH_TRUSTED_PROXIES = IPs des proxies de confiance
 SMARTAUTH_TRUSTED_PROXIESTooltip = Liste des adresses IP de vos proxies de confiance, séparées par des virgules (ex: 10.0.0.1,172.17.0.1). Quand une requête provient d'une de ces IPs, l'en-tête X-Forwarded-For sera utilisé pour déterminer l'IP réelle du client. Les IPs privées (127.x, 10.x, 172.16-31.x, 192.168.x) sont automatiquement de confiance. Laissez vide si vous n'utilisez pas de reverse proxy avec une IP publique.
 AuthElementKey = Clé SmartAuth
-SmartauthGeoIP = GeoIP
 SmartauthGeoIPSetupPage = Configuration du module GeoIP
 SmartAuthDashboard=Tableau de bord SmartAuth
 ConnectedUsers=Utilisateurs connectés
@@ -82,7 +69,6 @@ RevokedFamilies=Familles révoquées
 AverageRefreshCount=Moyenne de refreshs
 ReplayAttacksDetected=Attaques replay détectées
 QuickLinks=Liens rapides
-ViewAllTokens=Voir tous les tokens
 ViewLogs=Voir les logs
 NoRecentBlocks=Aucun blocage récent
 JustNow=À l'instant
@@ -91,7 +77,7 @@ LastActivity = Activité récente
 TokenRevoked=Token révoqué avec succès
 ErrorRevokingToken=Erreur lors de la révocation du token
 TokenNotFound=Token non trouvé
-TokenDeleted=Token supprimé avec succès
+SmartAuthTokenDeleted=Token supprimé avec succès
 ErrorDeletingToken=Erreur lors de la suppression du token
 DeleteToken=Supprimer le token
 ConfirmDeleteToken=Êtes-vous sûr de vouloir supprimer définitivement ce token ? Cette action est irréversible.
@@ -102,20 +88,15 @@ RevokeToken=Révoquer le token
 ConfirmRevokeToken=Êtes-vous sûr de vouloir révoquer ce token ? L'appareil sera déconnecté.
 EnterDeviceName=Entrez le nom de l'appareil :
 TokenActivityHistory=Historique d'activité du token
-Loading=Chargement
-Close=Fermer
-Time=Heure
-Method=Méthode
+SmartAuthLoading=Chargement
+SmartAuthCloseDialog=Fermer
+SmartAuthTime=Heure
 Endpoint=Point d'accès
-Status=Statut
 NoHistory=Aucun historique disponible
 ErrorLoadingHistory=Erreur lors du chargement de l'historique
 ActiveNow=Actif maintenant
-minutes=minutes
-hours=heures
-days=jours
-Refresh=Refresh
-Access=Access
+SmartAuthMinutes=minutes
+SmartAuthHours=heures
 Expired=Expiré
 SetupGeoIPForSmartAuth = Télécharger et initialiser GeoIP
 SmartAuthDevicesMenu = Périphériques
@@ -198,7 +179,6 @@ CopySecretNow=Copiez et sauvegardez ce secret dans un endroit sécurisé mainten
 SecretStoredHashed=Secret stocké de manière chiffrée
 ErrorInvalidRedirectURI=URI de redirection invalide : %s
 Copied=Copié !
-Copy=Copier
 
 # Scopes
 ScopeOpenID=Requis pour OpenID Connect
@@ -211,15 +191,10 @@ ScopeOfflineAccess=Accès hors ligne (refresh token)
 GrantAuthorizationCode=Authorization Code (apps web)
 GrantRefreshToken=Refresh Token
 GrantClientCredentials=Client Credentials (machine-to-machine)
-GrantClientCredentialsHelp=Authentification machine-à-machine sans interaction utilisateur. Nécessite un client confidentiel avec un secret.
 
 # Client Credentials
 SmartAuthServiceUser=Utilisateur de service
 SmartAuthServiceUserHelp=Utilisateur Dolibarr utilisé comme contexte pour les appels machine-à-machine (client_credentials). Cet utilisateur détermine les permissions et l'entité pour les opérations effectuées par le client.
-SmartAuthServiceUserRequired=L'utilisateur de service est obligatoire pour le grant client_credentials
-SmartAuthNoServiceUser=Aucun utilisateur de service configuré pour ce client
-SmartAuthCustomScopes=Scopes personnalisés
-SmartAuthCustomScopesHelp=Scopes enregistrés par les modules externes
 
 # Dolibarr Integration
 # About page
@@ -263,10 +238,7 @@ SmartAuthDolibarrRedirectUri=URI de redirection
 SmartAuthDolibarrRedirectUriHelp=Mettez à jour cette URI pour correspondre à l'URL de votre Dolibarr
 SmartAuthDolibarrInstallDoc=Documentation d'installation
 SmartAuthDolibarrCopyFile=Copiez le fichier d'authentification dans Dolibarr
-SmartAuthDolibarrFilePath=Fichier à copier
 # QR pair (cross-device pairing)
-QrPairPageTitle=Coupler un appareil mobile
-QrPairScanInstruction=Ouvrez l'application sur votre mobile et scannez le code ci-dessous.
 QrPairWaitingScan=En attente du scan...
 QrPairWaitingConfirm=Mobile détecté. Vérifiez les infos puis confirmez.
 QrPairConfirm=Autoriser ce mobile
@@ -334,13 +306,6 @@ ConfirmRevokeSelectedTokens=Révoquer tous les jetons sélectionnés ? Les appar
 ConfirmDeleteSelectedTokens=Supprimer définitivement tous les jetons sélectionnés ? Cette action est irréversible.
 TokensMassRevoked=%s jeton(s) révoqué(s)
 TokensMassDeleted=%s jeton(s) supprimé(s)
-SmartAuthUserDevicePickTitle=Quel appareil utilisez-vous ?
-SmartAuthUserDevicePickHint=Si cet appareil n'est pas dans la liste, créez-le.
-SmartAuthUserDeviceNewLabel=Nouvel appareil
-SmartAuthUserDeviceIconPhone=Téléphone
-SmartAuthUserDeviceIconTablet=Tablette
-SmartAuthUserDeviceIconLaptop=Ordinateur portable
-SmartAuthUserDeviceIconDesktop=Ordinateur fixe
 SmartauthVapidKeys=Web Push - clés VAPID
 SmartauthVapidPublicKey=Clé publique VAPID
 SmartauthVapidKeyNotConfigured=Non configurée (générez les clés pour activer le Web Push)
@@ -372,16 +337,26 @@ PushLogError=Erreur
 PushLogSubscription=Abonnement
 SmartAuthNewVersionAvailable = SmartAuth : une version plus récente est disponible (installée %s, disponible %s). Pensez à mettre à jour.
 DeleteAuth = Supprimer le token
-ConfirmActionAuth = Confirmez-vous l'action sur le token %s ?
 DeleteSmartAuthDevices = Supprimer l'appareil
-ConfirmActionSmartAuthDevices = Confirmez-vous l'action sur l'appareil %s ?
 PasswordResetRequest = Demande de réinitialisation de mot de passe
 PasswordResetEmailBody = Bonjour %s, pour réinitialiser votre mot de passe, ouvrez le lien suivant : %s Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
 SmartAuthPleaseWait = Veuillez patienter...
 NoData = Aucune donnée
 Configuration = Configuration
-Loading = Chargement
 Rename = Renommer
 bytes = octets
-hours = heures
-minutes = minutes
+
+#
+# Pages, menus and setup
+#
+Auth=Jeton
+Devices=Appareils
+ManageTokens=Gérer les jetons
+SetupGeoIP=Configuration GeoIP
+ShowAuth=Voir le jeton
+ShowSmartAuthDevices=Voir l'appareil
+Smartauth=SmartAuth
+SmartAuth=SmartAuth
+SmartAuthDevices=Appareils SmartAuth
+SmartAuthDevicess=Appareils SmartAuth
+ViewTokens=Voir les jetons
