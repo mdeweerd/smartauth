@@ -237,10 +237,12 @@ class MediumFindingsPoCTest extends DolibarrRealTestCase
         $rotateBody = $this->functionBody($src, 'rotateRsaKeyPair');
         $this->assertStringContainsString('archived RSA public key', $rotateBody);
 
-        // TokenService::decodeJwt now resolves the key by kid
-        $tokenSrc = $this->source('api/OAuth2/TokenService.php');
-        $decodeBody = $this->functionBody($tokenSrc, 'decodeJwt');
-        $this->assertStringContainsString('getRsaPublicKeyByKid', $decodeBody);
+        // Every decoder goes through verifyRs256(), which resolves the key by kid
+        $verifyBody = $this->functionBody($src, 'verifyRs256');
+        $this->assertStringContainsString('getRsaPublicKeyByKid', $verifyBody);
+        foreach (['api/OAuth2/TokenService.php', 'api/OAuth2/SessionManager.php', 'api/OAuth2/LogoutController.php'] as $file) {
+            $this->assertStringContainsString('JwtKeyHelper::verifyRs256(', $this->source($file), $file);
+        }
     }
 
     public function testM16_BundleZipUsesPrivateTempDirAndTryFinally(): void

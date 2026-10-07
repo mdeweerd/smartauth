@@ -228,39 +228,8 @@ class LogoutController
     {
         $result = ['subject' => null, 'userId' => null, 'clientId' => null];
 
-        // Split JWT
-        $parts = explode('.', $idTokenHint);
-        if (count($parts) !== 3) {
-            return $result;
-        }
-
-        list($headerEncoded, $payloadEncoded, $signatureEncoded) = $parts;
-
-        // Verify the JWT header advertises RS256 (no 'none', no HS*).
-        $headerJson = JwtKeyHelper::base64UrlDecode($headerEncoded);
-        $header = json_decode($headerJson, true);
-        if (!is_array($header) || ($header['alg'] ?? '') !== 'RS256') {
-            dol_syslog('[SmartAuth] LogoutController: id_token_hint has unsupported alg', LOG_WARNING);
-            return $result;
-        }
-
-        // Verify the signature against our current RSA public key.
-        $signature = JwtKeyHelper::base64UrlDecode($signatureEncoded);
-        $publicKey = JwtKeyHelper::getRsaPublicKey();
-        if (empty($publicKey)) {
-            dol_syslog('[SmartAuth] LogoutController: no RSA public key configured', LOG_ERR);
-            return $result;
-        }
-
-        $dataToVerify = $headerEncoded . '.' . $payloadEncoded;
-        $verified = openssl_verify($dataToVerify, $signature, $publicKey, OPENSSL_ALGO_SHA256);
-        if ($verified !== 1) {
-            dol_syslog('[SmartAuth] LogoutController: id_token_hint signature is invalid', LOG_WARNING);
-            return $result;
-        }
-
-        $payload = json_decode(JwtKeyHelper::base64UrlDecode($payloadEncoded), true);
-        if (!is_array($payload)) {
+        $payload = JwtKeyHelper::verifyRs256($idTokenHint, 'LogoutController id_token_hint');
+        if ($payload === null) {
             return $result;
         }
 

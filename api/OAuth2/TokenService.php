@@ -921,63 +921,7 @@ class TokenService
      */
     private function decodeJwt(string $jwt): ?array
     {
-        $parts = explode('.', $jwt);
-        if (count($parts) !== 3) {
-            dol_syslog('[SmartAuth] TokenService: Invalid JWT format', LOG_DEBUG);
-            return null;
-        }
-
-        list($headerEncoded, $payloadEncoded, $signatureEncoded) = $parts;
-
-        // Decode header
-        $header = json_decode(JwtKeyHelper::base64UrlDecode($headerEncoded), true);
-        if ($header === null || !isset($header['alg'])) {
-            dol_syslog('[SmartAuth] TokenService: Invalid JWT header', LOG_DEBUG);
-            return null;
-        }
-
-        // Only RS256 supported
-        if ($header['alg'] !== 'RS256') {
-            dol_syslog('[SmartAuth] TokenService: Unsupported JWT algorithm: ' . $header['alg'], LOG_WARNING);
-            return null;
-        }
-
-        // Reject unexpected typ values (RFC 8725 §3.11). 'JWT' is the default
-        // when typ is set; we tolerate its absence (RFC 7519 makes typ optional)
-        // but never accept any other media type, to prevent confusion with
-        // other JOSE-shaped artefacts.
-        if (isset($header['typ']) && $header['typ'] !== 'JWT' && $header['typ'] !== 'jwt') {
-            dol_syslog('[SmartAuth] TokenService: Unexpected JWT typ: ' . $header['typ'], LOG_WARNING);
-            return null;
-        }
-
-        // Verify signature. The header.kid tells us which key signed the
-        // token; we look it up by kid (current or archived) so rotation
-        // does not invalidate live tokens.
-        $dataToVerify = $headerEncoded . '.' . $payloadEncoded;
-        $signature = JwtKeyHelper::base64UrlDecode($signatureEncoded);
-        $publicKey = '';
-        if (!empty($header['kid'])) {
-            $publicKey = JwtKeyHelper::getRsaPublicKeyByKid((string) $header['kid']);
-        }
-        if ($publicKey === '') {
-            $publicKey = JwtKeyHelper::getRsaPublicKey();
-        }
-
-        $valid = openssl_verify($dataToVerify, $signature, $publicKey, OPENSSL_ALGO_SHA256);
-        if ($valid !== 1) {
-            dol_syslog('[SmartAuth] TokenService: JWT signature verification failed', LOG_WARNING);
-            return null;
-        }
-
-        // Decode payload
-        $payload = json_decode(JwtKeyHelper::base64UrlDecode($payloadEncoded), true);
-        if ($payload === null) {
-            dol_syslog('[SmartAuth] TokenService: Invalid JWT payload', LOG_DEBUG);
-            return null;
-        }
-
-        return $payload;
+        return JwtKeyHelper::verifyRs256($jwt, 'TokenService');
     }
 
     /**

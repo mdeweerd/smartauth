@@ -296,16 +296,26 @@ class SessionManager
 
         // Clear both possible cookie names so a logout works regardless of
         // whether the session was originally created in HTTPS / __Host- mode.
-        foreach ([self::COOKIE_NAME_HOST, self::COOKIE_NAME_PLAIN] as $name) {
-            $domain = $name === self::COOKIE_NAME_HOST ? '' : $this->getCookieDomain();
+        // The plain cookie is also cleared under the domain older releases
+        // always set (OAuthConfig::getCookieDomain()): a cookie is identified
+        // by name AND domain, and one left behind would keep the user signed in.
+        $targets = [
+            [self::COOKIE_NAME_HOST, ''],
+            [self::COOKIE_NAME_PLAIN, $this->getCookieDomain()],
+        ];
+        $legacyDomain = OAuthConfig::getCookieDomain();
+        if ($legacyDomain !== $this->getCookieDomain()) {
+            $targets[] = [self::COOKIE_NAME_PLAIN, $legacyDomain];
+        }
+        foreach ($targets as $target) {
             // Guard against "headers already sent" (cf api/tools.php): the
             // expiry of the cookie is best-effort, the request-scope unset
             // below is what matters within a running request.
             if (!headers_sent()) {
-                setcookie($name, '', [
+                setcookie($target[0], '', [
                     'expires' => time() - 3600,
                     'path' => '/',
-                    'domain' => $domain,
+                    'domain' => $target[1],
                     'secure' => $secure,
                     'httponly' => true,
                     'samesite' => 'Lax',
@@ -406,38 +416,12 @@ class SessionManager
      */
     private function decodeJwt(string $jwt): ?array
     {
-        $parts = explode('.', $jwt);
-        if (count($parts) !== 3) {
-            dol_syslog('[SmartAuth] SessionManager: Invalid JWT format', LOG_DEBUG);
+        $payload = JwtKeyHelper::verifyRs256($jwt, 'SessionManager');
+        if ($payload === null) {
             return null;
         }
-
-        list($headerEncoded, $payloadEncoded, $signatureEncoded) = $parts;
-
-        // Decode header
-        $headerJson = JwtKeyHelper::base64UrlDecode($headerEncoded);
-        $header = json_decode($headerJson, true);
-        if (!$header || ($header['alg'] ?? '') !== 'RS256') {
-            dol_syslog('[SmartAuth] SessionManager: Invalid JWT algorithm', LOG_DEBUG);
-            return null;
-        }
-
-        // Verify signature with RSA public key
-        $publicKey = JwtKeyHelper::getRsaPublicKey();
-        $dataToVerify = $headerEncoded . '.' . $payloadEncoded;
-        $signature = JwtKeyHelper::base64UrlDecode($signatureEncoded);
-
-        $verified = openssl_verify($dataToVerify, $signature, $publicKey, OPENSSL_ALGO_SHA256);
-        if ($verified !== 1) {
-            dol_syslog('[SmartAuth] SessionManager: JWT signature verification failed', LOG_DEBUG);
-            return null;
-        }
-
-        // Decode payload
-        $payloadJson = JwtKeyHelper::base64UrlDecode($payloadEncoded);
-        $payload = json_decode($payloadJson, true);
-        if (!$payload) {
-            dol_syslog('[SmartAuth] SessionManager: Invalid JWT payload', LOG_DEBUG);
+        if (($payload['iss'] ?? '') !== OAuthConfig::getIssuer()) {
+            dol_syslog('[SmartAuth] SessionManager: session cookie from another issuer', LOG_WARNING);
             return null;
         }
 
@@ -445,13 +429,15 @@ class SessionManager
     }
 
     /**
-     * Get the cookie domain
+     * Domain attribute of the session cookie: only an explicitly configured
+     * SMARTAUTH_OAUTH_COOKIE_DOMAIN. Otherwise the cookie is host-only, which
+     * is stricter and lets it carry the __Host- prefix over https.
      *
-     * @return string Domain for cookie
+     * @return string Domain, '' for a host-only cookie
      */
     private function getCookieDomain(): string
     {
-        return OAuthConfig::getCookieDomain();
+        return getDolGlobalString('SMARTAUTH_OAUTH_COOKIE_DOMAIN', '');
     }
 
     /**
@@ -464,7 +450,7 @@ class SessionManager
             return self::COOKIE_NAME_PLAIN;
         }
         $domain = $this->getCookieDomain();
-        if ($domain !== '' && $domain !== null) {
+        if ($domain !== '') {
             // __Host- requires Domain attribute to be omitted
             return self::COOKIE_NAME_PLAIN;
         }

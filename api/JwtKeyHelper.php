@@ -873,4 +873,62 @@ class JwtKeyHelper
         }
         return base64_decode(strtr($data, '-_', '+/'));
     }
+
+    /**
+     * Verify a JWT signed by this server and return its payload.
+     *
+     * Checks: three segments, alg RS256, typ JWT when present (RFC 8725
+     * 3.11), signature against the key named by kid (current or archived,
+     * so a rotation does not cut live tokens), payload is a JSON object.
+     * Claims (iss, exp, tok...) are left to the caller.
+     *
+     * @param string $jwt     Compact JWT
+     * @param string $context Caller label for logs
+     * @return array|null     Payload, null when anything does not hold
+     */
+    public static function verifyRs256(string $jwt, string $context): ?array
+    {
+        $parts = explode('.', $jwt);
+        if (count($parts) !== 3) {
+            dol_syslog('[SmartAuth] ' . $context . ': invalid JWT format', LOG_DEBUG);
+            return null;
+        }
+        list($headerEncoded, $payloadEncoded, $signatureEncoded) = $parts;
+
+        $header = json_decode(self::base64UrlDecode($headerEncoded), true);
+        if (!is_array($header) || ($header['alg'] ?? '') !== 'RS256') {
+            dol_syslog('[SmartAuth] ' . $context . ': JWT algorithm is not RS256', LOG_WARNING);
+            return null;
+        }
+        if (isset($header['typ']) && strtoupper((string) $header['typ']) !== 'JWT') {
+            dol_syslog('[SmartAuth] ' . $context . ': unexpected JWT typ', LOG_WARNING);
+            return null;
+        }
+
+        $publicKey = '';
+        if (!empty($header['kid']) && is_string($header['kid'])) {
+            $publicKey = self::getRsaPublicKeyByKid($header['kid']);
+        }
+        if ($publicKey === '') {
+            $publicKey = self::getRsaPublicKey();
+        }
+        if ($publicKey === '') {
+            dol_syslog('[SmartAuth] ' . $context . ': no RSA public key configured', LOG_ERR);
+            return null;
+        }
+
+        $signature = self::base64UrlDecode($signatureEncoded);
+        if (openssl_verify($headerEncoded . '.' . $payloadEncoded, $signature, $publicKey, OPENSSL_ALGO_SHA256) !== 1) {
+            dol_syslog('[SmartAuth] ' . $context . ': JWT signature verification failed', LOG_WARNING);
+            return null;
+        }
+
+        $payload = json_decode(self::base64UrlDecode($payloadEncoded), true);
+        if (!is_array($payload)) {
+            dol_syslog('[SmartAuth] ' . $context . ': invalid JWT payload', LOG_DEBUG);
+            return null;
+        }
+
+        return $payload;
+    }
 }
