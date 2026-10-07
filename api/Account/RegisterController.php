@@ -30,8 +30,10 @@
 namespace SmartAuth\Api\Account;
 
 use SmartAuth\Api\OAuth2\OAuthConfig;
+use SmartAuth\Api\OAuth2\SecureContext;
 use SmartAuth\Api\RateLimiter;
 
+dol_include_once('/smartauth/api/OAuth2/SecureContext.php');
 dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
 dol_include_once('/smartauth/api/RateLimiter.php');
 
@@ -493,7 +495,7 @@ class RegisterController
     private function ensureSession(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
-            $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+            $secure = SecureContext::isSecure();
             session_set_cookie_params([
                 'lifetime' => 0,
                 'path' => '/',

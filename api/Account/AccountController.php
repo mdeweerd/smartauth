@@ -33,6 +33,7 @@ use SmartAuth\Api\OAuth2\SessionManager;
 use SmartAuth\Api\OAuth2\TokenSubject;
 use SmartAuth\Api\RateLimiter;
 
+dol_include_once('/smartauth/api/OAuth2/SecureContext.php');
 dol_include_once('/smartauth/api/OAuth2/SessionManager.php');
 dol_include_once('/smartauth/api/RateLimiter.php');
 dol_include_once('/smartauth/api/OAuth2/HookHelper.php');
@@ -159,10 +160,7 @@ class AccountController
             return;
         }
 
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443)
-            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])
-                && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+        $isHttps = \SmartAuth\Api\OAuth2\SecureContext::isSecure();
 
         session_set_cookie_params([
             'lifetime' => 0,

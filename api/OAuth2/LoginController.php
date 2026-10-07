@@ -36,6 +36,7 @@ namespace SmartAuth\Api\OAuth2;
 
 use SmartAuth\Api\RateLimiter;
 
+dol_include_once('/smartauth/api/OAuth2/SecureContext.php');
 dol_include_once('/smartauth/api/OAuth2/TokenSubject.php');
 dol_include_once('/smartauth/api/OAuth2/SubjectAuthenticator.php');
 dol_include_once('/smartauth/api/OAuth2/RedirectTarget.php');
@@ -289,7 +290,7 @@ class LoginController
                 'lifetime' => 0, // Session cookie
                 'path' => '/',
                 'domain' => OAuthConfig::getCookieDomain(),
-                'secure' => $this->isSecureContext(),
+                'secure' => SecureContext::isSecure(),
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
@@ -395,25 +396,6 @@ class LoginController
     private function getClientIp(): string
     {
         return \SmartAuth\Api\RouteController::get_client_ip();
-    }
-
-    /**
-     * Determine if we're in a secure context (HTTPS)
-     *
-     * @return bool True if HTTPS
-     */
-    private function isSecureContext(): bool
-    {
-        if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-            return true;
-        }
-        if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
-            return true;
-        }
-        if (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443) {
-            return true;
-        }
-        return false;
     }
 
     /**

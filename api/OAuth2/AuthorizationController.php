@@ -32,6 +32,7 @@
 
 namespace SmartAuth\Api\OAuth2;
 
+dol_include_once('/smartauth/api/OAuth2/SecureContext.php');
 dol_include_once('/smartauth/class/smartauthoauthclient.class.php');
 dol_include_once('/smartauth/class/smartauthoauthconsent.class.php');
 dol_include_once('/smartauth/class/smartauthoauthcode.class.php');
@@ -849,12 +850,9 @@ class AuthorizationController
      */
     private function getCurrentUrl(): string
     {
-        $protocol = 'http';
-        if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-            $protocol = 'https';
-        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
-            $protocol = $_SERVER['HTTP_X_FORWARDED_PROTO'];
-        }
+        // Same TLS rule as the cookies; the forwarded scheme used to be taken
+        // as is, whatever the client wrote in the header.
+        $protocol = SecureContext::isSecure() ? 'https' : 'http';
 
         $host = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost';
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
@@ -874,31 +872,12 @@ class AuthorizationController
                 'lifetime' => 0,
                 'path' => '/',
                 'domain' => OAuthConfig::getCookieDomain(),
-                'secure' => $this->isSecureContext(),
+                'secure' => SecureContext::isSecure(),
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
             session_start();
         }
-    }
-
-    /**
-     * Determine if we're in a secure context (HTTPS)
-     *
-     * @return bool True if HTTPS
-     */
-    private function isSecureContext(): bool
-    {
-        if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-            return true;
-        }
-        if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
-            return true;
-        }
-        if (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443) {
-            return true;
-        }
-        return false;
     }
 
     /**

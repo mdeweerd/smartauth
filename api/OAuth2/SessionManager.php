@@ -38,6 +38,7 @@ namespace SmartAuth\Api\OAuth2;
 
 use SmartAuth\Api\JwtKeyHelper;
 
+dol_include_once('/smartauth/api/OAuth2/SecureContext.php');
 dol_include_once('/smartauth/api/OAuth2/TokenSubject.php');
 
 class SessionManager
@@ -256,7 +257,7 @@ class SessionManager
         $jwt = $this->encodeJwt($payload);
 
         // Determine if we should use Secure flag
-        $secure = $this->isSecureContext();
+        $secure = SecureContext::isSecure();
         $cookieName = $this->resolveCookieName();
         // __Host- requires no Domain attribute; otherwise honour configured domain.
         $domain = $cookieName === self::COOKIE_NAME_HOST ? '' : $this->getCookieDomain();
@@ -291,7 +292,7 @@ class SessionManager
      */
     public function clearSession(): void
     {
-        $secure = $this->isSecureContext();
+        $secure = SecureContext::isSecure();
 
         // Clear both possible cookie names so a logout works regardless of
         // whether the session was originally created in HTTPS / __Host- mode.
@@ -454,52 +455,12 @@ class SessionManager
     }
 
     /**
-     * Determine if we're in a secure context (HTTPS).
-     *
-     * X-Forwarded-Proto is honoured only when the immediate REMOTE_ADDR
-     * is in a private/loopback range or in SMARTAUTH_TRUSTED_PROXIES
-     * - otherwise an attacker on the public
-     * Internet could spoof the header to make the server believe
-     * "secure" and skip the Secure attribute.
-     *
-     * @return bool True if HTTPS
-     */
-    private function isSecureContext(): bool
-    {
-        if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-            return true;
-        }
-        if (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443) {
-            return true;
-        }
-        if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])
-            && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https'
-        ) {
-            $remote = $_SERVER['REMOTE_ADDR'] ?? '';
-            $trustedRaw = function_exists('getDolGlobalString')
-                ? (string) getDolGlobalString('SMARTAUTH_TRUSTED_PROXIES', '')
-                : '';
-            $trustedList = array_filter(array_map('trim', explode(',', $trustedRaw)));
-            $isPrivate = ($remote === ''
-                || preg_match('/^127\./', $remote)
-                || preg_match('/^10\./', $remote)
-                || preg_match('/^172\.(1[6-9]|2\d|3[01])\./', $remote)
-                || preg_match('/^192\.168\./', $remote)
-                || $remote === '::1');
-            if ($isPrivate || in_array($remote, $trustedList, true)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
      * Choose the actual cookie name. Use the "__Host-" prefix when the
      * browser will accept it (https + no explicit domain).
      */
     private function resolveCookieName(): string
     {
-        if (!$this->isSecureContext()) {
+        if (!SecureContext::isSecure()) {
             return self::COOKIE_NAME_PLAIN;
         }
         $domain = $this->getCookieDomain();

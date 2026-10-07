@@ -138,9 +138,10 @@ class MediumFindingsPoCTest extends DolibarrRealTestCase
         $src = $this->source('api/OAuth2/SessionManager.php');
         $this->assertStringContainsString("__Host-smartauth_session", $src);
         $this->assertStringContainsString('resolveCookieName', $src);
-        // X-Forwarded-Proto requires a private REMOTE_ADDR or trusted-proxy entry
-        $secureBody = $this->functionBody($src, 'isSecureContext');
-        $this->assertStringContainsString('SMARTAUTH_TRUSTED_PROXIES', $secureBody);
+        // X-Forwarded-Proto requires a private REMOTE_ADDR or trusted-proxy
+        // entry: the rule now lives in SecureContext (see SecureContextTest).
+        $this->assertStringContainsString('SecureContext::isSecure()', $src);
+        $this->assertStringContainsString('SMARTAUTH_TRUSTED_PROXIES', $this->source('api/OAuth2/SecureContext.php'));
     }
 
     public function testM6_RouteControllerNoLongerLogsRawPostBody(): void
