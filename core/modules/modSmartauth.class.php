@@ -256,7 +256,9 @@ class modSmartauth extends DolibarrModules
 				'comment' => 'Do SmartAuth clean tasks',
 				'frequency' => 1,
 				'unitfrequency' => 3600 * 24,
-				'status' => 0,
+				// Enabled on activation: the purge of expired codes, tokens,
+				// pairings and tombstones is documented as automatic.
+				'status' => 1,
 				'test' => 'isModEnabled("smartauth")',
 				'priority' => 50,
 			),
@@ -485,15 +487,31 @@ class modSmartauth extends DolibarrModules
 		// schema, VAPID keys) is already in place when the cached copies go.
 		if (isModEnabled('memcached') && class_exists('Memcached')) {
 			$m = new Memcached();
-			$tmparray = explode(':', $conf->global->MEMCACHED_SERVER);
-			$result = $m->addServer($tmparray[0], $tmparray[1] ? $tmparray[1] : 11211);
+			list($host, $port) = self::memcachedEndpoint(getDolGlobalString('MEMCACHED_SERVER'));
+			$result = $m->addServer($host, $port);
 			if ($result) {
 				/* Invalidate all items in 1 second */
 				$m->flush(1);
+			} else {
+				dol_syslog('modSmartauth::init - could not reach memcached at ' . $host . ':' . $port, LOG_WARNING);
 			}
 		}
 
 		return $this->_init($sql, $options);
+	}
+
+	/**
+	 * Host and port of MEMCACHED_SERVER ("host" or "host:port").
+	 *
+	 * @param string $server Configured value
+	 * @return array{0:string,1:int}
+	 */
+	private static function memcachedEndpoint($server)
+	{
+		$parts = explode(':', (string) $server, 2);
+		$port = isset($parts[1]) ? (int) $parts[1] : 0;
+
+		return array($parts[0], $port > 0 ? $port : 11211);
 	}
 
 	/**
