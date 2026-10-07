@@ -97,7 +97,8 @@ trait SmartAuthFetchAllTrait
 		$max = $limit ? min($limit, $num) : $num;
 		for ($i = 0; $i < $max; $i++) {
 			$obj = $this->db->fetch_object($resql);
-			$record = new static($this->db);
+			$class = get_class($this);
+			$record = new $class($this->db);
 			$record->setVarsFromFetchObj($obj);
 			$records[$record->id] = $record;
 		}
@@ -160,7 +161,7 @@ trait SmartAuthStatusLabelTrait
 				static::STATUS_CANCELED => $langs->transnoentitiesnoconv('Disabled'),
 			);
 			if ($hasDisabled) {
-				$labels[static::STATUS_DISABLED] = $langs->transnoentitiesnoconv('Disabled');
+				$labels[constant('static::STATUS_DISABLED')] = $langs->transnoentitiesnoconv('Disabled');
 			}
 			$this->labelStatus = $labels;
 			$this->labelStatusShort = $labels;
@@ -170,7 +171,7 @@ trait SmartAuthStatusLabelTrait
 		if ($status == static::STATUS_CANCELED) {
 			$statusType = 'status6';
 		}
-		if ($hasDisabled && $status == static::STATUS_DISABLED) {
+		if ($hasDisabled && $status == constant('static::STATUS_DISABLED')) {
 			$statusType = 'status9';
 		}
 

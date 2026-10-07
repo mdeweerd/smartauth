@@ -1404,7 +1404,7 @@ class AuthController
 	 * @param   Int 	$device_id   device id (foreign key)
 	 * @param   String 	$device_uuid device uuid (in case of previous is null and we don't want to use http header value)
 	 *
-	 * @return  array               two token (access & refresh)
+	 * @return  array|null          two token (access & refresh), null when either generation fails
 	 * @param int $refresh_count Number of refreshes already done in the family
 	 */
 	private function _generateTokenPair($element, $element_id, $user_id, $login, $entity, $family_id, $device_id, $device_uuid = '', $refresh_count = 0)
