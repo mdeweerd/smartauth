@@ -434,6 +434,14 @@ switch (true) {
         }
         break;
 
+    case $requestPath === '/_test/include-autoload':
+        // Includes the module autoload.php the way a consumer module's api.php
+        // does, so a test can check which headers merely including it emits.
+        require_once $projectRoot . '/autoload.php';
+        header('Content-Type: application/json');
+        echo json_encode(['included' => true]);
+        break;
+
     case $requestPath === '/register':
         // RegisterController instantiates RegistrationService with a default
         // (real) SMTP-backed sender. For HTTP tests we only inspect the
