@@ -251,4 +251,33 @@ class SmartUploadTest extends TestCase
         $list = $m->invoke(null, ['allowedMime' => ['IMAGE/PNG']]);
         $this->assertSame(['image/png'], $list);
     }
+
+    private function callBaseStagingDir()
+    {
+        $m = new \ReflectionMethod(SmartUpload::class, 'getBaseStagingDir');
+        $m->setAccessible(true);
+        return $m->invoke(null);
+    }
+
+    /**
+     * Without a module data root there is no private place to stage files:
+     * the shared system temp dir must not be used instead.
+     */
+    public function testStagingIsRefusedWithoutModuleDataRoot(): void
+    {
+        global $conf;
+
+        $conf->smartauth->dir_output = '';
+        $this->assertNull($this->callBaseStagingDir());
+    }
+
+    /**
+     * The deny file must work on Apache 2.4 without mod_access_compat.
+     */
+    public function testStagingDenyFileUsesApache24Syntax(): void
+    {
+        $dir = $this->callBaseStagingDir();
+        $this->assertNotNull($dir);
+        $this->assertStringContainsString('Require all denied', (string) file_get_contents($dir . '/.htaccess'));
+    }
 }

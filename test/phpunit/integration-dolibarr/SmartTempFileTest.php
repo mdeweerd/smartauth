@@ -65,4 +65,41 @@ class SmartTempFileTest extends DolibarrRealTestCase
             SmartTempFile::delete($token);
         }
     }
+
+    private function callStorageDir()
+    {
+        $m = new \ReflectionMethod(SmartTempFile::class, 'getStorageDir');
+        $m->setAccessible(true);
+        return $m->invoke(null);
+    }
+
+    /**
+     * Without a module data root, temp files must not land in the shared
+     * system temp dir.
+     */
+    public function testStorageIsRefusedWithoutModuleDataRoot(): void
+    {
+        global $conf;
+
+        $saved = $conf->smartauth->dir_output;
+        $conf->smartauth->dir_output = '';
+        try {
+            $this->assertNull($this->callStorageDir());
+        } finally {
+            $conf->smartauth->dir_output = $saved;
+        }
+    }
+
+    /**
+     * The deny file must work on Apache 2.4 without mod_access_compat,
+     * including on directories created by an older release.
+     */
+    public function testStorageDenyFileUsesApache24Syntax(): void
+    {
+        $dir = $this->callStorageDir();
+        $this->assertNotNull($dir);
+        file_put_contents($dir . '/.htaccess', "Deny from all\n");
+        $dir = $this->callStorageDir();
+        $this->assertStringContainsString('Require all denied', (string) file_get_contents($dir . '/.htaccess'));
+    }
 }

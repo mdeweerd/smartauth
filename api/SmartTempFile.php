@@ -27,6 +27,8 @@
 
 namespace SmartAuth\Api;
 
+dol_include_once('/smartauth/api/PrivateDirectory.php');
+
 class SmartTempFile
 {
     /**
@@ -288,36 +290,6 @@ class SmartTempFile
      */
     private static function getStorageDir()
     {
-        global $conf;
-
-        // Use smartauth output dir if available, otherwise use system temp
-        if (!empty($conf->smartauth->dir_output)) {
-            $baseDir = $conf->smartauth->dir_output;
-        } else {
-            $baseDir = sys_get_temp_dir();
-        }
-
-        $storageDir = $baseDir . '/tempfiles';
-
-        if (!is_dir($storageDir)) {
-            if (!dol_mkdir($storageDir)) {
-                dol_syslog("[SmartAuth] SmartTempFile::getStorageDir - Failed to create directory: $storageDir", LOG_ERR);
-                return null;
-            }
-
-            // Create .htaccess to prevent direct access
-            $htaccess = $storageDir . '/.htaccess';
-            if (!file_exists($htaccess)) {
-                file_put_contents($htaccess, "Deny from all\n");
-            }
-
-            // Create index.html as extra protection
-            $index = $storageDir . '/index.html';
-            if (!file_exists($index)) {
-                file_put_contents($index, '');
-            }
-        }
-
-        return $storageDir;
+        return PrivateDirectory::ensure('tempfiles', 'SmartTempFile::getStorageDir');
     }
 }

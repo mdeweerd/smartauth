@@ -25,6 +25,8 @@
 
 namespace SmartAuth\Api;
 
+dol_include_once('/smartauth/api/PrivateDirectory.php');
+
 class SmartUpload
 {
     /**
@@ -585,36 +587,7 @@ class SmartUpload
      */
     private static function getBaseStagingDir()
     {
-        global $conf;
-
-        $base = !empty($conf->smartauth->dir_output)
-            ? $conf->smartauth->dir_output
-            : sys_get_temp_dir();
-
-        $dir = $base . '/upload-staging';
-
-        if (!is_dir($dir)) {
-            $created = false;
-            if (function_exists('dol_mkdir')) {
-                $created = dol_mkdir($dir);
-            } else {
-                $created = @mkdir($dir, 0700, true);
-            }
-            if (!$created && !is_dir($dir)) {
-                dol_syslog("[SmartAuth] SmartUpload::getBaseStagingDir - Failed to create $dir", LOG_ERR);
-                return null;
-            }
-            $htaccess = $dir . '/.htaccess';
-            if (!file_exists($htaccess)) {
-                @file_put_contents($htaccess, "Deny from all\n");
-            }
-            $index = $dir . '/index.html';
-            if (!file_exists($index)) {
-                @file_put_contents($index, '');
-            }
-        }
-
-        return $dir;
+        return PrivateDirectory::ensure('upload-staging', 'SmartUpload::getBaseStagingDir');
     }
 
     /**
