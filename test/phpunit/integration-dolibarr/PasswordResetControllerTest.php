@@ -104,6 +104,33 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         $this->assertArrayHasKey('retry_after', $result[0]);
     }
 
+    /**
+     * The address lookup ignores case: so must the rate-limit bucket, or
+     * varying the case of the same address bypasses the limit.
+     */
+    public function testRequestResetRateLimitIgnoresCase(): void
+    {
+        foreach (array('casebucket@example.com', 'CaseBucket@example.com', 'CASEBUCKET@EXAMPLE.COM') as $variant) {
+            $this->assertEquals(200, $this->controller->requestReset(['email' => $variant])[1]);
+        }
+
+        $this->assertEquals(429, $this->controller->requestReset(['email' => 'cAsEbUcKeT@example.com'])[1]);
+    }
+
+    /**
+     * Portal logins are stored lowercase: an address typed with capitals must
+     * still find its account.
+     */
+    public function testRequestResetFindsAPortalAccountWhateverTheCase(): void
+    {
+        $soc = $this->createTestSociete();
+        $accountId = $this->createPortalAccount('mixedcase@example.com', (int) $soc->id);
+
+        $this->controller->requestReset(['email' => 'MixedCase@Example.com']);
+
+        $this->assertSame(1, $this->countResetTokens('account', $accountId, 'fk_societe_account'));
+    }
+
     public function testRequestResetRecordsAttempt(): void
     {
         $email = 'record@example.com';

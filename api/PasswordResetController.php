@@ -74,7 +74,9 @@ class PasswordResetController
 
         SmartAuthLogger::debug("PasswordResetController::requestReset - Start");
 
-        $email = trim($arr['email'] ?? '');
+        // Lowercase once: the lookups below ignore case, so the rate-limit
+        // bucket must too, and portal logins are stored lowercase.
+        $email = strtolower(trim((string) ($arr['email'] ?? '')));
 
         if (empty($email)) {
             return [
@@ -216,7 +218,7 @@ class PasswordResetController
     {
         global $db;
 
-        $e = $db->escape($email);
+        $e = $db->escape(strtolower($email));
 
         $sql = "SELECT u.rowid, u.pass_temp, u.email AS user_email";
         $sql .= " FROM " . MAIN_DB_PREFIX . "user u";
@@ -224,11 +226,11 @@ class PasswordResetController
         $sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "societe s ON s.rowid = u.fk_soc";
         $sql .= " WHERE u.statut = 1";
         $sql .= " AND u.entity IN (" . getEntity('user') . ")";
-        $sql .= " AND (u.email = '" . $e . "' OR sp.email = '" . $e . "' OR s.email = '" . $e . "')";
+        $sql .= " AND (LOWER(u.email) = '" . $e . "' OR LOWER(sp.email) = '" . $e . "' OR LOWER(s.email) = '" . $e . "')";
         // Prefer an exact user.email match, then the thirdparty, then the contact.
         $sql .= " ORDER BY CASE";
-        $sql .= " WHEN u.email = '" . $e . "' THEN 0";
-        $sql .= " WHEN s.email = '" . $e . "' THEN 1";
+        $sql .= " WHEN LOWER(u.email) = '" . $e . "' THEN 0";
+        $sql .= " WHEN LOWER(s.email) = '" . $e . "' THEN 1";
         $sql .= " ELSE 2 END";
         $sql .= " LIMIT 1";
 
@@ -291,7 +293,7 @@ class PasswordResetController
         }
 
         $sql = "SELECT rowid, fk_soc FROM " . MAIN_DB_PREFIX . "societe_account";
-        $sql .= " WHERE login = '" . $db->escape($email) . "'";
+        $sql .= " WHERE LOWER(login) = '" . $db->escape(strtolower($email)) . "'";
         $sql .= " AND site IN (" . implode(',', $escapedSites) . ")";
         $sql .= " AND status = 1";
         $sql .= " AND entity = " . (int) $conf->entity;
@@ -317,9 +319,9 @@ class PasswordResetController
     {
         global $db, $conf;
 
-        $e = $db->escape($email);
+        $e = $db->escape(strtolower($email));
         $sql = "SELECT rowid, fk_soc FROM " . MAIN_DB_PREFIX . "adherent";
-        $sql .= " WHERE (email = '" . $e . "' OR login = '" . $e . "')";
+        $sql .= " WHERE (LOWER(email) = '" . $e . "' OR LOWER(login) = '" . $e . "')";
         $sql .= " AND statut = 1";
         $sql .= " AND entity = " . (int) $conf->entity;
         $sql .= " LIMIT 1";
