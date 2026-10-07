@@ -85,7 +85,7 @@ $langs->loadLangs(array("smartauth@smartauth", "companies", "other", "mails"));
 
 $action = GETPOST('action', 'aZ09');
 $confirm = GETPOST('confirm');
-$id = (int) ((GETPOST('socid', 'int') ? GETPOST('socid', 'int') : GETPOST('id', 'int')));
+$id = (int) GETPOST('id', 'int');
 $ref = GETPOST('ref', 'alpha');
 
 // Get parameters
@@ -180,7 +180,7 @@ foreach ($filearray as $key => $file) {
 
 // Object card
 // ------------------------------------------------------------
-$linkback = '<a href="'.dol_buildpath('/smartauth/smartauthdevices_list.php', 1).'?restore_lastsearch_values=1'.(!empty($socid) ? '&socid='.$socid : '').'">'.$langs->trans("BackToList").'</a>';
+$linkback = '<a href="'.dol_buildpath('/smartauth/smartauthdevices_list.php', 1).'?restore_lastsearch_values=1">'.$langs->trans("BackToList").'</a>';
 
 $morehtmlref = '<div class="refidno">';
 /*
