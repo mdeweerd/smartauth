@@ -315,8 +315,34 @@ class SmartAuthDevices extends \CommonObject
 	 */
 	public function delete(User $user, $notrigger = false)
 	{
-		return $this->deleteCommon($user, (int) $notrigger);
-		//return $this->deleteCommon($user, $notrigger, 1);
+		// A deleted device takes its sessions with it: its token families are
+		// revoked and its tokens canceled, in the same transaction.
+		$this->db->begin();
+
+		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_token_family SET revoked = 1";
+		$sql .= " WHERE rowid IN (SELECT family_id FROM " . MAIN_DB_PREFIX . "smartauth_auth WHERE fk_device_id = " . ((int) $this->id) . " AND family_id IS NOT NULL)";
+		$resfam = $this->db->query($sql);
+
+		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET status = 9, salt = 'device_deleted'";
+		$sql .= " WHERE fk_device_id = " . ((int) $this->id) . " AND status <> 9";
+		$restok = $resfam ? $this->db->query($sql) : false;
+
+		if (!$restok) {
+			$this->error = $this->db->lasterror();
+			dol_syslog("[SmartAuth] SmartAuthDevices::delete - revoking the tokens of device " . ((int) $this->id) . " failed: " . $this->error, LOG_ERR);
+			$this->db->rollback();
+			return -1;
+		}
+
+		$result = $this->deleteCommon($user, (int) $notrigger);
+		if ($result <= 0) {
+			dol_syslog("[SmartAuth] SmartAuthDevices::delete - deleting device " . ((int) $this->id) . " failed: " . $this->error, LOG_ERR);
+			$this->db->rollback();
+			return $result;
+		}
+
+		$this->db->commit();
+		return $result;
 	}
 
 	/**
