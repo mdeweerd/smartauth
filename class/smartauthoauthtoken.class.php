@@ -599,9 +599,7 @@ class SmartAuthOAuthToken extends CommonObject
      */
     public static function revokeAllForUserAndClient(DoliDB $db, $userId, $clientId)
     {
-        $entityClause = function_exists('getEntity')
-            ? " AND entity IN (" . getEntity('smartauthoauthtoken') . ")"
-            : '';
+        $entityClause = " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
 
         $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
         $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
@@ -632,9 +630,7 @@ class SmartAuthOAuthToken extends CommonObject
      */
     public static function revokeAllForUser(DoliDB $db, $userId)
     {
-        $entityClause = function_exists('getEntity')
-            ? " AND entity IN (" . getEntity('smartauthoauthtoken') . ")"
-            : '';
+        $entityClause = " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
 
         $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
         $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
@@ -687,9 +683,7 @@ class SmartAuthOAuthToken extends CommonObject
      */
     public static function revokeAllForSubject(DoliDB $db, $subjectType, $subjectId)
     {
-        $entityClause = function_exists('getEntity')
-            ? " AND entity IN (" . getEntity('smartauthoauthtoken') . ")"
-            : '';
+        $entityClause = " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
 
         $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
         $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
@@ -716,9 +710,7 @@ class SmartAuthOAuthToken extends CommonObject
      */
     public static function revokeAllForSubjectAndClient(DoliDB $db, $subjectType, $subjectId, $clientId)
     {
-        $entityClause = function_exists('getEntity')
-            ? " AND entity IN (" . getEntity('smartauthoauthtoken') . ")"
-            : '';
+        $entityClause = " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
 
         $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
         $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";

@@ -784,8 +784,8 @@ class RegistrationService
         // Restrict the lookup to entities the current registration context
         // can legitimately see. Without this filter, the registration flow
         // would leak user existence across tenants.
-        $userEntity = function_exists('getEntity') ? getEntity('user') : '1';
-        $contactEntity = function_exists('getEntity') ? getEntity('socpeople') : '1';
+        $userEntity = getEntity('user');
+        $contactEntity = getEntity('socpeople');
 
         $sql = "SELECT 1 FROM " . MAIN_DB_PREFIX . "user"
             . " WHERE LOWER(email) = '" . $escaped . "'"
@@ -809,7 +809,7 @@ class RegistrationService
         // live here, with login = email (the table has no email column).
         // Only the sites SmartAuth authenticates on (and its own): an account
         // of another website is another identity, it cannot sign in here.
-        $accountEntity = function_exists('getEntity') ? getEntity('societe_account') : '1';
+        $accountEntity = getEntity('societe_account');
         $sites = array();
         foreach (array_unique(array_merge(array('smartauth'), (new SubjectAuthenticator($this->db))->authSites())) as $site) {
             $sites[] = "'" . $this->db->escape($site) . "'";

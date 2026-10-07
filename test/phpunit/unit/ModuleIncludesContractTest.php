@@ -33,4 +33,20 @@ class ModuleIncludesContractTest extends TestCase
         $this->assertStringNotContainsString("include_once(DOL_DOCUMENT_ROOT . '/' . \$tab[2])", $src);
         $this->assertStringContainsString("dol_include_once('/' . ltrim(\$tab[2], '/'))", $src);
     }
+
+    /**
+     * getEntity() always exists once Dolibarr is loaded; a guard on it can
+     * only turn an entity filter into no filter at all.
+     */
+    public function testEntityFiltersAreNeverOptional(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $offenders = [];
+        foreach (array_merge(glob($root . '/class/*.php'), glob($root . '/api/*.php'), glob($root . '/api/*/*.php')) as $file) {
+            if (strpos((string) file_get_contents($file), "function_exists('getEntity')") !== false) {
+                $offenders[] = substr($file, strlen($root) + 1);
+            }
+        }
+        $this->assertSame([], $offenders);
+    }
 }
