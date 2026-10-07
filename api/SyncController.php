@@ -1055,8 +1055,10 @@ class SyncController
                     'id' => (int) $obj->rowid,
                     'table_name' => $obj->table_name,
                     'object_id' => (int) $obj->object_id,
-                    'client_data' => json_decode($obj->client_data, true),
-                    'server_data' => json_decode($obj->server_data, true),
+                    // Redacted again on read: rows stored before the write
+                    // side filtered secrets may still carry them.
+                    'client_data' => self::withoutSecretColumns((array) json_decode($obj->client_data, true)),
+                    'server_data' => self::withoutSecretColumns((array) json_decode($obj->server_data, true)),
                     'client_tms' => $obj->client_tms,
                     'server_tms' => $obj->server_tms,
                     'field_conflicts' => json_decode($obj->field_conflicts, true),
@@ -2510,6 +2512,22 @@ class SyncController
     }
 
     /**
+     * Copy of a row without the columns matching the secret denylist.
+     *
+     * @param array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    private static function withoutSecretColumns(array $row): array
+    {
+        foreach (array_keys($row) as $key) {
+            if (preg_match(self::$sensitiveFieldsDenylistRegex, (string) $key)) {
+                unset($row[$key]);
+            }
+        }
+        return $row;
+    }
+
+    /**
      * Create (or refresh) a pending conflict record in the database.
      *
      * Must be called OUTSIDE the update transaction that was rolled back:
@@ -2527,8 +2545,10 @@ class SyncController
      */
     private function createConflictRecord($client_id, $table, $object_id, $client_data, $server_obj, $client_tms, $server_tms, $field_conflicts)
     {
-        $clientJson = json_encode($client_data);
-        $serverJson = json_encode((array) $server_obj);
+        // The stored rows are handed back by sync/conflicts: drop every
+        // secret-shaped column (pass_crypted, api_key...) before persisting.
+        $clientJson = json_encode(self::withoutSecretColumns((array) $client_data));
+        $serverJson = json_encode(self::withoutSecretColumns((array) $server_obj));
         $fieldsJson = json_encode($field_conflicts);
         $now = $this->db->idate(dol_now());
 

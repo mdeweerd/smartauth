@@ -1965,4 +1965,33 @@ class SyncControllerIntegrationTest extends DolibarrRealTestCase
         ]);
         $this->assertEquals(404, $push[1], 'foreign user must not push through peer client');
     }
+
+    /**
+     * A conflict stores the server row to let the client resolve it, and
+     * sync/conflicts hands it back: secret columns (pass_crypted, api_key...)
+     * must never be part of it.
+     */
+    public function testConflictRecordDropsSecretColumns(): void
+    {
+        $method = new \ReflectionMethod(SyncController::class, 'createConflictRecord');
+        $method->setAccessible(true);
+        $serverRow = (object) array(
+            'rowid' => 42, 'login' => 'jdoe', 'tms' => '2026-01-01 00:00:00',
+            'pass_crypted' => '$2y$10$secret', 'pass_temp' => 'tmp', 'api_key' => 'k3y', 'salt' => 's',
+        );
+        $method->invoke($this->controller, 1, 'user', 42, array('login' => 'jdoe2', 'password' => 'clear'), $serverRow, '2026-01-01', '2026-01-02', array('login'));
+
+        $resql = $this->db->query("SELECT server_data, client_data FROM " . MAIN_DB_PREFIX . "smartauth_sync_conflicts"
+            . " WHERE table_name = 'user' AND object_id = 42");
+        $row = $this->db->fetch_object($resql);
+        $this->assertNotEmpty($row, 'The conflict must be stored');
+        $server = json_decode($row->server_data, true);
+        $client = json_decode($row->client_data, true);
+
+        $this->assertSame('jdoe', $server['login'], 'Ordinary columns are kept for the resolution');
+        foreach (array('pass_crypted', 'pass_temp', 'api_key', 'salt') as $secret) {
+            $this->assertArrayNotHasKey($secret, $server, $secret . ' must not be stored in a conflict');
+        }
+        $this->assertArrayNotHasKey('password', $client);
+    }
 }
