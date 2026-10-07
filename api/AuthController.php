@@ -2324,7 +2324,9 @@ class AuthController
 		}
 
 		// Parse token format: token_id|jwt
-		if (false === strpos($token, '|') > 0) {
+		// token_id|jwt: the separator must be there, after a non-empty id
+		$separator = strpos($token, '|');
+		if ($separator === false || $separator === 0) {
 			dol_syslog("[SmartAuth] access denied token not found, missing | ", LOG_ERR);
 			json_reply('Access denied (token not found)', 401);
 		}

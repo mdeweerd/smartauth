@@ -342,4 +342,15 @@ class AuthControllerTest extends TestCase
         $this->assertEquals('', $result[0]['user']);
         $this->assertEquals('', $result[0]['token']);
     }
+
+    /**
+     * "false === strpos($token, '|') > 0" only worked through operator
+     * precedence ("false === (strpos(...) > 0)"): spell the rule out.
+     */
+    public function testTokenSeparatorCheckIsExplicit(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__, 3) . '/api/AuthController.php');
+
+        $this->assertStringNotContainsString("false === strpos(\$token, '|') > 0", $src);
+    }
 }
