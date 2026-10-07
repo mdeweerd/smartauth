@@ -25,8 +25,8 @@
 
 // Put here all includes required by your class file
 require_once DOL_DOCUMENT_ROOT.'/core/class/commonobject.class.php';
-require_once 'smartauth.class.php';
-require_once 'smartauthdevices.class.php';
+dol_include_once('/smartauth/class/smartauth.class.php');
+dol_include_once('/smartauth/class/smartauthdevices.class.php');
 //require_once DOL_DOCUMENT_ROOT . '/societe/class/societe.class.php';
 //require_once DOL_DOCUMENT_ROOT . '/product/class/product.class.php';
 

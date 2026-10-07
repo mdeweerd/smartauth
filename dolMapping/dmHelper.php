@@ -124,7 +124,7 @@ class dmHelper
 			$dolmapclass = __NAMESPACE__ . "\\dm" . $tab[1];
 			// dol_syslog("[SmartAuth] propertiesFilter >>> _customFilterAttributeTypeInteger try to call $dolmapclass");
 			if (class_exists($dolmapclass, true)) {
-				include_once(DOL_DOCUMENT_ROOT . '/' . $tab[2]);
+				dol_include_once('/' . ltrim($tab[2], '/'));
 				self::$fkRecursionDepth++;
 				try {
 					$dm = new $dolmapclass();
