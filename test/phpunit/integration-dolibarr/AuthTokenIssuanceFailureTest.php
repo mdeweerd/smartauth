@@ -43,6 +43,7 @@ class AuthTokenIssuanceFailureTest extends DolibarrRealTestCase
     protected function tearDown(): void
     {
         $this->db->query("DROP TRIGGER IF EXISTS smartauth_test_block_auth_insert");
+        $this->db->query("DROP TRIGGER IF EXISTS smartauth_test_block_family_insert");
         unset($_SERVER['HTTP_X_DEVICEID'], $_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REMOTE_ADDR']);
         parent::tearDown();
     }
@@ -83,5 +84,22 @@ class AuthTokenIssuanceFailureTest extends DolibarrRealTestCase
 
         $this->expectException(\RuntimeException::class);
         $this->authController->generateTokenForAuthenticatedUser($this->testUser, 1, 'Test device', '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b');
+    }
+
+    /**
+     * Without a token family a session cannot be revoked as a whole nor
+     * protected against refresh-token replay: no tokens without one.
+     */
+    public function testLoginAnswersAnErrorWhenNoTokenFamilyCanBeCreated(): void
+    {
+        $sql = "CREATE TRIGGER smartauth_test_block_family_insert BEFORE INSERT ON " . MAIN_DB_PREFIX . "smartauth_token_family"
+            . " BEGIN SELECT RAISE(ABORT, 'forced failure'); END";
+        $this->assertNotFalse($this->db->query($sql), $this->db->lasterror());
+
+        $result = $this->authController->login(['email' => 'admin', 'password' => 'adminadmin', 'entity' => 1, 'rememberMe' => 0]);
+
+        $this->assertSame(500, $result[1], 'A login without token family must not answer 200');
+        $orphans = $this->db->query("SELECT COUNT(*) as nb FROM " . MAIN_DB_PREFIX . "smartauth_auth WHERE family_id IS NULL");
+        $this->assertSame(0, (int) $this->db->fetch_object($orphans)->nb, 'No token may be issued without a family');
     }
 }

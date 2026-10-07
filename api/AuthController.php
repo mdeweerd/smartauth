@@ -629,6 +629,9 @@ class AuthController
 
 		// Create token family (for tracking refresh chain)
 		$family_id = $this->_createTokenFamily($tmpuser->id);
+		if ($family_id <= 0) {
+			return [['error' => 'Token generation failed'], 500];
+		}
 
 		$device_id = $this->_createDeviceIdIfNeeded($tmpuser->id);
 		SmartAuthLogger::debug("SmartAuth login: family_id=" . var_export($family_id, true) . " device_id=" . var_export($device_id, true));
@@ -958,6 +961,9 @@ class AuthController
 
 			// Create token family (for tracking refresh chain)
 			$family_id = $this->_createTokenFamily($user->id);
+			if ($family_id <= 0) {
+				return [['error' => 'Token generation failed'], 500];
+			}
 
 			//use uuid user choosed
 			$device_id = $this->_createDeviceIdIfNeeded($user->id, $new_uuid);
@@ -1461,9 +1467,15 @@ class AuthController
 		$sql .= (int) $user_id . ", ";
 		$sql .= time() . ", " . time() . ")";
 
-		$db->query($sql);
+		if (!$db->query($sql)) {
+			dol_syslog("[SmartAuth] _createTokenFamily: insert failed for user_id=" . (int) $user_id . ": " . $db->lasterror(), LOG_ERR);
+			return 0;
+		}
 
-		$family_rowid = $db->last_insert_id(MAIN_DB_PREFIX . "smartauth_token_family");
+		$family_rowid = (int) $db->last_insert_id(MAIN_DB_PREFIX . "smartauth_token_family");
+		if ($family_rowid <= 0) {
+			dol_syslog("[SmartAuth] _createTokenFamily: no id returned for user_id=" . (int) $user_id, LOG_ERR);
+		}
 
 		return $family_rowid;
 	}
@@ -2517,6 +2529,9 @@ class AuthController
 
 		// Create token family
 		$family_id = $this->_createTokenFamily($user->id);
+		if ($family_id <= 0) {
+			throw new \RuntimeException('Token family creation failed for user ' . (int) $user->id);
+		}
 
 		// SAME DEVICE IDENTITY AS /login. This path used to store
 		// sha256($device_uuid) unconditionally while _createDeviceIdIfNeeded
