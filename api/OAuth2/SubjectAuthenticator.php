@@ -328,7 +328,8 @@ final class SubjectAuthenticator
     {
         static $dummy = null;
         if ($dummy === null) {
-            $dummy = password_hash('SmartAuthDummyTimingHash:' . random_bytes(16), PASSWORD_BCRYPT);
+            // bin2hex: bcrypt rejects the NUL bytes raw random_bytes() may hold.
+            $dummy = password_hash('SmartAuthDummyTimingHash:' . bin2hex(random_bytes(16)), PASSWORD_BCRYPT);
         }
         return $dummy;
     }
