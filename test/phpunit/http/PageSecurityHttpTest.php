@@ -392,6 +392,23 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertSame(substr_count($otherRow[1], '<td'), substr_count($orphanRow[1], '<td'), 'The row of an orphan token lacks cells');
     }
 
+    public function testLogsListFollowsTheRequestedSort(): void
+    {
+        $token = self::seedToken(1);
+        $pdo = self::pdo();
+        foreach (array('10.0.0.1' => '/probe-sort-first', '10.0.0.9' => '/probe-sort-last') as $ip => $url) {
+            $logId = self::seedLog($token, 1, $url);
+            $pdo->exec("UPDATE llx_smartauth_logs SET ip = " . $pdo->quote($ip) . " WHERE rowid = " . $logId);
+        }
+
+        $asc = $this->get('/custom/smartauth/logs_list.php?limit=500&sortfield=t.ip&sortorder=ASC')['body'];
+        $desc = $this->get('/custom/smartauth/logs_list.php?limit=500&sortfield=t.ip&sortorder=DESC')['body'];
+
+        $this->assertLessThan(strpos($asc, '/probe-sort-last'), strpos($asc, '/probe-sort-first'), 'Sorting by IP ascending is ignored');
+        $this->assertLessThan(strpos($desc, '/probe-sort-first'), strpos($desc, '/probe-sort-last'), 'Sorting by IP descending is ignored');
+        $this->assertStringNotContainsString('logs_card.php', $asc, 'Link to a page that does not exist');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');
