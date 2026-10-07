@@ -670,12 +670,26 @@ class RouteCache
         $files = self::scanLocalRoutesFiles();
 
         foreach ($files as $file => $mtime) {
-            try {
-                SmartAuthLogger::debug("RouteCache: Including local routes from $file");
-                include_once $file;
-            } catch (\Exception $e) {
-                dol_syslog("[SmartAuth] RouteCache: Error including $file: " . $e->getMessage(), LOG_ERR);
-            }
+            self::includeRoutesFile($file);
+        }
+    }
+
+    /**
+     * Include one LocalRoutes.php; a broken file (ParseError, Error) is
+     * logged and skipped instead of breaking every route.
+     *
+     * @param string $file Absolute path
+     * @return bool True when included without error
+     */
+    private static function includeRoutesFile(string $file): bool
+    {
+        try {
+            SmartAuthLogger::debug("RouteCache: Including local routes from $file");
+            include_once $file;
+            return true;
+        } catch (\Throwable $e) {
+            dol_syslog("[SmartAuth] RouteCache: Error including $file: " . get_class($e) . ' ' . $e->getMessage(), LOG_ERR);
+            return false;
         }
     }
 
@@ -794,10 +808,17 @@ class RouteCache
             'routes' => $optimized,
         ], true) . ";\n";
 
-        $result = file_put_contents($cacheFile, $content, LOCK_EX);
-
-        if ($result === false) {
-            dol_syslog("[SmartAuth] RouteCache: Failed to write cache file: $cacheFile", LOG_ERR);
+        // Concurrent requests include routes.php: write a sibling temp file
+        // and rename it over, so a reader never sees a truncated file.
+        $tmpFile = $cacheFile . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        if (file_put_contents($tmpFile, $content) === false) {
+            dol_syslog("[SmartAuth] RouteCache: Failed to write cache file: $tmpFile", LOG_ERR);
+            @unlink($tmpFile);
+            return false;
+        }
+        if (!@rename($tmpFile, $cacheFile)) {
+            dol_syslog("[SmartAuth] RouteCache: Failed to move $tmpFile to $cacheFile", LOG_ERR);
+            @unlink($tmpFile);
             return false;
         }
 

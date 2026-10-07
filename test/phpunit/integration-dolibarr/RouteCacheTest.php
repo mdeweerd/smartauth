@@ -622,4 +622,43 @@ class RouteCacheTest extends DolibarrRealTestCase
         $this->assertFalse($publicRoute['protected']);
         $this->assertTrue($privateRoute['protected']);
     }
+
+    // ==================== robustness ====================
+
+    /**
+     * A consumer module shipping a LocalRoutes.php with a syntax error must
+     * not take the whole router down: ParseError is not an Exception.
+     */
+    public function testABrokenLocalRoutesFileIsSkipped(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'smartauth-routes-');
+        file_put_contents($file, "<?php\nthis is not php(;\n");
+        try {
+            $m = new \ReflectionMethod(RouteCache::class, 'includeRoutesFile');
+            $m->setAccessible(true);
+            $this->assertFalse($m->invoke(null, $file));
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * routes.php is included by concurrent requests: it must be replaced in
+     * one step (temp file + rename), never rewritten in place.
+     */
+    public function testCacheFileIsReplacedAtomically(): void
+    {
+        $m = new \ReflectionMethod(RouteCache::class, 'saveCache');
+        $lines = file($m->getFileName());
+        $body = implode('', array_slice($lines, $m->getStartLine() - 1, $m->getEndLine() - $m->getStartLine() + 1));
+
+        $this->assertDoesNotMatchRegularExpression('/file_put_contents\(\$cacheFile/', $body);
+        $this->assertStringContainsString('rename(', $body);
+
+        RouteCache::startRegistration();
+        RouteCache::register('GET', 'atomic', 'C', 'm', false);
+        $this->assertTrue(RouteCache::endRegistration());
+        $this->assertFileExists($this->testCacheFile);
+        $this->assertSame([basename($this->testCacheFile)], array_values(array_diff(scandir($this->testCacheDir), ['.', '..'])));
+    }
 }
