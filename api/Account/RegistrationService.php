@@ -613,6 +613,26 @@ class RegistrationService
             return self::ERR_INTERNAL;
         }
 
+        // Mobile sessions: JWT tokens and their families, then the devices.
+        // Revoking OAuth2 alone left the apps of the deleted account working.
+        $revocations = array(
+            'JWT tokens' => "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET status = 9"
+                . " WHERE fk_authid = " . ((int) $fkUser) . " AND auth_element = 'user' AND status <> 9",
+            'token families' => "UPDATE " . MAIN_DB_PREFIX . "smartauth_token_family SET revoked = 1"
+                . " WHERE fk_user = " . ((int) $fkUser),
+            'devices' => "UPDATE " . MAIN_DB_PREFIX . "smartauth_devices SET status = 9"
+                . " WHERE fk_user_creat = " . ((int) $fkUser),
+            'logical devices' => "UPDATE " . MAIN_DB_PREFIX . "smartauth_user_devices SET status = 9"
+                . " WHERE fk_user = " . ((int) $fkUser),
+        );
+        foreach ($revocations as $what => $sql) {
+            if (!$this->db->query($sql)) {
+                dol_syslog('[SmartAuth] RegistrationService: failed to revoke ' . $what . ' for user ' . $fkUser . ': ' . $this->db->lasterror(), LOG_ERR);
+                $this->db->rollback();
+                return self::ERR_INTERNAL;
+            }
+        }
+
         // Delete pending email validation rows for this user
         $sql = "DELETE FROM " . MAIN_DB_PREFIX . "smartauth_email_validation";
         $sql .= " WHERE fk_user = " . ((int) $fkUser);
@@ -639,6 +659,33 @@ class RegistrationService
             $this->db->rollback();
             return self::ERR_INTERNAL;
         }
+        // The contact and the prospect created with the account carry the
+        // same e-mail and name: anonymise them too, or the person stays known
+        // (emailAlreadyKnown() refuses any new registration).
+        $contactId = (int) ($user->contact_id ?? $user->fk_socpeople ?? 0);
+        if ($contactId > 0) {
+            $sql = "UPDATE " . MAIN_DB_PREFIX . "socpeople SET";
+            $sql .= " email = '" . $this->db->escape($anonEmail) . "',";
+            $sql .= " firstname = '', lastname = 'Deleted',";
+            $sql .= " phone = NULL, phone_perso = NULL, phone_mobile = NULL, address = NULL";
+            $sql .= " WHERE rowid = " . $contactId . " AND fk_soc = " . $thirdpartyId;
+            if (!$this->db->query($sql)) {
+                dol_syslog('[SmartAuth] RegistrationService: failed to anonymise contact ' . $contactId . ': ' . $this->db->lasterror(), LOG_ERR);
+                $this->db->rollback();
+                return self::ERR_INTERNAL;
+            }
+        }
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "societe SET";
+        $sql .= " nom = '" . $this->db->escape($anonLogin) . "',";
+        $sql .= " email = '" . $this->db->escape($anonEmail) . "',";
+        $sql .= " phone = NULL, address = NULL";
+        $sql .= " WHERE rowid = " . $thirdpartyId;
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] RegistrationService: failed to anonymise thirdparty ' . $thirdpartyId . ': ' . $this->db->lasterror(), LOG_ERR);
+            $this->db->rollback();
+            return self::ERR_INTERNAL;
+        }
+
         $user->statut = 0;
         $user->login = $anonLogin;
         $user->email = $anonEmail;

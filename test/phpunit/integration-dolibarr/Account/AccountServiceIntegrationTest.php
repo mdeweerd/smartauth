@@ -193,6 +193,40 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
         ]));
     }
 
+    /**
+     * The deletion must also cut the mobile sessions (JWT, devices) and free
+     * the e-mail: the contact and the thirdparty kept it, so the same person
+     * could never register again.
+     */
+    public function testDeleteSelfServiceAccountRevokesJwtAndFreesTheEmail(): void
+    {
+        $email = 'freed_' . uniqid() . '@example.com';
+        $userId = $this->createSelfServiceUser($email);
+        $row = $this->fetchUserRow($userId);
+        $thirdpartyId = (int) $row['fk_soc'];
+        $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "socpeople (entity, fk_soc, lastname, firstname, email, datec)"
+            . " VALUES (1, " . $thirdpartyId . ", 'Freed', 'Person', '" . $this->db->escape($email) . "', '" . $this->db->idate(dol_now()) . "')");
+        $contactId = (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'socpeople');
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "user SET fk_socpeople = " . $contactId . " WHERE rowid = " . $userId);
+
+        $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "smartauth_devices (entity, ref, label, uuid, fk_user_creat, date_creation, status)"
+            . " VALUES (1, 'DEV-DEL', 'Phone', 'uuid-del-" . uniqid() . "', " . $userId . ", '" . $this->db->idate(dol_now()) . "', 1)");
+        $deviceId = (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'smartauth_devices');
+        $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "smartauth_auth (appuid, salt, date_creation, fk_user_creat, fk_authid, auth_element, status, entity, fk_device_id)"
+            . " VALUES (1, 's', '" . $this->db->idate(dol_now()) . "', " . $userId . ", " . $userId . ", 'user', 1, 1, " . $deviceId . ")");
+        $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "smartauth_user_devices (fk_user, label, date_creation, status, entity)"
+            . " VALUES (" . $userId . ", 'Phone', '" . $this->db->idate(dol_now()) . "', 1, 1)");
+
+        $this->assertSame($userId, $this->registrationService->deleteSelfServiceAccount($userId));
+
+        $this->assertSame(0, $this->getTableCount('smartauth_auth', ['fk_authid' => $userId, 'auth_element' => 'user', 'status' => 1]), 'Mobile JWT sessions must be revoked');
+        $this->assertSame(0, $this->getTableCount('smartauth_devices', ['fk_user_creat' => $userId, 'status' => 1]), 'Devices must be disabled');
+        $this->assertSame(0, $this->getTableCount('smartauth_user_devices', ['fk_user' => $userId, 'status' => 1]), 'Logical devices must be disabled');
+        $this->assertSame(0, $this->getTableCount('socpeople', ['rowid' => $contactId, 'email' => $email]), 'The contact must not keep the e-mail');
+        $this->assertSame(0, $this->getTableCount('societe', ['rowid' => $thirdpartyId, 'email' => $email]), 'The thirdparty must not keep the e-mail');
+        $this->assertFalse($this->registrationService->emailAlreadyKnown($email), 'The e-mail must be free for a new registration');
+    }
+
     public function testDeleteSelfServiceAccountRefusedWhenThirdpartyIsCustomer(): void
     {
         $email = 'customer_' . uniqid() . '@example.com';
