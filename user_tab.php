@@ -270,32 +270,32 @@ if (in_array($action, array('masstokenrevoke', 'masstokendelete'), true) && $per
 	exit;
 }
 
-// Handle rename device action
+// Handle rename device action: the label lives on the device of the token
+// (llx_smartauth_devices.label), as for userdevicerename below.
 if ($action == 'rename' && $permtoedit) {
 	$token_id = (int) GETPOST('token_id', 'int');
-	$device_label = GETPOST('device_label', 'restricthtml');
+	$device_label = dol_trunc(trim((string) GETPOST('device_label', 'alphanohtml')), 255, 'right', 'UTF-8', 1);
 
-	if ($token_id > 0) {
-		// Verify token belongs to current user
-		$sql = "SELECT fk_authid FROM " . MAIN_DB_PREFIX . "smartauth_auth";
-		$sql .= " WHERE rowid = " . (int)$token_id;
-		$sql .= " AND fk_authid = " . (int)$id;
+	if ($token_id > 0 && $device_label !== '') {
+		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_devices";
+		$sql .= " SET label = '" . $db->escape($device_label) . "'";
+		$sql .= " WHERE rowid IN (SELECT fk_device_id FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql .= " WHERE rowid = " . ((int) $token_id) . " AND fk_authid = " . ((int) $targetUserId);
+		$sql .= " AND entity IN (" . getEntity('auth') . "))";
 
-		$resql = $db->query($sql);
-		if ($resql && $db->num_rows($resql) > 0) {
-			// Update device label - need to add column first or use extrafields
-			// For now, we'll store in a custom field if it exists
-			$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth";
-			$sql .= " SET note_private = '" . $db->escape($device_label) . "'";
-			$sql .= " WHERE rowid = " . (int)$token_id;
-
-			$result = $db->query($sql);
-			if ($result) {
+		$resRename = $db->query($sql);
+		if ($resRename) {
+			if ($db->affected_rows($resRename) > 0) {
 				setEventMessages($langs->trans("DeviceRenamed"), null, 'mesgs');
-				header("Location: " . $_SERVER['PHP_SELF'] . '?id=' . $id);
-				exit;
+			} else {
+				dol_syslog('[SmartAuth] user_tab.php: rename skipped, token #' . $token_id . ' has no device owned by user ' . $targetUserId, LOG_WARNING);
+				setEventMessages($langs->trans("TokenNotFound"), null, 'errors');
 			}
+			header("Location: " . $_SERVER['PHP_SELF'] . '?id=' . $targetUserId);
+			exit;
 		}
+		dol_syslog('[SmartAuth] user_tab.php: rename failed on token #' . $token_id . ': ' . $db->lasterror(), LOG_ERR);
+		setEventMessages($langs->trans("Error") . ' ' . $db->lasterror(), null, 'errors');
 	}
 }
 
@@ -1118,11 +1118,7 @@ if ($object->id) {
 		$deviceInfo = parseDeviceInfo($obj->device_label_db ?? '');
 		$countryInfo = getCountryFromIP($obj->ip);
 
-		// Custom user-supplied label takes precedence over the raw
-		// device_label_db (which is the auto-generated one). Today the
-		// rename action stores nothing persistent (note_private column
-		// does not exist on this table), so this stays null until the
-		// rename feature is wired to a real column.
+		// The rename action writes llx_smartauth_devices.label, read here.
 		$deviceLabel = !empty($obj->device_label_db) ? (string) $obj->device_label_db : null;
 
 		// $object->appuid = $object->getModuleName($object->appuid);

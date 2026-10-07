@@ -269,4 +269,17 @@ class UserTabHttpTest extends DolibarrPageTestCase
 
         $this->assertSame(9, self::tokenStatus($tokenId), 'The mass revoke button of the tab must revoke the selected token');
     }
+
+    public function testRenameWritesTheDeviceLabelOfTheToken(): void
+    {
+        $tokenId = self::seedToken(self::ADMIN_ID);
+        $csrf = self::csrfTokenOf(null, '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
+
+        $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID . '&action=rename&token_id=' . $tokenId
+            . '&device_label=' . rawurlencode('Renamed laptop') . '&token=' . $csrf);
+
+        $label = self::pdo()->query("SELECT d.label FROM llx_smartauth_devices as d"
+            . " INNER JOIN llx_smartauth_auth as a ON a.fk_device_id = d.rowid WHERE a.rowid = " . $tokenId)->fetchColumn();
+        $this->assertSame('Renamed laptop', $label, 'Renaming from the token list must rename its device');
+    }
 }
