@@ -134,6 +134,93 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertSame(1, self::tokenStatus($foreignEntity), 'An admin of entity 1 must not delete a token of entity 2');
     }
 
+    /**
+     * @return array{status:int, body:string}
+     */
+    private static function postAuthCard(string $login, array $fields, string $query = ''): array
+    {
+        $fields['token'] = self::csrfTokenOf($login, '/custom/smartauth/auth_list.php');
+        return self::requestAs($login, 'POST', '/custom/smartauth/auth_card.php' . $query, $fields);
+    }
+
+    private static function countTokensWithElement(string $authElement): int
+    {
+        $stmt = self::pdo()->prepare("SELECT COUNT(*) FROM llx_smartauth_auth WHERE auth_element = ?");
+        $stmt->execute([$authElement]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * fk_device_id is NOT NULL in the table: a token row needs a real device.
+     */
+    private static function seededDeviceId(): string
+    {
+        $token = self::seedToken(1);
+        return (string) self::pdo()->query("SELECT fk_device_id FROM llx_smartauth_auth WHERE rowid = " . $token)->fetchColumn();
+    }
+
+    public function testAuthCardAddWorksForAdmin(): void
+    {
+        $fields = [
+            'action' => 'add',
+            'appuid' => '1',
+            'fk_authid' => '1',
+            'auth_element' => 'added-by-admin',
+            'fk_device_id' => self::seededDeviceId(),
+            'status' => '1',
+            'date_creationday' => '1', 'date_creationmonth' => '1', 'date_creationyear' => '2026',
+            'date_creationhour' => '0', 'date_creationmin' => '0',
+            'token' => self::csrfTokenOf(null, '/custom/smartauth/auth_list.php'),
+        ];
+        self::request('POST', '/custom/smartauth/auth_card.php', $fields);
+
+        $this->assertSame(1, self::countTokensWithElement('added-by-admin'), 'The add form must work for an admin');
+    }
+
+    public function testAuthCardAddRefusedToNonAdmin(): void
+    {
+        self::postAuthCard(self::READER, [
+            'action' => 'add',
+            'appuid' => '1',
+            'fk_authid' => '1',
+            'auth_element' => 'forged-by-reader',
+            'fk_device_id' => self::seededDeviceId(),
+            'status' => '1',
+            'date_creationday' => '1', 'date_creationmonth' => '1', 'date_creationyear' => '2026',
+            'date_creationhour' => '0', 'date_creationmin' => '0',
+        ]);
+
+        $this->assertSame(0, self::countTokensWithElement('forged-by-reader'), 'A reader must not create token rows');
+    }
+
+    public function testAuthCardShowsOwnTokenToItsOwner(): void
+    {
+        $own = self::seedToken(self::$readerId);
+
+        $response = self::requestAs(self::READER, 'GET', '/custom/smartauth/auth_card.php?id=' . $own);
+
+        $this->assertFalse(strpos($response['body'], 'Access denied') !== false, 'The owner must be able to open their token');
+    }
+
+    public function testAuthCardUpdateRefusedToOwner(): void
+    {
+        $own = self::seedToken(self::$readerId);
+        self::pdo()->exec("UPDATE llx_smartauth_auth SET status = 9 WHERE rowid = " . $own);
+
+        self::postAuthCard(self::READER, [
+            'action' => 'update',
+            'id' => (string) $own,
+            'appuid' => '1',
+            'fk_authid' => (string) self::$readerId,
+            'auth_element' => 'user',
+            'status' => '1',
+            'date_creationday' => '1', 'date_creationmonth' => '1', 'date_creationyear' => '2026',
+            'date_creationhour' => '0', 'date_creationmin' => '0',
+        ], '?id=' . $own);
+
+        $this->assertSame(9, self::tokenStatus($own), 'The owner must not resurrect a revoked token');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

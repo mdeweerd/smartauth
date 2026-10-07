@@ -129,22 +129,14 @@ if (empty($action) && empty($id) && empty($ref)) {
 // Load object
 include DOL_DOCUMENT_ROOT.'/core/actions_fetchobject.inc.php'; // Must be include, not include_once.
 
-// There is several ways to check permission.
-// Set $enablepermissioncheck to 1 to enable a minimum low level of checks
-$enablepermissioncheck = 0;
-if ($enablepermissioncheck) {
-	$permissiontoread = $user->hasRight('smartauth', 'auth', 'read');
-	$permissiontoadd = $user->hasRight('smartauth', 'auth', 'write'); // Used by the include of actions_addupdatedelete.inc.php and actions_lineupdown.inc.php
-	$permissiontodelete = $user->hasRight('smartauth', 'auth', 'delete') || ($permissiontoadd && isset($object->status) && $object->status == $object::STATUS_DRAFT);
-	$permissionnote = $user->hasRight('smartauth', 'auth', 'write'); // Used by the include of actions_setnotes.inc.php
-	$permissiondellink = $user->hasRight('smartauth', 'auth', 'write'); // Used by the include of actions_dellink.inc.php
-} else {
-	$permissiontoread = 1;
-	$permissiontoadd = 1; // Used by the include of actions_addupdatedelete.inc.php and actions_lineupdown.inc.php
-	$permissiontodelete = 1;
-	$permissionnote = 1;
-	$permissiondellink = 1;
-}
+// The module declares a single permission (smartauth->read). Writing a token
+// row (owner, status, end of life) is reserved to admins: an owner rewriting
+// the status of a token an admin revoked would resurrect it.
+$permissiontoread = $user->hasRight('smartauth', 'read');
+$permissiontoadd = !empty($user->admin); // Used by the include of actions_addupdatedelete.inc.php and actions_lineupdown.inc.php
+$permissiontodelete = !empty($user->admin);
+$permissionnote = !empty($user->admin); // Used by the include of actions_setnotes.inc.php
+$permissiondellink = !empty($user->admin); // Used by the include of actions_dellink.inc.php
 
 $upload_dir = $conf->smartauth->multidir_output[isset($object->entity) ? $object->entity : 1].'/auth';
 
@@ -162,30 +154,26 @@ if (!$permissiontoread) {
 
 // TENANT AND OWNERSHIP GUARD.
 //
-// Everything above is fail-OPEN: $enablepermissioncheck is 0 (l.135), so
-// $permissiontoread/add/delete are all forced to 1 for every internal user, and
-// the three restrictive checks just above are commented out. fetchCommon() then
-// loads by rowid with NO entity clause. So any authenticated internal user
-// could open auth_card.php?id=<n> and read a token row of ANOTHER USER in
-// ANOTHER ENTITY -- salt column included -- then delete it or rewrite its
-// status / date_eol to resurrect a revoked token.
+// fetchCommon() loads by rowid with NO entity clause, so without this guard any
+// internal user could open auth_card.php?id=<n> and read a token row of another
+// user or another entity, salt column included.
 //
-// Why not simply flip $enablepermissioncheck to 1: the finer-grained rights it
-// tests (smartauth->auth->read/write/delete) are DECLARED INSIDE A COMMENT in
-// core/modules/modSmartauth.class.php (l.277-291); only 'smartauth->read'
-// really exists. hasRight('smartauth','auth','read') is therefore always false
-// and the flag would lock every user out, admins included. Declaring those
-// rights is a module-descriptor change with a version bump and an upgrade path
-// for existing installs -- a separate commit, deliberately not made here.
-//
-// This guard is independent of that: it closes the cross-tenant and
-// cross-user access with what the runtime already knows.
+// It closes the cross-tenant and cross-user access with what the runtime
+// already knows.
 if ($user->socid > 0) {
 	// Portal / customer accounts have no business on token administration.
 	accessforbidden();
 }
 if (!empty($object->id)) {
-	$authEntity = isset($object->entity) ? (int) $object->entity : 0;
+	// Read the entity from the row: the class disables its 'entity' field when
+	// multicompany is off, so fetch() leaves $object->entity empty.
+	$authEntity = 0;
+	$resEntity = $db->query("SELECT entity FROM ".MAIN_DB_PREFIX."smartauth_auth WHERE rowid = ".((int) $object->id));
+	if ($resEntity && ($objEntity = $db->fetch_object($resEntity))) {
+		$authEntity = (int) $objEntity->entity;
+	} else {
+		dol_syslog('[SmartAuth] auth_card: entity lookup failed on token '.((int) $object->id).': '.$db->lasterror(), LOG_ERR);
+	}
 	$allowedEntities = array_map('intval', explode(',', getEntity('smartauth', 1)));
 	if ($authEntity <= 0 || !in_array($authEntity, $allowedEntities, true)) {
 		dol_syslog('[SmartAuth] auth_card: cross-entity access refused on token ' . ((int) $object->id)
