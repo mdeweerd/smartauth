@@ -167,6 +167,33 @@ class PushControllerIntegrationTest extends DolibarrRealTestCase
         $this->assertSame('insufficient_scope', $body['error']);
     }
 
+    /**
+     * The router overwrites user_id with the caller (the service user of the
+     * OAuth2 client): the recipient travels in target_user_id.
+     */
+    public function testSendTargetsTargetUserIdNotTheCaller(): void
+    {
+        global $user;
+
+        $recipient = $this->createTestUser(['login' => 'push_target_' . uniqid()]);
+        $user = $recipient;
+        [$sub, $code] = $this->controller->subscribe($this->makeSubscription());
+        $this->assertSame(201, $code);
+        $user = $this->testUser;
+        \SmartAuth\Api\VapidKeyHelper::ensureKeys($this->db);
+
+        [$body, $code] = $this->controller->send([
+            'title' => 'Hello',
+            'body' => 'World',
+            'oauth_scopes' => ['smartauth:push.send'],
+            'user_id' => (int) $this->testUser->id,
+            'target_user_id' => (int) $recipient->id,
+        ]);
+
+        $this->assertNotSame(404, $code, 'The push went to the caller instead of target_user_id: ' . json_encode($body));
+        $this->assertSame(1, (int) ($body['sent'] ?? 0) + (int) ($body['failed'] ?? 0), json_encode($body));
+    }
+
     public function testGetVapidPublicKey200WhenConfigured500WhenNot(): void
     {
         global $conf;

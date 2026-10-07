@@ -319,6 +319,9 @@ class PushController
      * either. For internal sends (triggers, cron, admin) call PushSender
      * directly -- do NOT go through this handler.
      *
+     * Recipient: subscription_id, subject_type + subject_id, device_id, or
+     * target_user_id (user_id is the caller, set by the router).
+     *
      * @param array|null $arr
      * @return array [responseArray, httpCode]
      */
@@ -347,10 +350,12 @@ class PushController
             'subscription_id' => isset($arr['subscription_id']) ? (int) $arr['subscription_id'] : null,
             'subject_type'    => isset($arr['subject_type']) ? (string) $arr['subject_type'] : 'user',
             'subject_id'      => isset($arr['subject_id']) ? (int) $arr['subject_id'] : null,
-            'user_id'         => isset($arr['user_id']) ? (int) $arr['user_id'] : null,
+            // target_user_id, not user_id: the router overwrites user_id with
+            // the caller (the service user of the OAuth2 client).
+            'user_id'         => isset($arr['target_user_id']) ? (int) $arr['target_user_id'] : null,
             'device_id'       => isset($arr['device_id']) ? (int) $arr['device_id'] : null,
         ];
-        // Back-compat: user_id implies subject_type=user.
+        // target_user_id implies subject_type=user.
         if ($target['user_id'] && !$target['subject_id']) {
             $target['subject_type'] = 'user';
             $target['subject_id'] = $target['user_id'];
