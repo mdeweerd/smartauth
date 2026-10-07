@@ -2230,6 +2230,40 @@ class DmTraitTest extends DolibarrRealTestCase
     }
 
     /**
+     * Run exportExtrafieldData() on a temporary societe extrafield.
+     *
+     * @return mixed
+     */
+    private function exportWithExtrafield(string $type, string $optionKey, $value)
+    {
+        $mapper = new class($this->db) extends TestDmTraitClass {
+            protected $parentTableElementToUseForExtraFields = 'societe';
+        };
+        $param = serialize(['options' => [$optionKey => null]]);
+        $this->db->query("DELETE FROM " . MAIN_DB_PREFIX . "extrafields WHERE name='test' AND elementtype='societe'");
+        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "extrafields (name, entity, elementtype, label, type, param, pos, list)";
+        $sql .= " VALUES ('test', 1, 'societe', 'Test', '" . $this->db->escape($type) . "', '" . $this->db->escape($param) . "', 100, '1')";
+        $this->assertNotFalse($this->db->query($sql), $this->db->lasterror());
+        try {
+            return $mapper->exposeExportExtrafieldData('options_test', $value);
+        } finally {
+            $this->db->query("DELETE FROM " . MAIN_DB_PREFIX . "extrafields WHERE name='test' AND elementtype='societe'");
+        }
+    }
+
+    /**
+     * A stored extrafield value is interpolated in the label lookup: it must
+     * be escaped, or a crafted value rewrites the query (second-order SQL
+     * injection) and here resolves to the label of an unrelated row.
+     */
+    public function testExportExtrafieldDataEscapesTheStoredValue(): void
+    {
+        $result = $this->exportWithExtrafield('sellist', 'c_country:label:code::', "XX' OR '1'='1");
+
+        $this->assertSame("XX' OR '1'='1", $result, 'A crafted value must match no row and come back unchanged');
+    }
+
+    /**
      * Test exportExtrafieldData with a static select list.
      *
      * For type=select (and radio), param['options'] maps value => label

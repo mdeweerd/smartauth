@@ -804,7 +804,7 @@ trait dmTrait
 			return;
 		}
 
-		$sql = "SELECT param, type FROM " . $this->_db->prefix() . "extrafields WHERE  elementtype='" . $parentElementToUseForExtraFields . "' AND name='" . str_replace("options_", "", $name) . "'";
+		$sql = "SELECT param, type FROM " . $this->_db->prefix() . "extrafields WHERE  elementtype='" . $this->_db->escape($parentElementToUseForExtraFields) . "' AND name='" . $this->_db->escape(str_replace("options_", "", $name)) . "'";
 		$resql = $this->_db->query($sql);
 		if ($resql) {
 			$obj = $this->_db->fetch_object($resql);
@@ -966,7 +966,7 @@ trait dmTrait
 
 						// current object id can be use into filter
 						if (strpos($whereFieldOrExtra, '$ID$') !== false && !empty($objectid)) {
-							$whereFieldOrExtra = str_replace('$ID$', $objectid, $whereFieldOrExtra);
+							$whereFieldOrExtra = str_replace('$ID$', (string) ((int) $objectid), $whereFieldOrExtra);
 						} else {
 							$whereFieldOrExtra = str_replace('$ID$', '0', $whereFieldOrExtra);
 						}
@@ -979,7 +979,13 @@ trait dmTrait
 							$sqlwhere .= " WHERE " . $whereFieldOrExtra;
 						}
 					} else {
-						$sqlwhere .= " WHERE $idfieldname='" . $objectid . "'";
+						// The value comes from the database but was written by a
+						// client (extrafieldsRW): never interpolate it raw.
+						if ($idfieldname === 'rowid') {
+							$sqlwhere .= " WHERE rowid = " . ((int) $objectid);
+						} else {
+							$sqlwhere .= " WHERE " . $idfieldname . " = '" . $this->_db->escape((string) $objectid) . "'";
+						}
 					}
 					// Some tables may have field, some other not. For the moment we disable it.
 					if (in_array($tableName, array('tablewithentity'))) {
