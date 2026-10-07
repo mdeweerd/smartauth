@@ -164,24 +164,10 @@ $formatDate = function ($timestamp) {
         </section>
 
         <?php
-        // Sanitiser used for hook-provided HTML. Per M-8 of TODO-SECURITY-01,
-        // a misbehaving module must not be able to inject <script>, on*=
-        // handlers or javascript: URLs into the /account page.
+        // Hook-provided HTML (M-8 of TODO-SECURITY-01).
+        dol_include_once('/smartauth/api/Account/SectionHtmlSanitizer.php');
         $sanitiseSectionHtml = static function ($html): string {
-            if (!is_string($html)) {
-                return '';
-            }
-            if (function_exists('dol_string_onlythesehtmltags')) {
-                return (string) dol_string_onlythesehtmltags($html);
-            }
-            $html = preg_replace('#<script\b[^>]*>.*?</script>#is', '', $html);
-            $html = preg_replace('#<(iframe|object|embed|style|link|meta)\b[^>]*>.*?</\1>#is', '', $html);
-            $html = preg_replace('#<(iframe|object|embed|style|link|meta)\b[^>]*/?>#i', '', $html);
-            $html = preg_replace('#\s(on\w+)\s*=\s*"[^"]*"#i', '', $html);
-            $html = preg_replace("#\\s(on\\w+)\\s*=\\s*'[^']*'#i", '', $html);
-            $html = preg_replace('#\s(on\w+)\s*=\s*[^\s>]+#i', '', $html);
-            $html = preg_replace('#javascript\s*:#i', '', $html);
-            return (string) $html;
+            return \SmartAuth\Api\Account\SectionHtmlSanitizer::clean($html);
         };
         ?>
         <?php foreach ($extraSections as $section): ?>

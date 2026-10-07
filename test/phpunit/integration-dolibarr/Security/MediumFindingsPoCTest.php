@@ -168,8 +168,9 @@ class MediumFindingsPoCTest extends DolibarrRealTestCase
         $src = $this->source('tpl/account.tpl.php');
         $this->assertStringContainsString('sanitiseSectionHtml', $src);
         $this->assertStringNotContainsString('<?= $section[\'html\'] ?>', $src);
-        $this->assertStringContainsString('<script', $src);
-        $this->assertStringContainsString('javascript', $src);
+        // The cleaning itself lives in SectionHtmlSanitizer, whose behaviour
+        // is covered by SectionHtmlSanitizerTest.
+        $this->assertStringContainsString('SectionHtmlSanitizer::clean', $src);
     }
 
     public function testM9_SanitizeContinueUrlRejectsBackslashOrigin(): void
