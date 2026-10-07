@@ -98,8 +98,9 @@ class RegistrationServicePolicyTest extends TestCase
     public function testStartRegistrationRejectsWhenEmailAlreadyKnown(): void
     {
         $db = new MockDatabase();
-        // First lookup (llx_user.email) returns a row -> taken
-        $db->setQueryResult(true, [['1' => 1]]);
+        // The address claim goes through, then the first lookup
+        // (llx_user.email) returns a row -> taken
+        $db->setQueryResult(true)->setQueryResult(true, [['1' => 1]]);
 
         $service = new RegistrationService($db, function () {
             return true;

@@ -30,10 +30,12 @@
 namespace SmartAuth\Api\Account;
 
 use SmartAuth\Api\OAuth2\OAuthConfig;
+use SmartAuth\Api\OAuth2\SubjectAuthenticator;
 
 // isStrongPassword() delegates to PasswordPolicy::validate(); production has no
 // composer autoload, so wire the class explicitly to avoid a "Class
 // PasswordPolicy not found" fatal on the self-registration path.
+dol_include_once('/smartauth/api/OAuth2/SubjectAuthenticator.php');
 dol_include_once('/smartauth/api/PasswordPolicy.php');
 
 class RegistrationService
@@ -122,12 +124,22 @@ class RegistrationService
             return ['error' => self::ERR_WEAK_PASSWORD];
         }
 
-        if ($this->emailAlreadyKnown($email)) {
-            dol_syslog('[SmartAuth] RegistrationService: email already known: ' . $email, LOG_INFO);
+        $this->db->begin();
+
+        // Claim the address first: its unique index makes a concurrent
+        // registration of the same address wait for this one, then find the
+        // account it created (the check below alone was a check-then-create
+        // race, llx_societe_account has no unique key on the login).
+        if (!$this->claimAddress($email)) {
+            $this->db->rollback();
             return ['error' => self::ERR_EMAIL_TAKEN];
         }
 
-        $this->db->begin();
+        if ($this->emailAlreadyKnown($email)) {
+            $this->db->rollback();
+            dol_syslog('[SmartAuth] RegistrationService: email already known: ' . $email, LOG_INFO);
+            return ['error' => self::ERR_EMAIL_TAKEN];
+        }
 
         $thirdpartyId = $this->createProspect($email, $firstname, $lastname);
         if ($thirdpartyId <= 0) {
@@ -180,6 +192,7 @@ class RegistrationService
             return ['error' => self::ERR_EMAIL_FAILED];
         }
 
+        $this->releaseAddress($email);
         $this->db->commit();
 
         dol_syslog('[SmartAuth] RegistrationService: registration started for account_id=' . $accountId, LOG_INFO);
@@ -793,9 +806,16 @@ class RegistrationService
 
         // Portal accounts (llx_societe_account): the new self-service accounts
         // live here, with login = email (the table has no email column).
+        // Only the sites SmartAuth authenticates on (and its own): an account
+        // of another website is another identity, it cannot sign in here.
         $accountEntity = function_exists('getEntity') ? getEntity('societe_account') : '1';
+        $sites = array();
+        foreach (array_unique(array_merge(array('smartauth'), (new SubjectAuthenticator($this->db))->authSites())) as $site) {
+            $sites[] = "'" . $this->db->escape($site) . "'";
+        }
         $sql = "SELECT 1 FROM " . MAIN_DB_PREFIX . "societe_account"
             . " WHERE LOWER(login) = '" . $escaped . "'"
+            . " AND site IN (" . implode(',', $sites) . ")"
             . " AND entity IN (" . $accountEntity . ")"
             . " LIMIT 1";
         $resql = $this->db->query($sql);
@@ -912,7 +932,14 @@ class RegistrationService
             return -1;
         }
 
-        $login = $this->generateUniqueAccountLogin($email);
+        // The login is the address: a taken one is refused, never suffixed
+        // ("address+1" could not be found back from the address, by the
+        // password reset for one).
+        $login = strtolower(trim($email));
+        if ($login === '' || $this->accountLoginExists($login)) {
+            dol_syslog('[SmartAuth] RegistrationService: portal login already taken: ' . $login, LOG_WARNING);
+            return -1;
+        }
         $hash = dol_hash($password);
         $now = $this->db->idate(dol_now());
 
@@ -939,31 +966,52 @@ class RegistrationService
     }
 
     /**
-     * Generate a portal-account login (llx_societe_account.login) that does not
-     * collide within the same site/entity. The email is the natural login;
-     * suffix a counter on the rare collision.
+     * Claim an address for the registration in progress (see
+     * llx_smartauth_registration_claim). False when another registration
+     * holds it. On an install whose table is not created yet (module not
+     * re-enabled since the upgrade), the claim is skipped with a warning.
      *
      * @param string $email
-     * @return string
+     * @return bool
      */
-    private function generateUniqueAccountLogin(string $email): string
+    private function claimAddress(string $email): bool
     {
-        $base = strtolower(trim($email));
-        if ($base === '') {
-            $base = 'account';
-        }
+        global $conf;
 
-        $candidate = $base;
-        $suffix = 1;
-        while ($this->accountLoginExists($candidate)) {
-            $candidate = $base . '+' . $suffix;
-            $suffix++;
-            if ($suffix > 1000) {
-                $candidate = $base . '+' . bin2hex(random_bytes(4));
-                break;
-            }
+        $key = $this->db->escape(strtolower(trim($email)));
+        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_registration_claim (entity, email_key, datec)";
+        $sql .= " VALUES (" . ((int) $conf->entity) . ", '" . $key . "', '" . $this->db->idate(dol_now()) . "')";
+        if ($this->db->query($sql)) {
+            return true;
         }
-        return $candidate;
+        $error = $this->db->lasterror();
+
+        $sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . "smartauth_registration_claim";
+        $sql .= " WHERE entity = " . ((int) $conf->entity) . " AND email_key = '" . $key . "'";
+        $resql = $this->db->query($sql);
+        if ($resql && $this->db->fetch_object($resql)) {
+            dol_syslog('[SmartAuth] RegistrationService: a registration of ' . $email . ' is already in progress', LOG_WARNING);
+            return false;
+        }
+        dol_syslog('[SmartAuth] RegistrationService: address claim unavailable (' . $error . '), registration goes on unserialised', LOG_WARNING);
+        return true;
+    }
+
+    /**
+     * Release the claim taken by claimAddress().
+     *
+     * @param string $email
+     * @return void
+     */
+    private function releaseAddress(string $email): void
+    {
+        global $conf;
+
+        $sql = "DELETE FROM " . MAIN_DB_PREFIX . "smartauth_registration_claim";
+        $sql .= " WHERE entity = " . ((int) $conf->entity) . " AND email_key = '" . $this->db->escape(strtolower(trim($email))) . "'";
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] RegistrationService: cannot release the claim on ' . $email . ': ' . $this->db->lasterror(), LOG_WARNING);
+        }
     }
 
     /**

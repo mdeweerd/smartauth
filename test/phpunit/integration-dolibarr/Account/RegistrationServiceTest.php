@@ -220,4 +220,67 @@ class RegistrationServiceTest extends DolibarrRealTestCase
             $this->db->query($createSql);
         }
     }
+
+    private function insertPortalAccount(string $login, string $site): void
+    {
+        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "societe_account (entity, login, site, status, fk_soc, fk_user_creat, date_creation)"
+            . " VALUES (1, '" . $this->db->escape($login) . "', '" . $this->db->escape($site) . "', 1, 0, 1, '" . $this->db->idate(dol_now()) . "')";
+        $this->db->query($sql);
+        $this->assertSame(1, $this->getTableCount('societe_account', ['login' => $login, 'site' => $site]), $this->db->lasterror());
+    }
+
+    /**
+     * An account of another website (a site SmartAuth does not authenticate
+     * on) is another identity: it does not make the address taken here.
+     */
+    public function testAnAccountOfAnotherSiteDoesNotTakeTheAddress(): void
+    {
+        $email = 'othersite_' . uniqid() . '@example.com';
+        $this->insertPortalAccount($email, 'some_other_website');
+
+        $result = $this->service->startRegistration($email, 'SuperLong1Password', 'Ann', 'Other', null, '203.0.113.8');
+
+        $this->assertArrayNotHasKey('error', $result, json_encode($result));
+    }
+
+    /**
+     * A registration in progress for the same address holds a claim: a second
+     * one must be refused instead of creating a duplicate account.
+     */
+    public function testAConcurrentRegistrationOfTheSameAddressIsRefused(): void
+    {
+        $email = 'claimed_' . uniqid() . '@example.com';
+        $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "smartauth_registration_claim (entity, email_key, datec)"
+            . " VALUES (1, '" . $this->db->escape($email) . "', '" . $this->db->idate(dol_now()) . "')");
+
+        $result = $this->service->startRegistration($email, 'SuperLong1Password', 'Ann', 'Twice', null, '203.0.113.8');
+
+        $this->assertSame(RegistrationService::ERR_EMAIL_TAKEN, $result['error'] ?? null);
+    }
+
+    public function testTheClaimIsReleasedOnceTheRegistrationIsDone(): void
+    {
+        $email = 'released_' . uniqid() . '@example.com';
+
+        $this->service->startRegistration($email, 'SuperLong1Password', 'Ann', 'Once', null, '203.0.113.8');
+
+        $this->assertSame(0, $this->getTableCount('smartauth_registration_claim', ['email_key' => $email]));
+    }
+
+    /**
+     * A taken login is a taken address: no "address+1" login that the
+     * password reset, which looks accounts up by address, cannot find.
+     */
+    public function testATakenLoginIsNotSuffixed(): void
+    {
+        $email = 'suffix_' . uniqid() . '@example.com';
+        $this->insertPortalAccount($email, 'smartauth');
+
+        $method = new \ReflectionMethod(RegistrationService::class, 'createInactivePortalAccount');
+        $method->setAccessible(true);
+        $accountId = $method->invoke($this->service, 0, 0, $email, 'SuperLong1Password');
+
+        $this->assertLessThanOrEqual(0, $accountId);
+        $this->assertSame(0, $this->getTableCount('societe_account', ['login' => $email . '+1']));
+    }
 }
