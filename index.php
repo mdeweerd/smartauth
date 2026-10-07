@@ -63,12 +63,18 @@ $langs->loadLangs(array("smartauth@smartauth"));
 
 $action = GETPOST('action', 'aZ09');
 
-// Security check
-$socid = GETPOST('socid', 'int');
-if (isset($user->socid) && $user->socid > 0) {
-	$action = '';
-	$socid = $user->socid;
+// Security check: the dashboard exposes attacked logins, blocked IPs and the
+// e-mail of the most active users, so it is for internal readers only.
+if (!isModEnabled('smartauth')) {
+	accessforbidden('Module not enabled');
 }
+if ($user->socid > 0 || !$user->hasRight('smartauth', 'read')) {
+	accessforbidden();
+}
+
+// llx_smartauth_ratelimit has no entity column: its rows (logins, IPs) belong
+// to the whole instance, so only an admin of the main entity sees them.
+$canSeeInstanceWide = !empty($user->admin) && (int) $conf->entity === 1;
 
 /*
  * View
@@ -96,7 +102,7 @@ print '<div class="fichecenter">';
 // ============================================================================
 
 // Get statistics
-$stats = getDashboardStats($db);
+$stats = getDashboardStats($db, $canSeeInstanceWide);
 
 // KPI Cards Row
 print '<div class="div-table-responsive-no-min" style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">';
@@ -168,7 +174,7 @@ print '</div>'; // End KPI row
 // SECURITY ALERTS SECTION
 // ============================================================================
 
-$alerts = getSecurityAlerts($db);
+$alerts = getSecurityAlerts($db, $canSeeInstanceWide);
 if (!empty($alerts)) {
 	print '<div class="info-box" style="margin-bottom: 20px; padding: 15px; border-left: 4px solid #f87171; background: #fef2f2;">';
 	print '<div style="display: flex; align-items: center;">';
@@ -301,7 +307,7 @@ print '<tr class="liste_titre">';
 print '<th colspan="3">'.$langs->trans("RecentRateLimitBlocks").'</th>';
 print '</tr>';
 
-$recent_blocks = getRecentRateLimitBlocks($db, 5);
+$recent_blocks = $canSeeInstanceWide ? getRecentRateLimitBlocks($db, 5) : array();
 if (!empty($recent_blocks)) {
 	foreach ($recent_blocks as $block) {
 		print '<tr class="oddeven">';
@@ -383,10 +389,33 @@ print '</div>'; // End fichehalfright
 // ============================================================================
 
 /**
+ * SQL restriction of llx_smartauth_auth to the entities visible from here.
+ *
+ * @return string
+ */
+function smartauthDashboardAuthEntitySql()
+{
+	return " AND entity IN (".getEntity('auth').")";
+}
+
+/**
+ * SQL restriction of llx_smartauth_token_family (no entity column) through
+ * the tokens of each family.
+ *
+ * @return string
+ */
+function smartauthDashboardFamilyEntitySql()
+{
+	return " AND rowid IN (SELECT family_id FROM ".MAIN_DB_PREFIX."smartauth_auth"
+		." WHERE family_id IS NOT NULL".smartauthDashboardAuthEntitySql().")";
+}
+
+/**
  * Get dashboard statistics
  * @param \DoliDB $db Database handle
+ * @param bool $canSeeInstanceWide Include the instance-wide rate limit counters
  */
-function getDashboardStats($db)
+function getDashboardStats($db, $canSeeInstanceWide = false)
 {
 	$stats = [
 		'active_tokens' => 0,
@@ -405,6 +434,7 @@ function getDashboardStats($db)
 	$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_auth";
 	$sql .= " WHERE status = 1";
 	$sql .= " AND date_eol > '".$db->idate(dol_now())."'";
+	$sql .= smartauthDashboardAuthEntitySql();
 	$sql .= " GROUP BY token_type";
 
 	$resql = $db->query($sql);
@@ -425,6 +455,7 @@ function getDashboardStats($db)
 	$sql .= " WHERE status = 1";
 	$sql .= " AND auth_element = 'user'";
 	$sql .= " AND date_eol > '".$db->idate(dol_now())."'";
+	$sql .= smartauthDashboardAuthEntitySql();
 
 	$resql = $db->query($sql);
 	if ($resql) {
@@ -433,7 +464,7 @@ function getDashboardStats($db)
 	}
 
 	// Rate limit hits last 24h
-	if ($db->type == 'mysqli') {
+	if ($canSeeInstanceWide && $db->type == 'mysqli') {
 		$sql = "SELECT COUNT(*) as count, COUNT(DISTINCT identifier) as blocked_ips";
 		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
 		$sql .= " WHERE attempt_time > ".(time() - 86400);
@@ -448,7 +479,7 @@ function getDashboardStats($db)
 	}
 
 	// Refresh stats
-	if ($db->type == 'mysqli') {
+	if ($canSeeInstanceWide && $db->type == 'mysqli') {
 		$sql = "SELECT COUNT(*) as total,";
 		$sql .= " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as successful";
 		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
@@ -470,6 +501,7 @@ function getDashboardStats($db)
 	$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_auth";
 	$sql .= " WHERE date_creation > '".$db->idate(dol_now() - (7 * 86400))."'";
 	$sql .= " AND date_creation <= '".$db->idate(dol_now() - (14 * 86400))."'";
+	$sql .= smartauthDashboardAuthEntitySql();
 
 	$resql = $db->query($sql);
 	if ($resql) {
@@ -479,6 +511,7 @@ function getDashboardStats($db)
 		$sql2 = "SELECT COUNT(*) as count";
 		$sql2 .= " FROM ".MAIN_DB_PREFIX."smartauth_auth";
 		$sql2 .= " WHERE date_creation > '".$db->idate(dol_now() - (7 * 86400))."'";
+		$sql2 .= smartauthDashboardAuthEntitySql();
 
 		$resql2 = $db->query($sql2);
 		if ($resql2) {
@@ -497,8 +530,9 @@ function getDashboardStats($db)
 /**
  * Get security alerts
  * @param \DoliDB $db Database handle
+ * @param bool $canSeeInstanceWide Include the instance-wide rate limit alerts
  */
-function getSecurityAlerts($db)
+function getSecurityAlerts($db, $canSeeInstanceWide = false)
 {
 	$alerts = [];
 
@@ -507,6 +541,7 @@ function getSecurityAlerts($db)
 	$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_token_family";
 	$sql .= " WHERE revoked = 1";
 	$sql .= " AND last_refresh_at > ".(time() - 86400);
+	$sql .= smartauthDashboardFamilyEntitySql();
 
 	$resql = $db->query($sql);
 	if ($resql) {
@@ -522,7 +557,7 @@ function getSecurityAlerts($db)
 	}
 
 	// Check for excessive rate limiting
-	if ($db->type == 'mysqli') {
+	if ($canSeeInstanceWide && $db->type == 'mysqli') {
 		$sql = "SELECT identifier, COUNT(*) as attempts";
 		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
 		$sql .= " WHERE attempt_time > ".(time() - 3600);
@@ -544,7 +579,7 @@ function getSecurityAlerts($db)
 	}
 
 	// Check for multiple failed logins on same account
-	if ($db->type == 'mysqli') {
+	if ($canSeeInstanceWide && $db->type == 'mysqli') {
 		$sql = "SELECT identifier, COUNT(*) as attempts";
 		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
 		$sql .= " WHERE attempt_time > ".(time() - 3600);
@@ -600,6 +635,7 @@ function getTopUsers($db, $limit = 10)
 	$sql .= " WHERE status = 1";
 	$sql .= " AND auth_element = 'user'";
 	$sql .= " AND date_eol > '".$db->idate(dol_now())."'";
+	$sql .= smartauthDashboardAuthEntitySql();
 	$sql .= " GROUP BY fk_authid";
 	$sql .= " ORDER BY token_count DESC";
 	$sql .= " LIMIT ".(int)$limit;
@@ -671,6 +707,7 @@ function getTokenFamilyStats($db)
 	$sql .= " SUM(CASE WHEN revoked = 1 THEN 1 ELSE 0 END) as revoked,";
 	$sql .= " AVG(refresh_count) as avg_refresh";
 	$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_token_family";
+	$sql .= " WHERE 1 = 1".smartauthDashboardFamilyEntitySql();
 
 	$resql = $db->query($sql);
 	if ($resql) {

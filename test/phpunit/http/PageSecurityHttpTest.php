@@ -1,0 +1,100 @@
+<?php
+
+namespace SmartAuth\Tests\Http;
+
+/**
+ * Access control and entity isolation of the server-rendered pages of the
+ * module (dashboard, lists, cards), exercised through real Dolibarr sessions
+ * of users holding different permissions.
+ *
+ * Copyright (c) 2026 Eric Seigne <eric.seigne@cap-rel.fr>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * @requires PHP >= 8.2
+ * @coversNothing
+ */
+class PageSecurityHttpTest extends DolibarrPageTestCase
+{
+    /** User without any SmartAuth permission */
+    private const NORIGHT = 'pagesec_noright';
+
+    /** User holding smartauth->read only */
+    private const READER = 'pagesec_reader';
+
+    /** Marker e-mail of a user living in entity 2 */
+    private const OTHER_ENTITY_EMAIL = 'leak-entity2@example.test';
+
+    private static int $readerId = 0;
+    private static int $otherEntityUserId = 0;
+
+    protected static function portOffset(): int
+    {
+        return 4;
+    }
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        self::seedOrRestore(static function (): void {
+            self::createAndLoginUser(self::NORIGHT);
+            self::$readerId = self::createAndLoginUser(self::READER, false, ['read']);
+            self::seedOtherEntity();
+        });
+    }
+
+    /**
+     * A user of entity 2 with an active token, which no page of entity 1 may show.
+     */
+    private static function seedOtherEntity(): void
+    {
+        $pdo = self::pdo();
+        $pdo->exec("INSERT INTO llx_user (entity, login, lastname, firstname, email, statut, datec, admin)"
+            . " VALUES (2, 'pagesec_entity2', 'Entity2', 'User', " . $pdo->quote(self::OTHER_ENTITY_EMAIL)
+            . ", 1, '2026-01-01 00:00:00', 0)");
+        self::$otherEntityUserId = (int) $pdo->lastInsertId();
+
+        $pdo->exec("INSERT INTO llx_smartauth_auth"
+            . " (appuid, salt, date_creation, date_lastused, date_eol, fk_user_creat, fk_authid,"
+            . "  auth_element, token_type, ip, fk_device_id, status, entity)"
+            . " VALUES (" . self::MODULE_NUMERO . ", 'salt', '2026-01-01 00:00:00', '2026-01-01 00:00:00',"
+            . " '2099-01-01 00:00:00', " . self::$otherEntityUserId . ", " . self::$otherEntityUserId . ","
+            . " 'user', 'access', '10.2.2.2', 0, 1, 2)");
+    }
+
+    private static function assertForbidden(array $response, string $message): void
+    {
+        self::assertTrue(strpos($response['body'], 'Access denied') !== false, $message);
+    }
+
+    public function testDashboardRefusesUserWithoutReadRight(): void
+    {
+        $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');
+
+        self::assertForbidden($response, 'The security dashboard must require smartauth->read');
+        $this->assertStringNotContainsString('info-box-number', $response['body']);
+    }
+
+    public function testDashboardOpensForReader(): void
+    {
+        $response = self::requestAs(self::READER, 'GET', '/custom/smartauth/index.php');
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('info-box-number', $response['body']);
+    }
+
+    public function testDashboardDoesNotShowOtherEntity(): void
+    {
+        $response = $this->get('/custom/smartauth/index.php');
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('info-box-number', $response['body']);
+        $this->assertFalse(
+            strpos($response['body'], self::OTHER_ENTITY_EMAIL) !== false,
+            'A token of entity 2 must not appear on the dashboard of entity 1'
+        );
+    }
+}

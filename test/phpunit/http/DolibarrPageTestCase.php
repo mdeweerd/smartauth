@@ -79,6 +79,9 @@ abstract class DolibarrPageTestCase extends TestCase
     /** @var bool Did we create documents/install.lock ourselves? */
     protected static bool $createdInstallLock = false;
 
+    /** @var array<string,string> Cookie jar of each extra user logged in, by login */
+    protected static array $userCookieJars = [];
+
     /**
      * Offset added to SMARTAUTH_TEST_BACKEND_PORT. One subclass, one offset:
      * two suites sharing a port would also share the cookie jar and the RAM
@@ -112,10 +115,31 @@ abstract class DolibarrPageTestCase extends TestCase
         @unlink(self::$cookieJar);
 
         self::prepareDatabase();
-        self::linkModuleIntoCustom();
-        self::startServer();
-        self::login();
-        self::enableSmartAuthModule();
+        try {
+            self::linkModuleIntoCustom();
+            self::startServer();
+            self::login();
+            self::enableSmartAuthModule();
+        } catch (\Throwable $e) {
+            // PHPUnit skips tearDownAfterClass when setUpBeforeClass fails:
+            // restore here, or the next run starts from this altered database.
+            static::tearDownAfterClass();
+            throw $e;
+        }
+    }
+
+    /**
+     * Run a seeding step of a subclass setUpBeforeClass(), restoring the
+     * environment if it fails (same reason as in setUpBeforeClass()).
+     */
+    protected static function seedOrRestore(callable $seed): void
+    {
+        try {
+            $seed();
+        } catch (\Throwable $e) {
+            static::tearDownAfterClass();
+            throw $e;
+        }
     }
 
     public static function tearDownAfterClass(): void
@@ -140,6 +164,10 @@ abstract class DolibarrPageTestCase extends TestCase
             @unlink(self::$vendorPath . '/htdocs/custom/smartauth');
         }
         @unlink(self::$cookieJar);
+        foreach (self::$userCookieJars as $jar) {
+            @unlink($jar);
+        }
+        self::$userCookieJars = [];
 
         parent::tearDownAfterClass();
     }
@@ -274,6 +302,80 @@ abstract class DolibarrPageTestCase extends TestCase
     }
 
     /**
+     * Create an internal user with the given SmartAuth permissions, then open
+     * a session for it through the real login form.
+     *
+     * @param string[] $smartauthRights Permission codes of the module ('read')
+     * @return int rowid of the new user
+     */
+    protected static function createAndLoginUser(string $login, bool $admin = false, array $smartauthRights = []): int
+    {
+        $pdo = self::pdo();
+        $hash = password_hash(self::ADMIN_PASSWORD, PASSWORD_BCRYPT);
+        $pdo->exec("INSERT INTO llx_user (entity, login, lastname, firstname, statut, datec, admin, pass_crypted)"
+            . " VALUES (1, " . $pdo->quote($login) . ", " . $pdo->quote(ucfirst($login)) . ", 'Test', 1,"
+            . " '2026-01-01 00:00:00', " . ($admin ? 1 : 0) . ", " . $pdo->quote($hash) . ")");
+        $userId = (int) $pdo->lastInsertId();
+
+        foreach ($smartauthRights as $code) {
+            $stmt = $pdo->prepare("SELECT id FROM llx_rights_def WHERE module = 'smartauth' AND perms = ? AND entity = 1");
+            $stmt->execute([$code]);
+            $rightId = (int) $stmt->fetchColumn();
+            if ($rightId <= 0) {
+                throw new \RuntimeException('Unknown smartauth permission: ' . $code);
+            }
+            $pdo->exec("INSERT INTO llx_user_rights (entity, fk_user, fk_id) VALUES (1, " . $userId . ", " . $rightId . ")");
+        }
+
+        $jar = sys_get_temp_dir() . '/smartauth_page_test_cookies_' . self::$serverPort . '_' . $login . '.txt';
+        @unlink($jar);
+        self::$userCookieJars[$login] = $jar;
+
+        $loginPage = self::request('GET', '/index.php', [], true, $jar);
+        if (!preg_match('/name="token" value="([^"]+)"/', $loginPage['body'], $m)) {
+            throw new \RuntimeException('No CSRF token on the Dolibarr login page');
+        }
+        $response = self::request('POST', '/index.php', [
+            'token' => $m[1],
+            'actionlogin' => 'login',
+            'loginfunction' => 'loginfunction',
+            'username' => $login,
+            'password' => self::ADMIN_PASSWORD,
+        ], false, $jar);
+        if ($response['status'] !== 302) {
+            throw new \RuntimeException('Dolibarr login failed for ' . $login . ' (HTTP ' . $response['status'] . ')');
+        }
+
+        return $userId;
+    }
+
+    /**
+     * Request a page in the session of a user opened by createAndLoginUser().
+     *
+     * @param array<string,string> $postFields
+     * @return array{status:int, body:string}
+     */
+    protected static function requestAs(string $login, string $method, string $path, array $postFields = []): array
+    {
+        if (!isset(self::$userCookieJars[$login])) {
+            throw new \RuntimeException('No session opened for ' . $login);
+        }
+        return self::request($method, $path, $postFields, false, self::$userCookieJars[$login]);
+    }
+
+    /**
+     * CSRF token of the session of $login (null = admin), read from a page.
+     */
+    protected static function csrfTokenOf(?string $login = null, string $path = '/custom/smartauth/user_tab.php?id=1'): string
+    {
+        $page = $login === null ? self::request('GET', $path) : self::requestAs($login, 'GET', $path);
+        if (!preg_match('/name="token" value="([^"]+)"/', $page['body'], $m)) {
+            throw new \RuntimeException('No CSRF token found on ' . $path);
+        }
+        return $m[1];
+    }
+
+    /**
      * Activate the module the way an admin does, so the descriptor's init()
      * creates the SmartAuth tables and registers the user tab.
      */
@@ -312,12 +414,13 @@ abstract class DolibarrPageTestCase extends TestCase
      * @param array<string,string> $postFields
      * @return array{status:int, body:string}
      */
-    protected static function request(string $method, string $path, array $postFields = [], bool $followRedirects = false): array
+    protected static function request(string $method, string $path, array $postFields = [], bool $followRedirects = false, ?string $cookieJar = null): array
     {
+        $jar = $cookieJar ?? self::$cookieJar;
         $ch = curl_init(self::$baseUrl . $path);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_COOKIEJAR, self::$cookieJar);
-        curl_setopt($ch, CURLOPT_COOKIEFILE, self::$cookieJar);
+        curl_setopt($ch, CURLOPT_COOKIEJAR, $jar);
+        curl_setopt($ch, CURLOPT_COOKIEFILE, $jar);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, $followRedirects);
         curl_setopt($ch, CURLOPT_TIMEOUT, 30);
         if ($method === 'POST') {
