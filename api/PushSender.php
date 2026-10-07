@@ -43,6 +43,28 @@ class PushSender
     }
 
     /**
+     * Push options as they may be sent to a push service (RFC 8030): ttl in
+     * [0, 4 weeks], urgency among very-low|low|normal|high. Both come from the
+     * request body and become HTTP headers: anything else is replaced.
+     *
+     * @param array $options ['ttl','urgency']
+     * @return array{ttl:int,urgency:string}
+     */
+    public static function normaliseOptions(array $options)
+    {
+        $ttl = isset($options['ttl']) ? (int) $options['ttl'] : self::DEFAULT_TTL;
+        $ttl = max(0, min(2419200, $ttl));
+
+        $urgency = isset($options['urgency']) ? (string) $options['urgency'] : 'normal';
+        if (!in_array($urgency, array('very-low', 'low', 'normal', 'high'), true)) {
+            dol_syslog('[SmartAuth] PushSender: invalid urgency replaced by normal: '.substr(json_encode($urgency), 0, 60), LOG_WARNING);
+            $urgency = 'normal';
+        }
+
+        return array('ttl' => $ttl, 'urgency' => $urgency);
+    }
+
+    /**
      * Resolve target subscriptions, encrypt + dispatch, update bookkeeping.
      *
      * @param array $target  ['subscription_id'|'subject_type'+'subject_id'|'device_id']
@@ -79,8 +101,9 @@ class PushSender
             'data'  => $message['data'] ?? [],
         ]);
 
-        $ttl = isset($options['ttl']) ? (int) $options['ttl'] : self::DEFAULT_TTL;
-        $urgency = isset($options['urgency']) ? $options['urgency'] : 'normal';
+        $options = self::normaliseOptions($options);
+        $ttl = $options['ttl'];
+        $urgency = $options['urgency'];
 
         $results = [];
         $sent = 0;
