@@ -27,23 +27,26 @@ require_once DOL_DOCUMENT_ROOT . '/ecm/class/ecmfiles.class.php';
 
 trait dmTrait
 {
+	// Instance state is protected, not private: a mapper reads it in its own
+	// methods (post-processing _cacheDesc, _dolmapping settings) without
+	// re-applying the trait, which would give it a second, diverging copy.
 	/** @var dmHelper Shared mapping helper */
-	private $_dolmapping;
+	protected $_dolmapping;
 
 	/** @var string Mapper class name, without the namespace */
-	private $_dolmapclassname;
+	protected $_dolmapclassname;
 
 	/** @var string Name of the Dolibarr class this mapper wraps */
-	private $_dolobjectclassname;
+	protected $_dolobjectclassname;
 
 	/** @var \DoliDB Database handle */
-	private $_db;
+	protected $_db;
 
 	/** @var array<string, mixed> Foreign keys resolved for the current export */
-	private $listOfForeignKeys = [];
+	protected $listOfForeignKeys = [];
 
 	/** @var \stdClass|null Cached object description, built once per instance */
-	private $_cacheDesc;
+	protected $_cacheDesc;
 
 	/** @var bool Whether to include full linked files list in export */
 	public $withFiles = false;

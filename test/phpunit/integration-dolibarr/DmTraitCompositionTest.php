@@ -50,4 +50,29 @@ class DmTraitCompositionTest extends DolibarrRealTestCase
         $seenByBase->setAccessible(true);
         $this->assertNotEmpty($seenByBase->getValue($mapper));
     }
+
+    /**
+     * A mapper may read the mapping state in its own methods (dsd
+     * dmMemberProfile and smartInterventions dmSmartinter post-process
+     * _cacheDesc): without re-applying the trait, that state must be
+     * reachable from a subclass.
+     */
+    public function testASubclassReadsTheStateFilledByTheBase(): void
+    {
+        $mapper = new class () extends \SmartAuth\DolibarrMapping\dmInvoice {
+            public function seenForeignKeys()
+            {
+                return $this->listOfForeignKeys;
+            }
+
+            public function seenDescription()
+            {
+                return $this->_cacheDesc;
+            }
+        };
+        $mapper->objectDesc();
+
+        $this->assertNotEmpty($mapper->seenForeignKeys());
+        $this->assertIsObject($mapper->seenDescription());
+    }
 }
