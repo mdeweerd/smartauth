@@ -93,9 +93,9 @@ if ($action == 'create_dolibarr_client') {
 	} else {
 		$redirectUri = GETPOST('redirect_uri', 'alphanohtml');
 		if (empty($redirectUri)) {
-			$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-			$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-			$redirectUri = $protocol.'://'.$host.'/index.php';
+			// Exactly the callback functions_smartauthoauth.php sends.
+			dol_include_once('/smartauth/core/login/functions_smartauthoauth.php');
+			$redirectUri = smartauth_get_callback_url();
 		}
 
 		$sql = "INSERT INTO ".MAIN_DB_PREFIX."smartauth_oauth_clients (";
@@ -412,7 +412,7 @@ if ($oauthEnabled) {
 		print '<form method="POST" action="'.$_SERVER["PHP_SELF"].'" style="display: inline;" data-submit-once>';
 		print '<input type="hidden" name="token" value="'.newToken().'">';
 		print '<input type="hidden" name="action" value="create_dolibarr_client">';
-		print '<input type="text" class="flat minwidth300" name="redirect_uri" placeholder="https://erp.example.com/index.php" value="">';
+		print '<input type="text" class="flat minwidth300" name="redirect_uri" placeholder="https://erp.example.com/index.php?afteroauthloginreturn=1" value="">';
 		print ' <input type="submit" class="button" value="'.$langs->trans("Create").'">';
 		print '</form>';
 		print '<br><span class="opacitymedium small">'.$langs->trans("SmartAuthDolibarrRedirectUriHelp").'</span>';

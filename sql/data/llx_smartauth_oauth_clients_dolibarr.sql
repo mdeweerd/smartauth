@@ -50,7 +50,7 @@ INSERT INTO llx_smartauth_oauth_clients (
     'Dolibarr ERP',
     'Internal OAuth client for Dolibarr authentication via SmartAuth. This client uses PKCE (Proof Key for Code Exchange) for secure authorization without a client secret.',
     NULL,
-    '["https://erp.example.com/index.php", "https://localhost/dolibarr/index.php"]',
+    '["https://erp.example.com/index.php?afteroauthloginreturn=1", "https://localhost/dolibarr/index.php?afteroauthloginreturn=1"]',
     '["openid", "profile", "email"]',
     '["authorization_code", "refresh_token"]',
     0,
@@ -65,5 +65,5 @@ INSERT INTO llx_smartauth_oauth_clients (
 
 -- Note: After installation, update redirect_uris via admin interface or SQL:
 -- UPDATE llx_smartauth_oauth_clients
--- SET redirect_uris = '["https://your-dolibarr-url.com/index.php"]'
+-- SET redirect_uris = '["https://your-dolibarr-url.com/index.php?afteroauthloginreturn=1"]'
 -- WHERE client_id = 'dolibarr-erp';

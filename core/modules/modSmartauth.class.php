@@ -90,7 +90,7 @@ class modSmartauth extends DolibarrModules
 			// Set this to 1 if module has its own trigger directory (core/triggers)
 			'triggers' => 0,
 			// Set this to 1 if module has its own login method file (core/login)
-			'login' => 0,
+			'login' => 1,
 			// Set this to 1 if module has its own substitution function file (core/substitutions)
 			'substitutions' => 0,
 			// Set this to 1 if module has its own menus handler directory (core/menus)
@@ -459,6 +459,8 @@ class modSmartauth extends DolibarrModules
 			}
 		}
 
+		$this->registerOAuthBackendCallbackUris();
+
 		// Check if a more recent version is available (best-effort, non-blocking on failure)
 		$langs->load("smartauth@smartauth");
 		$checkRes = $this->checkForUpdate();
@@ -492,6 +494,45 @@ class modSmartauth extends DolibarrModules
 		}
 
 		return $this->_init($sql, $options);
+	}
+
+	/**
+	 * Register the SSO callback of the back office on the internal Dolibarr
+	 * client: next to every ".../index.php" redirect URI, add the same URI with
+	 * ?afteroauthloginreturn=1, the one functions_smartauthoauth.php sends.
+	 * Re-entrant: an URI already present is not added again.
+	 *
+	 * @return void
+	 */
+	private function registerOAuthBackendCallbackUris()
+	{
+		$sql = "SELECT rowid, redirect_uris FROM ".MAIN_DB_PREFIX."smartauth_oauth_clients WHERE client_id = 'dolibarr-erp'";
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			dol_syslog('SmartAuth init: cannot read the dolibarr-erp OAuth client: '.$this->db->lasterror(), LOG_ERR);
+			return;
+		}
+		while ($obj = $this->db->fetch_object($resql)) {
+			$uris = json_decode((string) $obj->redirect_uris, true);
+			if (!is_array($uris)) {
+				dol_syslog('SmartAuth init: redirect_uris of OAuth client '.((int) $obj->rowid).' is not a JSON array, left untouched', LOG_WARNING);
+				continue;
+			}
+			$updated = $uris;
+			foreach ($uris as $uri) {
+				if (is_string($uri) && preg_match('#/index\.php$#', $uri) && !in_array($uri.'?afteroauthloginreturn=1', $updated, true)) {
+					$updated[] = $uri.'?afteroauthloginreturn=1';
+				}
+			}
+			if ($updated === $uris) {
+				continue;
+			}
+			$sqlu = "UPDATE ".MAIN_DB_PREFIX."smartauth_oauth_clients SET redirect_uris = '".$this->db->escape(json_encode($updated, JSON_UNESCAPED_SLASHES))."'";
+			$sqlu .= " WHERE rowid = ".((int) $obj->rowid);
+			if (!$this->db->query($sqlu)) {
+				dol_syslog('SmartAuth init: cannot register the SSO callback on OAuth client '.((int) $obj->rowid).': '.$this->db->lasterror(), LOG_ERR);
+			}
+		}
 	}
 
 	/**

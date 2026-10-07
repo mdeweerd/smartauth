@@ -20,8 +20,10 @@
  * \ingroup    smartauth
  * \brief      SmartAuth OAuth2 authentication handler for Dolibarr.
  *
- * This file should be copied to htdocs/core/login/ in the main Dolibarr installation.
- * It allows Dolibarr to authenticate users via SmartAuth OAuth2/OIDC server.
+ * Found by Dolibarr in the module itself (module_parts 'login' => 1 of the
+ * descriptor). It allows Dolibarr to authenticate users via SmartAuth
+ * OAuth2/OIDC server. The callback registered on the OAuth client must be
+ * <Dolibarr URL>/index.php?afteroauthloginreturn=1.
  *
  * Configuration in conf.php:
  *   $dolibarr_main_authentication = 'smartauthoauth,dolibarr';
@@ -445,15 +447,20 @@ function smartauth_is_available($conf)
  */
 function smartauth_get_callback_url()
 {
+    // afteroauthloginreturn makes main.inc.php run the login handlers on the
+    // callback request: without it ?code=&state= never reaches
+    // check_user_password_smartauthoauth().
+    $callbackPath = '/index.php?afteroauthloginreturn=1';
+
     // Use DOL_MAIN_URL_ROOT if defined, otherwise build from server variables
     if (defined('DOL_MAIN_URL_ROOT') && !empty(DOL_MAIN_URL_ROOT)) {
-        return DOL_MAIN_URL_ROOT . '/index.php';
+        return DOL_MAIN_URL_ROOT . $callbackPath;
     }
 
     $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 
-    return $protocol . '://' . $host . '/index.php';
+    return $protocol . '://' . $host . $callbackPath;
 }
 
 /**
