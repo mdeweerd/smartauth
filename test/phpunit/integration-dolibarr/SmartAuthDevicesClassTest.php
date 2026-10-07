@@ -2212,4 +2212,29 @@ class SmartAuthDevicesClassTest extends DolibarrRealTestCase
         $this->assertIsArray($records);
         $this->assertGreaterThanOrEqual(3, count($records));
     }
+
+    /**
+     * The UUID comes from the client: a device of another entity carrying the
+     * same UUID must not be found from the current entity.
+     */
+    public function testFetchByUuidIgnoresOtherEntity(): void
+    {
+        $uuid = 'test-uuid-entity2-' . uniqid();
+        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_devices (entity, ref, label, uuid, fk_user_creat, date_creation, status)";
+        $sql .= " VALUES (2, 'DEV-E2', 'Entity 2 device', '" . $this->db->escape($uuid) . "', " . (int) $this->testUser->id . ", '" . $this->db->idate(time()) . "', 1)";
+        $this->assertNotFalse($this->db->query($sql), $this->db->lasterror());
+
+        $device = new SmartAuthDevices($this->db);
+        $result = $device->fetch(null, null, $uuid);
+
+        $this->assertLessThanOrEqual(0, $result, 'A device of entity 2 must not be fetched by UUID from entity 1');
+        $this->assertEmpty($device->id);
+    }
+
+    public function testFetchByUnknownUuidReturnsNotFound(): void
+    {
+        $device = new SmartAuthDevices($this->db);
+
+        $this->assertSame(0, $device->fetch(null, null, 'unknown-uuid-' . uniqid()));
+    }
 }

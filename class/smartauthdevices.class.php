@@ -255,12 +255,20 @@ class SmartAuthDevices extends \CommonObject
 	public function fetch($id, $ref = null, $uuid = null)
 	{
 		if (!empty($uuid)) {
+			// The UUID is sent by the client: never resolve it across entities.
 			$sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . $this->table_element;
 			$sql .= " WHERE uuid='" . $this->db->escape($uuid) . "'";
+			$sql .= " AND entity IN (" . getEntity($this->element) . ")";
 			$res = $this->db->query($sql);
-			if ($res && $obj = $this->db->fetch_object($res)) {
-				$id = $obj->rowid;
+			if (!$res) {
+				dol_syslog("[SmartAuth] SmartAuthDevices::fetch by uuid failed: " . $this->db->lasterror(), LOG_ERR);
+				return -1;
 			}
+			$obj = $this->db->fetch_object($res);
+			if (!$obj) {
+				return 0;
+			}
+			$id = (int) $obj->rowid;
 		}
 		$result = $this->fetchCommon($id, $ref);
 		return $result;

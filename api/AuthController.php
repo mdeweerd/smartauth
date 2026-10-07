@@ -894,7 +894,7 @@ class AuthController
 		if ($current_uuid == $new_uuid) {
 			if ($new_name != "") {
 				$device = new SmartAuthDevices($db);
-				if ($device->fetch(null, null, $new_uuid)) {
+				if ($device->fetch(null, null, $new_uuid) > 0) {
 					$user = $payload['user'];
 					$device->label = $new_name;
 					$result = $device->update($user);
