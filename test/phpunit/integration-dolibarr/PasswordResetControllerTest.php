@@ -790,4 +790,28 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         }
         return (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'adherent');
     }
+
+    /**
+     * Without MAIN_MAIL_EMAIL_FROM the sender used to be built from the
+     * request host: whoever sent the request chose the From domain.
+     */
+    public function testDefaultSenderDoesNotComeFromTheRequestHost(): void
+    {
+        global $conf;
+
+        $savedFrom = $conf->global->MAIN_MAIL_EMAIL_FROM ?? null;
+        $savedIssuer = $conf->global->SMARTAUTH_OAUTH_ISSUER ?? null;
+        $conf->global->MAIN_MAIL_EMAIL_FROM = '';
+        $conf->global->SMARTAUTH_OAUTH_ISSUER = 'https://auth.example.org';
+        $_SERVER['SERVER_NAME'] = 'evil.example';
+        try {
+            $method = new \ReflectionMethod(PasswordResetController::class, 'defaultSender');
+            $method->setAccessible(true);
+            $this->assertSame('noreply@auth.example.org', $method->invoke($this->controller));
+        } finally {
+            $conf->global->MAIN_MAIL_EMAIL_FROM = $savedFrom;
+            $conf->global->SMARTAUTH_OAUTH_ISSUER = $savedIssuer;
+            unset($_SERVER['SERVER_NAME']);
+        }
+    }
 }

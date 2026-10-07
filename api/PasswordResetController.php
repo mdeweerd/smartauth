@@ -413,8 +413,7 @@ class PasswordResetController
             $message .= $mysoc->name ?? 'The Team';
         }
 
-        // Sender
-        $from = getDolGlobalString('MAIN_MAIL_EMAIL_FROM', 'noreply@' . ($_SERVER['SERVER_NAME'] ?? 'localhost'));
+        $from = $this->defaultSender();
 
         // Create and send email
         $mail = new \CMailFile(
@@ -898,5 +897,26 @@ class PasswordResetController
     private function validatePasswordStrength(string $password): array
     {
         return PasswordPolicy::validate($password);
+    }
+
+    /**
+     * Sender of the reset mails: MAIN_MAIL_EMAIL_FROM, else noreply@ the host
+     * of the issuer. Never the host of the request, which the client sends.
+     *
+     * @return string
+     */
+    private function defaultSender()
+    {
+        $from = getDolGlobalString('MAIN_MAIL_EMAIL_FROM', '');
+        if ($from !== '') {
+            return $from;
+        }
+        dol_include_once('/smartauth/api/OAuth2/OAuthConfig.php');
+        $host = (string) parse_url(\SmartAuth\Api\OAuth2\OAuthConfig::getIssuer(), PHP_URL_HOST);
+        if ($host === '') {
+            dol_syslog('[SmartAuth] PasswordResetController: no MAIN_MAIL_EMAIL_FROM and no issuer host, sender falls back to localhost', LOG_WARNING);
+            $host = 'localhost';
+        }
+        return 'noreply@' . $host;
     }
 }
