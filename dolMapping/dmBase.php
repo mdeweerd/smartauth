@@ -480,12 +480,14 @@ abstract class dmBase
             foreach ($this->writableFields as $field) {
                 $field = (string) $field;
                 if (strncmp($field, 'options_', 8) === 0) {
-                    $names[] = substr($field, 8);
+                    $names[] = (string) substr($field, 8);
                 }
             }
         }
 
-        $names = array_values(array_unique(array_filter($names, 'strlen')));
+        $names = array_values(array_unique(array_filter($names, static function ($name) {
+            return $name !== '';
+        })));
         sort($names);
 
         return $names;

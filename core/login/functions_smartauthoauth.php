@@ -454,8 +454,8 @@ function smartauth_get_callback_url()
     $callbackPath = '/index.php?afteroauthloginreturn=1';
 
     // Use DOL_MAIN_URL_ROOT if defined, otherwise build from server variables
-    if (defined('DOL_MAIN_URL_ROOT') && !empty(DOL_MAIN_URL_ROOT)) {
-        return DOL_MAIN_URL_ROOT . $callbackPath;
+    if (defined('DOL_MAIN_URL_ROOT') && (string) constant('DOL_MAIN_URL_ROOT') !== '') {
+        return constant('DOL_MAIN_URL_ROOT') . $callbackPath;
     }
 
     $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
