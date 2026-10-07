@@ -94,10 +94,10 @@ if ($action == 'send_feedback') {
 		$mail = new CMailFile($subject, $to, $from, $message);
 
 		if ($mail->sendfile()) {
-			setEventMessage($langs->trans('SmartauthFeedbackSent'), 'mesgs');
+			setEventMessages($langs->trans('SmartauthFeedbackSent'), null, 'mesgs');
 		} else {
 			dol_syslog("[SmartAuth] about.php: failed to send feedback email to ".$to, LOG_ERR);
-			setEventMessage($langs->trans('SmartauthFeedbackSendError'), 'errors');
+			setEventMessages($langs->trans('SmartauthFeedbackSendError'), null, 'errors');
 		}
 	} else {
 		dol_syslog("[SmartAuth] about.php: feedback submitted without rating", LOG_WARNING);
@@ -265,7 +265,7 @@ print '</div>'; // End support-content
 print '</div>'; // End support-page
 
 // Changelog section
-$changelog_path = dol_buildpath('/smartauth/CHANGELOG.md', 0);
+$changelog_path = dol_buildpath('/smartauth/ChangeLog.md', 0);
 if (file_exists($changelog_path)) {
 	print '<div class="div-table-responsive-no-min">';
 	print '<table class="noborder centpercent">';
@@ -275,7 +275,8 @@ if (file_exists($changelog_path)) {
 	print '<tr class="oddeven">';
 	print '<td class="wordbreak">';
 	$changelog_content = file_get_contents($changelog_path);
-	$changelog_content = dol_escape_htmltag($changelog_content);
+	// keepn=1: without it the newlines become a literal "\n" and no heading matches
+	$changelog_content = dol_escape_htmltag($changelog_content, 0, 1);
 	$changelog_content = preg_replace('/^### (.+)$/m', '<strong>$1</strong>', $changelog_content);
 	$changelog_content = preg_replace('/^## (.+)$/m', '<h3>$1</h3>', $changelog_content);
 	$changelog_content = preg_replace('/^# (.+)$/m', '<h2>$1</h2>', $changelog_content);

@@ -537,6 +537,16 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $this->assertStringContainsString('Create Dolibarr Client', $body, 'The client of entity 2 is taken for the one of entity 1');
     }
 
+    public function testAboutPageShowsTheChangelog(): void
+    {
+        $changelog = (string) file_get_contents(self::$projectRoot . '/ChangeLog.md');
+        $this->assertSame(1, preg_match('/^## (.+)$/m', $changelog, $m), 'ChangeLog.md has a version heading');
+
+        $body = $this->get('/custom/smartauth/admin/about.php')['body'];
+
+        $this->assertStringContainsString('<h3>' . htmlspecialchars(trim($m[1]), ENT_COMPAT) . '</h3>', $body, 'The changelog is not shown');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');
