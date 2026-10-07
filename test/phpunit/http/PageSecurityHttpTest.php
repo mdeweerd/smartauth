@@ -376,6 +376,22 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         ];
     }
 
+    /**
+     * A token whose owner no longer exists must still render all its cells,
+     * otherwise every following column of the row shifts left.
+     */
+    public function testAuthListKeepsTheColumnsOfATokenWithoutOwner(): void
+    {
+        $orphan = self::seedToken(999999);
+        self::seedToken(1);
+
+        $body = $this->get('/custom/smartauth/auth_list.php?limit=500')['body'];
+
+        $this->assertSame(1, preg_match('#<tr data-rowid="' . $orphan . '" class="oddeven">(.*?)</tr>#s', $body, $orphanRow), 'The orphan token must be listed');
+        $this->assertSame(1, preg_match('#<tr data-rowid="(?!' . $orphan . '")\d+" class="oddeven">(.*?)</tr>#s', $body, $otherRow));
+        $this->assertSame(substr_count($otherRow[1], '<td'), substr_count($orphanRow[1], '<td'), 'The row of an orphan token lacks cells');
+    }
+
     public function testDashboardRefusesUserWithoutReadRight(): void
     {
         $response = self::requestAs(self::NORIGHT, 'GET', '/custom/smartauth/index.php');

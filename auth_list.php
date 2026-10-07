@@ -788,21 +788,20 @@ while ($i < $imaxinloop) {
 			if ($obj->auth_element == 'user') {
 				$localuser = new User($db);
 				$res = $localuser->fetch($obj->fk_authid);
-				if ($res <= 0) {
-					//error
-					continue;
+				if ($res > 0) {
+					$userOrSoc = $localuser->getNomUrl(1);
+				} else {
+					// Owner gone: the cell stays, empty, or the row shifts left.
+					dol_syslog('[SmartAuth] auth_list: token '.((int) $obj->rowid).' points to missing user '.((int) $obj->fk_authid), LOG_WARNING);
 				}
-				// $userOrSoc = $user->login;
-				$userOrSoc = $localuser->getNomUrl(1);
 			} elseif ($obj->auth_element == 'societe_account') {
 				$authSoc = new Societe($db);
 				$res = $authSoc->fetch($obj->fk_authid);
-				if ($res <= 0) {
-					//error
-					continue;
+				if ($res > 0) {
+					$userOrSoc = $authSoc->getNomUrl(1);
+				} else {
+					dol_syslog('[SmartAuth] auth_list: token '.((int) $obj->rowid).' points to missing thirdparty '.((int) $obj->fk_authid), LOG_WARNING);
 				}
-				// $userOrSoc = $authSoc->name;
-				$userOrSoc = $authSoc->getNomUrl(1);
 			}
 			$object->$key = $userOrSoc;
 		}
