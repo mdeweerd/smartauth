@@ -11,7 +11,9 @@ MARGINALIAMD ?= $(HOME)/dev/marginaliamd
 STUBS_REPO   ?= $(HOME)/dev/caprel-stubs
 
 .DEFAULT_GOAL := help
-.PHONY: help zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews-client
+.PHONY: help test zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews-client \
+	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitest dolitest-howto \
+	publish publish-check
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
 # keeps using this file instead of falling back to the Makefile wrapper.
@@ -35,15 +37,49 @@ DOLINEWS_HOME ?= $(HOME)/.cache/dolinews-client
 DOLINEWS_BIN   = $(DOLINEWS_HOME)/vendor/bin
 VERSION ?= $(shell php -r '$$f = glob("core/modules/mod*.class.php"); preg_match("/this->version\s*=\s*.([0-9][^\x27\"]*)/", file_get_contents($$f[0]), $$m); echo $$m[1] ?? "";')
 
+# Shared release tooling: the code lives once for the whole set of modules, only
+# the product sheet and the announcement belong to this repository
+RELEASE_TOOLS ?= /home/groups/devs/code/modules-dolibarr/00-release_tools
+SHEET_DIR     = dolistore
+# Named after the DIRECTORY of the repository: upload-module.mjs derives the
+# module from basename(cwd), so renaming one without the other breaks the pair
+LISTING       = $(RELEASE_TOOLS)/listings/$(notdir $(CURDIR)).json
+# Follows TMPDIR like buildzip.php and check_nodev.php do, otherwise packaging
+# with TMPDIR=/tmp/<user>-release looks for the archive where it is not
+ZIPFILE      ?= $(patsubst %/,%,$(RELEASE_DIR))/module_$(MODULE)-$(VERSION).zip
+# Watching the form being filled is the only way to catch a wrong field before
+# it is public; HEADLESS=1 drops it for a session without a display
+DOLISTORE_HEADED = $(if $(HEADLESS),,--headed)
+
+# Drop boxes of the dolitest.fr demo service. smartauth is a dependency the
+# catalogue modules are activated against: it goes to the "support" box and has
+# no demo page of its own, hence an empty DEMO_URL.
+DEMO_ZIP_ROOT ?= /home/groups/devs/code/modules-dolibarr/zip
+DEMO_DROP     ?= $(DEMO_ZIP_ROOT)/support
+DEMO_URL      ?=
+# Only erics can push the boxes to the server: the script is in his home
+DEMO_UPLOAD   ?= /home/erics/bin/upload_zip_demo.sh
+
 help:
 	@echo ''
 	@echo 'Usage: make <target>'
 	@echo ''
+	@echo '  test           -  run the unit, Dolibarr integration and HTTP suites'
+	@echo '  phpstan        -  run static analysis with PHPStan'
 	@echo '  zip            -  create distributable zip archive'
 	@echo '  check-zip      -  fail if the built zip carries a development dependency'
 	@echo '  deploy-doc     -  publish user documentation to doc.cap-rel.fr'
 	@echo '  screenshots    -  collect missing screenshots interactively'
-	@echo '  phpstan        -  run static analysis with PHPStan'
+	@echo ''
+	@echo 'Release:'
+	@echo '  publish-check  -  check what a release needs before anything is pushed'
+	@echo '  publish        -  build, tag, deploy the doc, mirror, drop the demo archive'
+	@echo '  annonce-check  -  check the DoliNews announcement, offline'
+	@echo '  annonce        -  submit the DoliNews announcement (DOLINEWS_API_TOKEN)'
+	@echo '  nextcloud      -  mirror the archive and the ChangeLog on cloud.cap-rel.fr'
+	@echo '  dolitest       -  drop the archive in the dolitest.fr support box'
+	@echo '  dolistore      -  fill the DoliStore sheet without submitting (dry run)'
+	@echo '  dolistore-go   -  submit the archive to the DoliStore for real'
 	@echo ''
 
 # vendor/ is wiped then reinstalled --no-dev, because composer only removes what
@@ -69,6 +105,13 @@ zip: clean
 check-zip:
 	php build/check_nodev.php zip
 
+# phpunit directly rather than the composer scripts: one failing suite must not
+# hide the next one, and the release needs the three of them.
+test:
+	vendor/bin/phpunit
+	vendor/bin/phpunit -c phpunit-integration-dolibarr.xml
+	vendor/bin/phpunit -c phpunit-http.xml
+
 deploy-doc:
 	rsync -avLP docs/users/ $(DOC_HOST):$(DOC_PATH)/
 
@@ -84,7 +127,7 @@ phpstan:
 		echo '       cp .phpstan.example.neon .phpstan.local.neon'; \
 		exit 1; \
 	}
-	TMPDIR=$(HOME)/.cache/phpstan-tmp DOLIBARR_VERSION=18 php /usr/local/bin/phpstan.phar analyse -c .phpstan.local.neon --memory-limit=512M
+	TMPDIR=$(HOME)/.cache/phpstan-tmp DOLIBARR_VERSION=18 vendor/bin/phpstan analyse -c .phpstan.local.neon --memory-limit=512M
 
 # Installs the client only when it is missing; "make dolinews-client" updates it.
 $(DOLINEWS_BIN)/publish-article.php:
@@ -99,6 +142,7 @@ dolinews-client:
 annonce-check: $(DOLINEWS_BIN)/publish-article.php
 	@if [ -f "$(ANNONCE)" ]; then \
 		$(DOLINEWS_BIN)/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" && \
+		$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) annonce-demo-check && \
 		php $(DOLINEWS_BIN)/publish-article.php "$(ANNONCE)" --check; \
 	else \
 		echo "no $(ANNONCE), this version goes out without an announcement"; \
@@ -112,6 +156,7 @@ annonce: $(DOLINEWS_BIN)/publish-article.php
 		exit 0; \
 	fi; \
 	$(DOLINEWS_BIN)/check-annonce-version.sh "$(ANNONCE)" "$(VERSION)" || exit 1; \
+	$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) annonce-demo-check || exit 1; \
 	if [ -z "$$DOLINEWS_API_TOKEN" ]; then \
 		echo "ERROR: DOLINEWS_API_TOKEN is empty, the announcement was not submitted."; \
 		echo "       Create the token from your contributor account (Jetons d'API), then:"; \
@@ -119,6 +164,169 @@ annonce: $(DOLINEWS_BIN)/publish-article.php
 		exit 1; \
 	fi; \
 	php $(DOLINEWS_BIN)/publish-article.php "$(ANNONCE)"
+
+# An announcement that does not link the demo is refused, not merely reported.
+# Inert here while DEMO_URL is empty (smartauth has no demo page of its own).
+annonce-demo-check:
+	@if [ -n "$(DEMO_URL)" ] && [ -f "$(ANNONCE)" ] && ! grep -qF "$(DEMO_URL)" "$(ANNONCE)"; then \
+		echo "ERROR: $(ANNONCE) does not link the demo $(DEMO_URL)"; \
+		echo "       Add to the body, for instance:"; \
+		echo "       Essayez-le sur un Dolibarr installé en moins de 20 secondes : [$(patsubst https://%,%,$(DEMO_URL))]($(DEMO_URL))"; \
+		exit 1; \
+	fi
+
+# Sends the archive AND the ChangeLog, then proves each upload by downloading it
+# back and comparing its sha256. The remote folder is never created by the tool:
+# a recreated folder loses its public share link.
+nextcloud:
+	@if [ ! -f "$(ZIPFILE)" ]; then \
+		echo "No archive at $(ZIPFILE) -- run 'make zip' first."; \
+		exit 1; \
+	fi
+	@if [ -z "$$NEXTCLOUD_LOGIN" ] || [ -z "$$NEXTCLOUD_PASSWORD" ]; then \
+		echo "ERROR: NEXTCLOUD_LOGIN / NEXTCLOUD_PASSWORD are empty, the release was NOT mirrored."; \
+		echo "       Use an application password, then:"; \
+		echo "       export NEXTCLOUD_LOGIN=... NEXTCLOUD_PASSWORD=... && make nextcloud"; \
+		exit 1; \
+	fi
+	node $(RELEASE_TOOLS)/upload-nextcloud.mjs --zip "$(ZIPFILE)"
+
+# Drops the archive in the box upload_zip_demo.sh pushes to dolitest.fr, checks
+# the copy by sha256, then removes the previous versions of the module: the
+# import must find a single archive per module.
+dolitest:
+	@if [ -z "$(DEMO_DROP)" ]; then \
+		echo "DEMO_DROP is empty: this module is not on dolitest.fr, nothing dropped."; \
+		exit 0; \
+	fi; \
+	if [ ! -f "$(ZIPFILE)" ]; then \
+		echo "No archive at $(ZIPFILE) -- run 'make zip' first."; \
+		exit 1; \
+	fi; \
+	if [ ! -d "$(DEMO_DROP)" ] || [ ! -w "$(DEMO_DROP)" ]; then \
+		echo "ERROR: the demo box $(DEMO_DROP) is missing or not writable."; \
+		exit 1; \
+	fi; \
+	$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) check-zip || exit 1; \
+	cp "$(ZIPFILE)" "$(DEMO_DROP)/" || { echo "ERROR: copy to $(DEMO_DROP) failed."; exit 1; }; \
+	src=$$(sha256sum < "$(ZIPFILE)" | cut -d' ' -f1); \
+	dst=$$(sha256sum < "$(DEMO_DROP)/$(notdir $(ZIPFILE))" | cut -d' ' -f1); \
+	if [ "$$src" != "$$dst" ]; then \
+		echo "ERROR: $(DEMO_DROP)/$(notdir $(ZIPFILE)) differs from $(ZIPFILE) after the copy."; \
+		exit 1; \
+	fi; \
+	find "$(DEMO_DROP)" -maxdepth 1 -name 'module_$(MODULE)-[0-9]*.zip' ! -name '$(notdir $(ZIPFILE))' -print -delete \
+		| sed 's/^/Removed previous version: /'; \
+	echo "Dropped $(notdir $(ZIPFILE)) in $(DEMO_DROP) (sha256 checked)."; \
+	$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) dolitest-howto
+
+# The two steps no target can do from here.
+dolitest-howto:
+	@echo ''
+	@echo '=========================================================================='
+	@echo ' DEMO dolitest.fr: the archive is in the box, NOT online yet.'
+	@echo ''
+	@echo ' 1. Logged in as user erics, run:'
+	@echo '        $(DEMO_UPLOAD)'
+	@echo ' 2. Then on the dolitest.fr server:'
+	@echo '        cd /var/www/doliclone && make demo-publish'
+	@echo ''
+	@echo ' Until step 2 is done the demo catalogue serves nothing.'
+	@if [ -n "$(DEMO_URL)" ]; then echo ' Then check: $(DEMO_URL)'; fi
+	@echo '=========================================================================='
+
+# Fills the sheet and stops BEFORE submitting. The version, the PHP floor and
+# the history are read from the descriptor and ChangeLog.md, so the sheet cannot
+# contradict the module.
+dolistore: dolistore-check
+	@echo '--- Filling the sheet (dry run, nothing submitted) ---'
+	node $(RELEASE_TOOLS)/upload-module.mjs --zip "$(ZIPFILE)" --dry-run $(DOLISTORE_HEADED)
+	@echo ''
+	@echo 'Nothing was submitted. Review $(RELEASE_TOOLS)/trace/$(notdir $(CURDIR))/'
+	@echo 'then run "make dolistore-go" to publish for real.'
+
+# The only command that reaches the customers. A separate target, never a
+# prerequisite of another one, and never chained behind "publish".
+dolistore-go: dolistore-check
+	@echo '--- Submitting to the DoliStore ---'
+	node $(RELEASE_TOOLS)/upload-module.mjs --zip "$(ZIPFILE)" $(DOLISTORE_HEADED)
+
+# Shared preconditions: a built archive without development dependencies, a
+# finished sheet, the five long descriptions, and the credentials in the
+# environment (never in a file).
+dolistore-check:
+	@if [ ! -f "$(ZIPFILE)" ]; then \
+		echo "No archive at $(ZIPFILE) -- run 'make zip' first."; \
+		exit 1; \
+	fi
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) check-zip
+	@if [ ! -f "$(LISTING)" ]; then \
+		echo "No store sheet at $(LISTING)"; \
+		echo "Create it with: node $(RELEASE_TOOLS)/upload-module.mjs --init"; \
+		exit 1; \
+	fi
+	@if grep -q 'TODO:' "$(LISTING)"; then \
+		echo "$(LISTING) still has TODO fields:"; \
+		grep -n 'TODO:' "$(LISTING)"; \
+		exit 1; \
+	fi
+	@for l in en fr de es it; do \
+		test -f "$(SHEET_DIR)/fiche-$$l.html" || { echo "Missing $(SHEET_DIR)/fiche-$$l.html"; exit 1; }; \
+	done
+	@if [ -z "$$DOLISTORE_LOGIN" ] || [ -z "$$DOLISTORE_PASSWORD" ]; then \
+		echo "Set DOLISTORE_LOGIN and DOLISTORE_PASSWORD in the environment first."; \
+		exit 1; \
+	fi
+	@echo "Archive : $(ZIPFILE)  ($(VERSION))"
+	@echo ''
+
+# Everything is checked before anything leaves the machine: the tag must point
+# at what was tested, and an existing tag would make the push a silent no-op.
+publish-check:
+	@if [ -n "$$(git status --porcelain --untracked-files=no)" ]; then \
+		echo "ERROR: the working tree is not clean, commit before releasing."; \
+		git status --short --untracked-files=no; \
+		exit 1; \
+	fi
+	@if git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null; then \
+		echo "ERROR: tag v$(VERSION) already exists, bump the version in the descriptor."; \
+		exit 1; \
+	fi
+	@grep -qE "^## +$(subst .,\.,$(VERSION))( |$$)" ChangeLog.md \
+		|| { echo "ERROR: ChangeLog.md has no '## $(VERSION)' section."; exit 1; }
+	@test -f "docs/users/nouveautes-$(subst .,-,$(VERSION)).md" \
+		|| { echo "ERROR: docs/users/nouveautes-$(subst .,-,$(VERSION)).md is missing (MODULE.md point 24)."; exit 1; }
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) test
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) phpstan
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) annonce-check
+
+# Everything a release needs except the store upload, which is supervised and
+# has its own target. The DoliNews announcement is submitted by the CI job of
+# the tag pipeline (dolibarr-dolinews.yml), not from here: submitting it twice
+# would queue it twice. The mirror and the demo drop never break the release.
+publish: publish-check
+	@echo '--- Building the archive ---'
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) zip
+	@echo ''
+	@echo '--- Tagging v$(VERSION) ---'
+	git tag -a v$(VERSION) -m "Release $(VERSION)"
+	git push origin v$(VERSION)
+	@echo ''
+	@echo '--- Deploying the user documentation ---'
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) deploy-doc
+	@echo ''
+	@echo '--- Mirroring on NextCloud ---'
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) nextcloud \
+		|| echo 'WARNING: the release was NOT mirrored on NextCloud. The release itself is done; run "make nextcloud" once the cause above is fixed.'
+	@echo ''
+	@echo '--- Dropping the archive in the dolitest.fr support box ---'
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) dolitest \
+		|| echo 'WARNING: the archive was NOT dropped for the demo. The release itself is done; run "make dolitest" once the cause above is fixed.'
+	@echo ''
+	@echo '--- Next, by hand ---'
+	@echo 'The DoliNews announcement is submitted by the "annonce" job of the v$(VERSION) tag pipeline: check it ran.'
+	@echo 'Run "make dolistore" when you are ready to upload the archive.'
+	@echo 'It is deliberately NOT chained here: shipping to the store is supervised.'
 
 apidoc:
 	# apidoc -i api/ -o ./documentation -c api/apidoc.json -f ".*.php"
