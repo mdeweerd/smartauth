@@ -146,7 +146,9 @@ test:lint:
     - php-82
   stage: test
   script:
-    - find api/ class/ dolMapping/ -name "*.php" -exec php -l {} \;
+    # Every PHP file of the module. xargs exits non-zero when one php -l
+    # fails (find -exec ... \; always exits 0).
+    - find . \( -path ./vendor -o -path ./node_modules -o -path ./.git \) -prune -o -name "*.php" -print0 | xargs -0 -n 50 php -l > /dev/null
   allow_failure: false
 
 # =============================================================================

@@ -14,14 +14,8 @@
         <testsuite name="unit">
             <directory>test/phpunit/unit</directory>
         </testsuite>
-        <!-- Integration tests have their own config: phpunit-integration.xml -->
-        <!-- <testsuite name="integration">
-            <directory phpVersion="8.0" phpVersionOperator=">=">test/phpunit/integration</directory>
-        </testsuite> -->
-        <!-- Selenium tests excluded: requires selenium server + browser driver -->
-        <!-- <testsuite name="functional">
-            <directory>test/phpunit/functionnal</directory>
-        </testsuite> -->
+        <!-- Integration (real Dolibarr on SQLite) and HTTP tests have their own
+             configs: phpunit-integration-dolibarr.xml, phpunit-http.xml. -->
     </testsuites>
 
     <!-- Coverage is OFF here on purpose: a <coverage> block scans every included
