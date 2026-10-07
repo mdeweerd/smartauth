@@ -222,7 +222,7 @@ class AccountController
         $csrf = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
 
         if (!$this->validCsrf($csrf)) {
-            $this->setFlash('error', 'Session expiree. Veuillez recharger la page.');
+            $this->setFlash('error', 'Session expirée. Veuillez recharger la page.');
             $this->redirectToSelf();
             return;
         }

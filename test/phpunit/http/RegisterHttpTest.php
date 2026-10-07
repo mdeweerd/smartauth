@@ -112,7 +112,7 @@ class RegisterHttpTest extends HttpTestCase
         ]);
 
         $this->assertStatusCode(200, $response);
-        $this->assertBodyContains('Session expiree', $response);
+        $this->assertBodyContains('Session expirée', $response);
         // Should NOT redirect to /register/sent equivalent (i.e. NOT show
         // the "verify your inbox" success page).
         $this->assertStringNotContainsString('Verifiez votre boite mail', $response['body']);

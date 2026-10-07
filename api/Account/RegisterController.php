@@ -327,7 +327,7 @@ class RegisterController
 
         $errors = [];
         if (!$this->validCsrf($csrf)) {
-            $errors['_global'] = 'Session expiree. Veuillez recharger la page et reessayer.';
+            $errors['_global'] = 'Session expirée. Veuillez recharger la page et reessayer.';
         }
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = 'Adresse e-mail invalide.';
