@@ -282,4 +282,20 @@ class UserTabHttpTest extends DolibarrPageTestCase
             . " INNER JOIN llx_smartauth_auth as a ON a.fk_device_id = d.rowid WHERE a.rowid = " . $tokenId)->fetchColumn();
         $this->assertSame('Renamed laptop', $label, 'Renaming from the token list must rename its device');
     }
+
+    /**
+     * The device label is written by the mobile client and parsed for a
+     * model name: what comes out of it must be escaped like any other value.
+     */
+    public function testDeviceInformationIsEscaped(): void
+    {
+        $tokenId = self::seedToken(self::ADMIN_ID);
+        self::pdo()->exec("UPDATE llx_smartauth_devices SET label = 'Android (Q<b>XSSPROBE</b>)'"
+            . " WHERE rowid = (SELECT fk_device_id FROM llx_smartauth_auth WHERE rowid = " . $tokenId . ")");
+
+        $body = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID)['body'];
+
+        $this->assertStringContainsString('XSSPROBE', $body, 'The device must be listed');
+        $this->assertStringNotContainsString('<b>XSSPROBE</b>', $body, 'A device label reaches the page unescaped');
+    }
 }

@@ -1154,22 +1154,23 @@ if ($object->id) {
 				// Special handling for specific fields
 				if ($key == 'rowid') {
 					print '<td class="' . $cssforfield . '">';
-					print $deviceInfo['icon'] . ' ';
+					print dol_escape_htmltag($deviceInfo['icon']) . ' ';
 					print '<strong>#' . $object->id . '</strong><br>';
 					if ($deviceLabel) {
 						print '<span style="color: #6366f1; font-weight: bold;">📝 ' . dol_escape_htmltag($deviceLabel) . '</span><br>';
 					}
-					print '<small style="color: #6b7280;">' . $deviceInfo['name'];
+					// Parsed from the device label, which the mobile client writes.
+					print '<small style="color: #6b7280;">' . dol_escape_htmltag($deviceInfo['name']);
 					if ($deviceInfo['os']) {
-						print ' (' . $deviceInfo['os'] . ')';
+						print ' (' . dol_escape_htmltag($deviceInfo['os']) . ')';
 					}
 					print '</small>';
 					print '</td>';
 				} elseif ($key == 'ip') {
 					print '<td class="' . $cssforfield . '">';
 					print $countryInfo['flag'] . ' ';
-					print '<code style="background: #f3f4f6; padding: 2px 6px; border-radius: 3px;">' . $obj->ip . '</code><br>';
-					print '<small style="color: #6b7280;">' . $countryInfo['name'] . '</small>';
+					print '<code style="background: #f3f4f6; padding: 2px 6px; border-radius: 3px;">' . dol_escape_htmltag($obj->ip) . '</code><br>';
+					print '<small style="color: #6b7280;">' . dol_escape_htmltag($countryInfo['name']) . '</small>';
 					print '</td>';
 				} elseif ($key == 'token_type') {
 					print '<td class="center ' . $cssforfield . '">';
@@ -1235,7 +1236,8 @@ if ($object->id) {
 		print '<td class="nowrap center">';
 
 		// Rename button
-		print '<a class="editfielda marginleftonly" href="#" onclick="renameDevice(' . $object->id . ', \'' . dol_escape_js($deviceLabel ? $deviceLabel : $deviceInfo['name']) . '\'); return false;" title="' . $langs->trans("RenameDevice") . '">';
+		// JS string inside an HTML attribute: escape for JS, then for the attribute.
+		print '<a class="editfielda marginleftonly" href="#" onclick="renameDevice(' . ((int) $object->id) . ', \'' . dol_escape_htmltag(dol_escape_js($deviceLabel ? $deviceLabel : $deviceInfo['name'])) . '\'); return false;" title="' . dol_escape_htmltag($langs->trans("RenameDevice")) . '">';
 		print img_edit();
 		print '</a> ';
 
