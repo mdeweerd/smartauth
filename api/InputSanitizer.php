@@ -123,51 +123,6 @@ class InputSanitizer
 	const TYPE_RAW = 'raw'; // No sanitization (use with caution)
 
 	/**
-	 * Sanitize all data according to a schema
-	 *
-	 * Schema format:
-	 * [
-	 *     'fieldname' => ['type' => 'string', 'maxLen' => 100, 'required' => true],
-	 *     'email' => ['type' => 'email'],
-	 *     'count' => ['type' => 'int', 'min' => 0, 'max' => 1000],
-	 * ]
-	 *
-	 * @param array $data   Raw input data
-	 * @param array $schema Validation schema
-	 *
-	 * @return array Sanitized data
-	 * @throws \InvalidArgumentException If required field is missing or validation fails
-	 */
-	public static function sanitize(array $data, array $schema): array
-	{
-		$sanitized = [];
-
-		foreach ($schema as $field => $rules) {
-			$type = $rules['type'] ?? self::TYPE_STRING;
-			$required = $rules['required'] ?? false;
-			$default = $rules['default'] ?? null;
-
-			// Check if field exists
-			if (!array_key_exists($field, $data)) {
-				if ($required) {
-					throw new \InvalidArgumentException("Missing required field: $field");
-				}
-				if ($default !== null) {
-					$sanitized[$field] = $default;
-				}
-				continue;
-			}
-
-			$value = $data[$field];
-
-			// Apply type-specific sanitization
-			$sanitized[$field] = self::sanitizeByType($value, $type, $rules, $field);
-		}
-
-		return $sanitized;
-	}
-
-	/**
 	 * Sanitize all fields with default string sanitization
 	 * Used when no schema is provided
 	 *

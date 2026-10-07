@@ -585,29 +585,4 @@ class SecurityAdvancedTest extends DolibarrRealTestCase
         $this->assertTrue($result['allowed'], "ip2 should still be allowed");
     }
 
-    /**
-     * Test extractJtiFromToken with various token formats
-     */
-    public function testExtractJtiFromToken(): void
-    {
-        $extractJti = $this->getPrivateMethod('_extractJtiFromToken');
-
-        // Test with empty/invalid tokens
-        $this->assertNull($extractJti->invoke($this->authController, ''));
-        $this->assertNull($extractJti->invoke($this->authController, 'invalid'));
-        $this->assertNull($extractJti->invoke($this->authController, 'no-pipe-here'));
-
-        // Test with malformed JWT
-        $this->assertNull($extractJti->invoke($this->authController, '123|not.a.valid'));
-        $this->assertNull($extractJti->invoke($this->authController, '123|only.two'));
-
-        // Create a mock JWT payload with jti
-        $jti = bin2hex(random_bytes(16));
-        $payload = json_encode(['jti' => $jti, 'exp' => time() + 3600]);
-        $mockJwt = 'header.' . base64_encode($payload) . '.signature';
-        $mockToken = '123|' . $mockJwt;
-
-        $extractedJti = $extractJti->invoke($this->authController, $mockToken);
-        $this->assertEquals($jti, $extractedJti, "Should extract jti from valid token structure");
-    }
 }

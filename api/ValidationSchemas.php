@@ -40,27 +40,6 @@ class ValidationSchemas
 	}
 
 	/**
-	 * Get validation schema for a specific module and endpoint
-	 *
-	 * @param string $module   Module identifier (e.g., 'interventions', 'smartauth')
-	 * @param string $endpoint Endpoint identifier (e.g., 'POST:/interventions')
-	 *
-	 * @return array|null Validation schema or null if not found
-	 */
-	public static function getSchemaForModule(string $module, string $endpoint): ?array
-	{
-		// SmartAuth internal schemas
-		if ($module === 'smartauth') {
-			return self::getSchema($endpoint);
-		}
-
-		// External module schemas
-		$externalSchemas = self::loadExternalSchemas();
-
-		return $externalSchemas[$module][$endpoint] ?? null;
-	}
-
-	/**
 	 * Load validation schemas from external modules via hook
 	 *
 	 * External modules can register their schemas by implementing

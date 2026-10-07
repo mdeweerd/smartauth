@@ -279,14 +279,6 @@ class AuthControllerTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test newThirdpartKey method exists
-     */
-    public function testNewThirdpartKeyMethodExists(): void
-    {
-        $this->assertTrue(method_exists($this->controller, 'newThirdpartKey'));
-    }
-
-    /**
      * Test refresh without token returns error
      */
     public function testRefreshWithoutTokenReturnsError(): void
@@ -540,27 +532,6 @@ class AuthControllerTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test UUID validation patterns
-     */
-    public function testUuidValidationPatterns(): void
-    {
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_validateUUID');
-        $method->setAccessible(true);
-
-        // Valid UUID format
-        $this->assertTrue($method->invoke($this->controller, '550e8400-e29b-41d4-a716-446655440000'));
-
-        // Valid SHA256 format
-        $this->assertTrue($method->invoke($this->controller, 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'));
-
-        // Invalid formats
-        $this->assertFalse($method->invoke($this->controller, 'invalid'));
-        $this->assertFalse($method->invoke($this->controller, '12345'));
-        $this->assertFalse($method->invoke($this->controller, ''));
-    }
-
-    /**
      * Test getSalt2 with device UUID
      */
     public function testGetSalt2WithDeviceUuid(): void
@@ -599,46 +570,6 @@ class AuthControllerTest extends DolibarrRealTestCase
 
         unset($_SERVER['HTTP_USER_AGENT']);
         unset($_SERVER['HTTP_X_DEVICEID']);
-    }
-
-    /**
-     * Test _FetchUserWithRights with default user
-     */
-    public function testFetchUserWithRights(): void
-    {
-        global $conf;
-
-        // Set default user ID for SmartAuth
-        $conf->global->SMARTAUTH_DEFAULT_USER = 1;
-
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_FetchUserWithRights');
-        $method->setAccessible(true);
-
-        $user = $method->invoke($this->controller, null);
-
-        $this->assertInstanceOf(\User::class, $user);
-        $this->assertEquals(1, $user->id);
-    }
-
-    /**
-     * Test _FetchUserWithRights with provided user
-     */
-    public function testFetchUserWithRightsWithProvidedUser(): void
-    {
-        global $db;
-
-        $user = new \User($db);
-        $user->fetch(1);
-
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_FetchUserWithRights');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->controller, $user);
-
-        $this->assertInstanceOf(\User::class, $result);
-        $this->assertEquals($user->id, $result->id);
     }
 
     /**
@@ -2229,32 +2160,6 @@ class AuthControllerTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test validate UUID format
-     */
-    public function testValidateUUIDFormatWithDifferentFormats(): void
-    {
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_validateUUID');
-        $method->setAccessible(true);
-
-        // Valid UUID v4
-        $this->assertTrue($method->invoke($this->controller, '123e4567-e89b-12d3-a456-426614174000'));
-
-        // Valid SHA256
-        $validSha256 = hash('sha256', 'test-device-uuid');
-        $this->assertTrue($method->invoke($this->controller, $validSha256));
-
-        // Invalid - too short
-        $this->assertFalse($method->invoke($this->controller, 'short'));
-
-        // Invalid - wrong format
-        $this->assertFalse($method->invoke($this->controller, '123-456-789'));
-
-        // Invalid - empty
-        $this->assertFalse($method->invoke($this->controller, ''));
-    }
-
-    /**
      * Test get device by UUID
      */
     public function testGetDeviceByUUID(): void
@@ -2662,66 +2567,6 @@ class AuthControllerTest extends DolibarrRealTestCase
         $this->assertArrayHasKey('message', $result[0]);
 
         unset($_SERVER['HTTP_AUTHORIZATION']);
-        unset($_SERVER['HTTP_X_DEVICEID']);
-    }
-
-    /**
-     * Test newThirdpartKey creates tokens for societe
-     */
-    public function testNewThirdpartKeyCreatesTokens(): void
-    {
-        global $conf, $smartAuthAppID;
-        $conf->global->SMARTAUTH_DEFAULT_USER = 1;
-        $smartAuthAppID = 1;
-
-        $societe = $this->createTestSociete([
-            'name' => 'Test Company ' . uniqid(),
-            'email' => 'company_' . uniqid() . '@example.com'
-        ]);
-
-        $_SERVER['HTTP_X_DEVICEID'] = $this->generateUUID();
-
-        $result = $this->controller->newThirdpartKey($societe->id, $societe->email, 1);
-
-        $this->assertIsArray($result);
-        $this->assertArrayHasKey('access_token', $result);
-        $this->assertArrayHasKey('refresh_token', $result);
-        $this->assertStringContainsString('|', $result['access_token']);
-        $this->assertStringContainsString('|', $result['refresh_token']);
-
-        // Verify tokens exist in database
-        $this->assertGreaterThan(0, $this->getTableCount('smartauth_auth', [
-            'auth_element' => 'societe_account',
-            'fk_authid' => $societe->id
-        ]));
-
-        unset($_SERVER['HTTP_X_DEVICEID']);
-    }
-
-    /**
-     * Test newThirdpartKey revokes old tokens
-     */
-    public function testNewThirdpartKeyRevokesOldTokens(): void
-    {
-        global $conf, $smartAuthAppID;
-        $conf->global->SMARTAUTH_DEFAULT_USER = 1;
-        $smartAuthAppID = 1;
-
-        $societe = $this->createTestSociete([
-            'name' => 'Test Company Revoke ' . uniqid(),
-            'email' => 'revoke_' . uniqid() . '@example.com'
-        ]);
-
-        $_SERVER['HTTP_X_DEVICEID'] = $this->generateUUID();
-
-        // Create first token
-        $result1 = $this->controller->newThirdpartKey($societe->id, $societe->email, 1);
-
-        // Create second token (should revoke first)
-        $result2 = $this->controller->newThirdpartKey($societe->id, $societe->email, 1);
-
-        $this->assertNotEquals($result1['access_token'], $result2['access_token']);
-
         unset($_SERVER['HTTP_X_DEVICEID']);
     }
 
@@ -3314,90 +3159,6 @@ class AuthControllerTest extends DolibarrRealTestCase
 
         $result = $method->invoke($this->controller, $jti, $tokenId);
         $this->assertTrue($result);
-    }
-
-    /**
-     * Test _extractJtiFromToken with empty token
-     */
-    public function testExtractJtiFromTokenWithEmptyToken(): void
-    {
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_extractJtiFromToken');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->controller, '');
-        $this->assertNull($result);
-
-        $result = $method->invoke($this->controller, null);
-        $this->assertNull($result);
-    }
-
-    /**
-     * Test _extractJtiFromToken with token without pipe
-     */
-    public function testExtractJtiFromTokenWithoutPipe(): void
-    {
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_extractJtiFromToken');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->controller, 'invalidtoken');
-        $this->assertNull($result);
-    }
-
-    /**
-     * Test _extractJtiFromToken with invalid JWT format
-     */
-    public function testExtractJtiFromTokenWithInvalidJwt(): void
-    {
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_extractJtiFromToken');
-        $method->setAccessible(true);
-
-        // Only 2 parts instead of 3
-        $result = $method->invoke($this->controller, '123|header.payload');
-        $this->assertNull($result);
-
-        // Only 1 part
-        $result = $method->invoke($this->controller, '123|notajwt');
-        $this->assertNull($result);
-    }
-
-    /**
-     * Test _extractJtiFromToken with valid JWT containing JTI
-     */
-    public function testExtractJtiFromTokenWithValidJwt(): void
-    {
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_extractJtiFromToken');
-        $method->setAccessible(true);
-
-        $jti = bin2hex(random_bytes(16));
-        $payload = ['jti' => $jti, 'sub' => 'user123'];
-        $payloadBase64 = rtrim(strtr(base64_encode(json_encode($payload)), '+/', '-_'), '=');
-
-        $fakeToken = '123|header.' . $payloadBase64 . '.signature';
-
-        $result = $method->invoke($this->controller, $fakeToken);
-        $this->assertEquals($jti, $result);
-    }
-
-    /**
-     * Test _extractJtiFromToken with JWT missing JTI claim
-     */
-    public function testExtractJtiFromTokenWithoutJtiClaim(): void
-    {
-        $reflection = new \ReflectionClass($this->controller);
-        $method = $reflection->getMethod('_extractJtiFromToken');
-        $method->setAccessible(true);
-
-        $payload = ['sub' => 'user123', 'exp' => time() + 3600];
-        $payloadBase64 = rtrim(strtr(base64_encode(json_encode($payload)), '+/', '-_'), '=');
-
-        $fakeToken = '123|header.' . $payloadBase64 . '.signature';
-
-        $result = $method->invoke($this->controller, $fakeToken);
-        $this->assertNull($result);
     }
 
     /**

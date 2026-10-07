@@ -1081,50 +1081,6 @@ class AuthController
 	}
 
 
-	/**
-	 * create a new salt stored into database and a key for thirdpart account
-	 *
-	 * @param   int  $socid     dolibarr Societe id
-	 * @param   string  $socmail Societe email address
-	 * @param   int  $entity     dolibarr entity
-	 *
-	 * @return  [type]           [return description]
-	 */
-	public function newThirdpartKey($socid, $socmail, $entity = 1)
-	{
-		global $db, $smartAuthAppID;
-		dol_syslog("[SmartAuth] AuthController::_newThirdpartKey");
-
-		//remove all other token for that user and that app ?
-		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth";
-		$sql .= " SET status = " . self::STATUS_LOGOUT;
-		$sql .= ", salt = 'xxxxxxxxxx' ";
-		$sql .= " WHERE appuid=" . (int) $smartAuthAppID;
-		$sql .= " AND fk_authid=" . (int) $socid;
-		$sql .= " AND auth_element='societe_account'";
-		$sql .= " AND entity=" . (int) $entity;
-		$resql = $db->query($sql);
-
-		$useractions = $this->_FetchUserWithRights();
-
-		$family_id = $this->_createTokenFamily($useractions->id);
-
-		$device_id = $this->_createDeviceIdIfNeeded($useractions->id);
-
-		$new_tokens = $this->_generateTokenPair(
-			'societe_account',
-			$socid,
-			$useractions->id,
-			$socmail,
-			$entity,
-			$family_id,
-			$device_id
-		);
-
-		dol_syslog("[SmartAuth] AuthController::_newThirdpartKey return");
-		return $new_tokens;
-	}
-
 	private static function _getAuthorizationHeader()
 	{
 		$headers = null;
@@ -1295,29 +1251,6 @@ class AuthController
 	}
 
 	/**
-	 * fetch a dolibarr user and load its rights
-	 *
-	 * @param   \User|null  $u  current dolibarr user, a fresh one when null
-	 *
-	 * @return  \User           dolibarr user
-	 */
-	private function _FetchUserWithRights($u = null)
-	{
-		global $db;
-		if (empty($u)) {
-			$u = new \User($db);
-			$res = $u->fetch(getDolGlobalString('SMARTAUTH_DEFAULT_USER'));
-			if ($res <= 0) {
-				dol_syslog('[SmartAuth] opb: error fetching user id #' . getDolGlobalString('SMARTAUTH_DEFAULT_USER'), LOG_ERR);
-				//exit ? force stop / exception
-				exit(1);
-			}
-		}
-		$u->getrights();
-		return $u;
-	}
-
-	/**
 	 * Return a valid bcrypt hash to be used as a dummy target for
 	 * password_verify() on the auth-failure path.
 	 *
@@ -1393,27 +1326,6 @@ class AuthController
 			SmartAuthLogger::debug("smartauth : using deviceid from function arg (hash format) for salt2");
 			return substr(hash('sha256', $device_uuid), 0, 16);
 		}
-	}
-
-	/**
-	 * Validate uuid format (UUID or SHA256 hash)
-	 *
-	 * @param string $uuid identifier
-	 * @return bool True if valid format
-	 */
-	private static function _validateUUID($uuid)
-	{
-		// Accept UUID format (36 chars with dashes)
-		if (preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i', $uuid)) {
-			return true;
-		}
-
-		// Accept SHA256 hash format (64 hex chars)
-		if (preg_match('/^[a-f0-9]{64}$/i', $uuid)) {
-			return true;
-		}
-
-		return false;
 	}
 
 	/**
@@ -2041,40 +1953,6 @@ class AuthController
 
 		dol_syslog("[SmartAuth] _markJtiAsUsed success for jti=" . substr($jti, 0, 8) . "...");
 		return true;
-	}
-
-	/**
-	 * Extract jti from a token without signature verification.
-	 *
-	 * Low-level utility for diagnostics and unit tests. MUST NOT be used
-	 * to drive security decisions: a non-signed payload is attacker
-	 * controlled. For replay detection during refresh(), read the jti
-	 * from the object returned by _decodeJWT() instead.
-	 *
-	 * @param string $token The full token in format "token_id|jwt"
-	 * @return string|null The jti if found, null otherwise
-	 */
-	private function _extractJtiFromToken($token)
-	{
-		if (empty($token) || strpos($token, '|') === false) {
-			return null;
-		}
-
-		$jwt = substr($token, strpos($token, '|') + 1);
-		$parts = explode('.', $jwt);
-
-		if (count($parts) !== 3) {
-			return null;
-		}
-
-		// Decode payload (middle part) without signature verification
-		$payload = json_decode(base64_decode(strtr($parts[1], '-_', '+/')), true);
-
-		if (!$payload || !isset($payload['jti'])) {
-			return null;
-		}
-
-		return $payload['jti'];
 	}
 
 	/**

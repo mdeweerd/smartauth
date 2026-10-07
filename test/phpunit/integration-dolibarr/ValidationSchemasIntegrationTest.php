@@ -135,25 +135,6 @@ class ValidationSchemasIntegrationTest extends DolibarrRealTestCase
     }
 
     // =========================================================================
-    // getSchemaForModule() tests
-    // =========================================================================
-
-    public function testGetSchemaForModuleReturnsSmartauthSchemas(): void
-    {
-        $schema = ValidationSchemas::getSchemaForModule('smartauth', 'login');
-
-        $this->assertIsArray($schema);
-        $this->assertArrayHasKey('password', $schema);
-    }
-
-    public function testGetSchemaForModuleReturnsNullForUnknownModule(): void
-    {
-        $schema = ValidationSchemas::getSchemaForModule('unknownmodule', 'someendpoint');
-
-        $this->assertNull($schema);
-    }
-
-    // =========================================================================
     // getAllSchemas() tests
     // =========================================================================
 

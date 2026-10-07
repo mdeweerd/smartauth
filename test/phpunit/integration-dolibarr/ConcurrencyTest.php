@@ -20,14 +20,12 @@ namespace SmartAuth\Tests\IntegrationDolibarr;
 
 require_once __DIR__ . '/../../../api/AuthController.php';
 require_once __DIR__ . '/../../../api/RateLimiter.php';
-require_once __DIR__ . '/../../../api/AdvancedRateLimiter.php';
 require_once __DIR__ . '/../../../api/SmartTokenConfig.php';
 require_once __DIR__ . '/../../../class/smartauth.class.php';
 require_once __DIR__ . '/../../../class/smartauthdevices.class.php';
 
 use SmartAuth\Api\AuthController;
 use SmartAuth\Api\RateLimiter;
-use SmartAuth\Api\AdvancedRateLimiter;
 use SmartAuth\Api\SmartTokenConfig;
 use SmartAuth;
 use SmartAuthDevices;
@@ -51,8 +49,6 @@ class ConcurrencyTest extends DolibarrRealTestCase
     /** @var RateLimiter */
     private $rateLimiter;
 
-    /** @var AdvancedRateLimiter */
-    private $advancedRateLimiter;
 
     /** @var ReflectionClass */
     private $authControllerReflection;
@@ -72,7 +68,6 @@ class ConcurrencyTest extends DolibarrRealTestCase
 
         $this->authController = new AuthController();
         $this->rateLimiter = new RateLimiter($this->db);
-        $this->advancedRateLimiter = new AdvancedRateLimiter($this->db);
         $this->authControllerReflection = new ReflectionClass(AuthController::class);
 
         // Create jti_used table if not exists (for replay attack tests)
@@ -627,41 +622,6 @@ class ConcurrencyTest extends DolibarrRealTestCase
             $result = $this->rateLimiter->checkLimit($identifier, $action, $maxAttempts, $windowSeconds);
             $this->assertFalse($result['allowed'], "Should remain blocked");
         }
-    }
-
-    /**
-     * Test progressive rate limiter thresholds
-     *
-     * Verifies the AdvancedRateLimiter correctly applies
-     * progressive delays based on failure count.
-     */
-    public function testProgressiveRateLimiterThresholds(): void
-    {
-        $identifier = 'progressive_test_' . uniqid();
-        $action = 'login_progressive';
-
-        // Test 1-3 failures: no delay
-        for ($i = 0; $i < 3; $i++) {
-            $this->advancedRateLimiter->recordAttempt($identifier, $action, false);
-        }
-        $result = $this->advancedRateLimiter->checkLimitProgressive($identifier, $action);
-        $this->assertTrue($result['allowed'], "Should be allowed with 3 failures");
-
-        // Test 4-5 failures: should have delay
-        $this->advancedRateLimiter->recordAttempt($identifier, $action, false);
-        $result = $this->advancedRateLimiter->checkLimitProgressive($identifier, $action);
-        // May or may not be blocked depending on timing
-        $this->assertArrayHasKey('failures', $result);
-        $this->assertEquals(4, $result['failures'], "Should track 4 failures");
-
-        // Reset and test higher threshold
-        $identifier2 = 'progressive_test_high_' . uniqid();
-        for ($i = 0; $i < 11; $i++) {
-            $this->advancedRateLimiter->recordAttempt($identifier2, $action, false);
-        }
-        $result = $this->advancedRateLimiter->checkLimitProgressive($identifier2, $action);
-        $this->assertFalse($result['allowed'], "Should be blocked with 11 failures");
-        $this->assertEquals(11, $result['failures'], "Should track 11 failures");
     }
 
     /**

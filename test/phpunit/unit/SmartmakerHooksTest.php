@@ -128,56 +128,6 @@ class SmartmakerHooksTest extends TestCase
     }
 
     /**
-     * Test getSchemaForModule returns smartauth schema for 'smartauth' module
-     */
-    public function testGetSchemaForModuleSmartauth(): void
-    {
-        $schema = ValidationSchemas::getSchemaForModule('smartauth', 'login');
-
-        $this->assertIsArray($schema);
-        $this->assertArrayHasKey('password', $schema);
-    }
-
-    /**
-     * Test getSchemaForModule returns external schema for other modules
-     */
-    public function testGetSchemaForModuleExternal(): void
-    {
-        global $hookmanager;
-
-        $hookmanager = $this->createMockHookManager(function ($hook, $params, &$object, $action) {
-            if ($hook === 'smartmaker_addValidationSchemas') {
-                $object['interventions'] = [
-                    'POST:/interventions' => [
-                        'client_id' => ['type' => 'int', 'required' => true],
-                        'date' => ['type' => 'string', 'required' => true],
-                    ]
-                ];
-            }
-            return 0;
-        });
-
-        $schema = ValidationSchemas::getSchemaForModule('interventions', 'POST:/interventions');
-
-        $this->assertIsArray($schema);
-        $this->assertArrayHasKey('client_id', $schema);
-        $this->assertArrayHasKey('date', $schema);
-    }
-
-    /**
-     * Test getSchemaForModule returns null for non-existent module
-     */
-    public function testGetSchemaForModuleReturnsNullForUnknown(): void
-    {
-        global $hookmanager;
-        $hookmanager = null;
-
-        $schema = ValidationSchemas::getSchemaForModule('nonexistent', 'POST:/test');
-
-        $this->assertNull($schema);
-    }
-
-    /**
      * Test getAllSchemas without external includes only internal schemas
      */
     public function testGetAllSchemasWithoutExternal(): void
@@ -318,7 +268,7 @@ class SmartmakerHooksTest extends TestCase
             'phone' => ['type' => 'phone_fr', 'required' => false]
         ];
 
-        $result = InputSanitizer::sanitize($data, $schema);
+        $result = self::sanitizeFields($data, $schema);
 
         $this->assertEquals('0612345678', $result['phone']);
     }
@@ -348,7 +298,7 @@ class SmartmakerHooksTest extends TestCase
             'phone' => ['type' => 'phone_fr', 'required' => false]
         ];
 
-        $result = InputSanitizer::sanitize($data, $schema);
+        $result = self::sanitizeFields($data, $schema);
 
         $this->assertNull($result['phone']);
     }
@@ -384,7 +334,7 @@ class SmartmakerHooksTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid SIRET format for field: siret');
 
-        InputSanitizer::sanitize($data, $schema);
+        self::sanitizeFields($data, $schema);
     }
 
     /**
@@ -414,7 +364,7 @@ class SmartmakerHooksTest extends TestCase
             'custom_field' => ['type' => 'custom']
         ];
 
-        $result = InputSanitizer::sanitize($data, $schema);
+        $result = self::sanitizeFields($data, $schema);
 
         $this->assertEquals('test@example.com', $result['email']);
         $this->assertEquals(42, $result['count']);
@@ -457,5 +407,22 @@ class SmartmakerHooksTest extends TestCase
         };
 
         return $mock;
+    }
+
+    /**
+     * Sanitize each field of $data through InputSanitizer::sanitizeByType(),
+     * the path RouteController::sanitizeField() takes for a real request.
+     *
+     * @param array<string,mixed> $data
+     * @param array<string,array<string,mixed>> $schema
+     * @return array<string,mixed>
+     */
+    private static function sanitizeFields(array $data, array $schema): array
+    {
+        $out = array();
+        foreach ($schema as $field => $rules) {
+            $out[$field] = InputSanitizer::sanitizeByType($data[$field] ?? null, (string) ($rules['type'] ?? InputSanitizer::TYPE_STRING), $rules, $field);
+        }
+        return $out;
     }
 }

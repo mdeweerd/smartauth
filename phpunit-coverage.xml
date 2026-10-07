@@ -41,7 +41,6 @@
         </include>
         <exclude>
             <file>api/tools.php</file>
-            <file>api/RedisRateLimiter.php</file>
             <file>api/LocalRoutes.php</file>
             <!-- Difficult to test in isolation (file uploads, redirects) -->
             <file>api/SmartFileController.php</file>

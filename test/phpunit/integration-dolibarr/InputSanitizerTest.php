@@ -277,68 +277,6 @@ class InputSanitizerTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test sanitize with schema
-     */
-    public function testSanitizeWithSchema(): void
-    {
-        $data = [
-            'name' => '  John  ',
-            'email' => 'JOHN@EXAMPLE.COM',
-            'age' => '25',
-            'active' => 'true'
-        ];
-
-        $schema = [
-            'name' => ['type' => InputSanitizer::TYPE_STRING],
-            'email' => ['type' => InputSanitizer::TYPE_EMAIL],
-            'age' => ['type' => InputSanitizer::TYPE_INT, 'min' => 0, 'max' => 150],
-            'active' => ['type' => InputSanitizer::TYPE_BOOL]
-        ];
-
-        $result = InputSanitizer::sanitize($data, $schema);
-
-        $this->assertEquals('John', $result['name']);
-        $this->assertEquals('john@example.com', $result['email']);
-        $this->assertSame(25, $result['age']);
-        $this->assertTrue($result['active']);
-    }
-
-    /**
-     * Test sanitize throws exception for missing required field
-     */
-    public function testSanitizeThrowsForMissingRequired(): void
-    {
-        $data = ['name' => 'John'];
-
-        $schema = [
-            'name' => ['type' => InputSanitizer::TYPE_STRING],
-            'email' => ['type' => InputSanitizer::TYPE_EMAIL, 'required' => true]
-        ];
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Missing required field: email');
-
-        InputSanitizer::sanitize($data, $schema);
-    }
-
-    /**
-     * Test sanitize uses default value when field missing
-     */
-    public function testSanitizeUsesDefaultValue(): void
-    {
-        $data = ['name' => 'John'];
-
-        $schema = [
-            'name' => ['type' => InputSanitizer::TYPE_STRING],
-            'status' => ['type' => InputSanitizer::TYPE_STRING, 'default' => 'active']
-        ];
-
-        $result = InputSanitizer::sanitize($data, $schema);
-
-        $this->assertEquals('active', $result['status']);
-    }
-
-    /**
      * Test sanitizeAll with mixed data
      */
     public function testSanitizeAllMixedData(): void
@@ -416,41 +354,6 @@ class InputSanitizerTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test sanitize with int min/max constraints
-     */
-    public function testSanitizeIntWithMinMax(): void
-    {
-        $schema = [
-            'value' => ['type' => InputSanitizer::TYPE_INT, 'min' => 10, 'max' => 100]
-        ];
-
-        $result = InputSanitizer::sanitize(['value' => 5], $schema);
-        $this->assertSame(10, $result['value']);
-
-        $result = InputSanitizer::sanitize(['value' => 150], $schema);
-        $this->assertSame(100, $result['value']);
-
-        $result = InputSanitizer::sanitize(['value' => 50], $schema);
-        $this->assertSame(50, $result['value']);
-    }
-
-    /**
-     * Test sanitize with float min/max constraints
-     */
-    public function testSanitizeFloatWithMinMax(): void
-    {
-        $schema = [
-            'value' => ['type' => InputSanitizer::TYPE_FLOAT, 'min' => 0.0, 'max' => 100.0]
-        ];
-
-        $result = InputSanitizer::sanitize(['value' => -5.5], $schema);
-        $this->assertSame(0.0, $result['value']);
-
-        $result = InputSanitizer::sanitize(['value' => 150.5], $schema);
-        $this->assertSame(100.0, $result['value']);
-    }
-
-    /**
      * Test clearCache
      */
     public function testClearCache(): void
@@ -473,51 +376,6 @@ class InputSanitizerTest extends DolibarrRealTestCase
     {
         $sanitizers = InputSanitizer::loadExternalSanitizers();
         $this->assertIsArray($sanitizers);
-    }
-
-    /**
-     * Test sanitize with UUID type throws on invalid required
-     */
-    public function testSanitizeUUIDThrowsOnInvalidRequired(): void
-    {
-        $schema = [
-            'device_id' => ['type' => InputSanitizer::TYPE_UUID, 'required' => true]
-        ];
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid UUID format');
-
-        InputSanitizer::sanitize(['device_id' => 'not-a-uuid'], $schema);
-    }
-
-    /**
-     * Test sanitize with email type throws on invalid required
-     */
-    public function testSanitizeEmailThrowsOnInvalidRequired(): void
-    {
-        $schema = [
-            'email' => ['type' => InputSanitizer::TYPE_EMAIL, 'required' => true]
-        ];
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid email format');
-
-        InputSanitizer::sanitize(['email' => 'not-an-email'], $schema);
-    }
-
-    /**
-     * Test sanitize with raw type passes through unchanged
-     */
-    public function testSanitizeRawTypePassesThrough(): void
-    {
-        $schema = [
-            'data' => ['type' => InputSanitizer::TYPE_RAW]
-        ];
-
-        $original = ['complex' => ['nested' => 'data'], 'html' => '<p>test</p>'];
-        $result = InputSanitizer::sanitize(['data' => $original], $schema);
-
-        $this->assertEquals($original, $result['data']);
     }
 
     /**

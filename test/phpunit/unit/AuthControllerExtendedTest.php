@@ -151,29 +151,6 @@ class AuthControllerExtendedTest extends TestCase
     }
 
     // =============================================
-    // Tests for _validateUUID method - extended
-    // =============================================
-
-    /**
-     * Test _validateUUID with various edge cases
-     */
-    public function testValidateUUIDEdgeCases(): void
-    {
-        $method = $this->getPrivateMethod('_validateUUID');
-
-        // Test null-like strings
-        $this->assertFalse($method->invoke(null, 'null'));
-        $this->assertFalse($method->invoke(null, 'undefined'));
-
-        // Test with special characters
-        $this->assertFalse($method->invoke(null, 'uuid-with-<script>'));
-        $this->assertFalse($method->invoke(null, '../../../etc/passwd'));
-
-        // Test valid but lowercase
-        $this->assertTrue($method->invoke(null, 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'));
-    }
-
-    // =============================================
     // Tests for get_client_ip - extended
     // =============================================
 

@@ -158,30 +158,6 @@ class SmartmakerHooksIntegrationTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test getSchemaForModule with 'smartauth' internal module
-     */
-    public function testGetSchemaForModuleWithSmartauth(): void
-    {
-        // Get login schema for smartauth module
-        $schema = ValidationSchemas::getSchemaForModule('smartauth', 'login');
-
-        $this->assertIsArray($schema);
-        $this->assertArrayHasKey('password', $schema);
-        $this->assertArrayHasKey('entity', $schema);
-    }
-
-    /**
-     * Test getSchemaForModule with external module
-     */
-    public function testGetSchemaForModuleWithExternalModule(): void
-    {
-        // In clean test environment, external module probably doesn't exist
-        $schema = ValidationSchemas::getSchemaForModule('nonexistent_module', 'POST:/test');
-
-        $this->assertNull($schema, 'Non-existent module schema should be null');
-    }
-
-    /**
      * Test getAllSchemas includes internal schemas
      */
     public function testGetAllSchemasIncludesInternalSchemas(): void
@@ -226,7 +202,7 @@ class SmartmakerHooksIntegrationTest extends DolibarrRealTestCase
             'entity' => '1'
         ];
 
-        $sanitized = InputSanitizer::sanitize($data, $schema);
+        $sanitized = self::sanitizeFields($data, $schema);
 
         // Email should be lowercase
         $this->assertEquals('test@example.com', $sanitized['username']);
@@ -259,7 +235,7 @@ class SmartmakerHooksIntegrationTest extends DolibarrRealTestCase
             'active' => 'true',
         ];
 
-        $result = InputSanitizer::sanitize($data, $schema);
+        $result = self::sanitizeFields($data, $schema);
 
         $this->assertEquals('user@domain.com', $result['email']);
         $this->assertEquals(42, $result['count']);
@@ -313,37 +289,6 @@ class SmartmakerHooksIntegrationTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test required field validation throws exception
-     */
-    public function testRequiredFieldValidation(): void
-    {
-        $schema = [
-            'required_field' => ['type' => InputSanitizer::TYPE_STRING, 'required' => true],
-        ];
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Missing required field: required_field');
-
-        InputSanitizer::sanitize([], $schema);
-    }
-
-    /**
-     * Test default values are applied
-     */
-    public function testDefaultValuesApplied(): void
-    {
-        $schema = [
-            'limit' => ['type' => InputSanitizer::TYPE_INT, 'default' => 50],
-            'offset' => ['type' => InputSanitizer::TYPE_INT, 'default' => 0],
-        ];
-
-        $result = InputSanitizer::sanitize([], $schema);
-
-        $this->assertEquals(50, $result['limit']);
-        $this->assertEquals(0, $result['offset']);
-    }
-
-    /**
      * Test min/max constraints on integers
      */
     public function testMinMaxConstraintsOnIntegers(): void
@@ -353,15 +298,15 @@ class SmartmakerHooksIntegrationTest extends DolibarrRealTestCase
         ];
 
         // Below min
-        $result1 = InputSanitizer::sanitize(['value' => 5], $schema);
+        $result1 = self::sanitizeFields(['value' => 5], $schema);
         $this->assertEquals(10, $result1['value']);
 
         // Above max
-        $result2 = InputSanitizer::sanitize(['value' => 150], $schema);
+        $result2 = self::sanitizeFields(['value' => 150], $schema);
         $this->assertEquals(100, $result2['value']);
 
         // Within range
-        $result3 = InputSanitizer::sanitize(['value' => 50], $schema);
+        $result3 = self::sanitizeFields(['value' => 50], $schema);
         $this->assertEquals(50, $result3['value']);
     }
 
@@ -379,7 +324,7 @@ class SmartmakerHooksIntegrationTest extends DolibarrRealTestCase
         ];
 
         $data = ['ids' => ['1', '2', '3', '4', '5', '6', '7']];
-        $result = InputSanitizer::sanitize($data, $schema);
+        $result = self::sanitizeFields($data, $schema);
 
         $this->assertCount(5, $result['ids'], 'Should be limited to maxItems');
         $this->assertEquals([1, 2, 3, 4, 5], $result['ids']);
@@ -401,5 +346,22 @@ class SmartmakerHooksIntegrationTest extends DolibarrRealTestCase
         // Invalid
         $invalid = InputSanitizer::sanitizeUUID('not-a-uuid');
         $this->assertNull($invalid);
+    }
+
+    /**
+     * Sanitize each field of $data through InputSanitizer::sanitizeByType(),
+     * the path RouteController::sanitizeField() takes for a real request.
+     *
+     * @param array<string,mixed> $data
+     * @param array<string,array<string,mixed>> $schema
+     * @return array<string,mixed>
+     */
+    private static function sanitizeFields(array $data, array $schema): array
+    {
+        $out = array();
+        foreach ($schema as $field => $rules) {
+            $out[$field] = InputSanitizer::sanitizeByType($data[$field] ?? null, (string) ($rules['type'] ?? InputSanitizer::TYPE_STRING), $rules, $field);
+        }
+        return $out;
     }
 }

@@ -42,61 +42,6 @@ class AuthControllerTest extends TestCase
     }
 
     /**
-     * Test _validateUUID accepts valid UUID format
-     */
-    public function testValidateUUIDAcceptsValidUUID(): void
-    {
-        $method = $this->getPrivateMethod('_validateUUID');
-
-        // Standard UUID v4 format
-        $this->assertTrue($method->invoke(null, '550e8400-e29b-41d4-a716-446655440000'));
-        $this->assertTrue($method->invoke(null, 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'));
-    }
-
-    /**
-     * Test _validateUUID accepts valid SHA256 hash format
-     */
-    public function testValidateUUIDAcceptsValidSHA256(): void
-    {
-        $method = $this->getPrivateMethod('_validateUUID');
-
-        // SHA256 hash (64 hex characters)
-        $hash = hash('sha256', 'test-device-id');
-        $this->assertTrue($method->invoke(null, $hash));
-        $this->assertTrue($method->invoke(null, 'a1b2c3d4e5f67890abcdef1234567890a1b2c3d4e5f67890abcdef1234567890'));
-    }
-
-    /**
-     * Test _validateUUID rejects invalid formats
-     */
-    public function testValidateUUIDRejectsInvalidFormats(): void
-    {
-        $method = $this->getPrivateMethod('_validateUUID');
-
-        // Too short
-        $this->assertFalse($method->invoke(null, 'abc123'));
-        // Invalid characters
-        $this->assertFalse($method->invoke(null, 'gggggggg-gggg-gggg-gggg-gggggggggggg'));
-        // Wrong format
-        $this->assertFalse($method->invoke(null, '550e8400e29b41d4a716446655440000')); // No dashes (32 chars, not 64)
-        // Empty
-        $this->assertFalse($method->invoke(null, ''));
-        // SQL injection attempt
-        $this->assertFalse($method->invoke(null, "'; DROP TABLE users; --"));
-    }
-
-    /**
-     * Test _validateUUID is case insensitive
-     */
-    public function testValidateUUIDIsCaseInsensitive(): void
-    {
-        $method = $this->getPrivateMethod('_validateUUID');
-
-        $this->assertTrue($method->invoke(null, '550E8400-E29B-41D4-A716-446655440000'));
-        $this->assertTrue($method->invoke(null, 'A1B2C3D4E5F67890ABCDEF1234567890A1B2C3D4E5F67890ABCDEF1234567890'));
-    }
-
-    /**
      * Test get_client_ip returns valid IP from REMOTE_ADDR
      */
     public function testGetClientIpFromRemoteAddr(): void
