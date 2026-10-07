@@ -483,12 +483,14 @@ class SmartAuthOAuthConsent extends CommonObject
         $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
         $sql .= " WHERE fk_user = " . ((int) $userId);
         $sql .= " AND revoked_at IS NULL";
+        $sql .= " AND entity IN (" . getEntity('smartauthoauthconsent') . ")";
 
         $resql = $db->query($sql);
         if ($resql) {
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthConsent: revocation by fk_user failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 
@@ -505,12 +507,14 @@ class SmartAuthOAuthConsent extends CommonObject
         $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
         $sql .= " WHERE fk_client = " . ((int) $clientId);
         $sql .= " AND revoked_at IS NULL";
+        $sql .= " AND entity IN (" . getEntity('smartauthoauthconsent') . ")";
 
         $resql = $db->query($sql);
         if ($resql) {
             return $db->affected_rows($resql);
         }
 
+        dol_syslog("[SmartAuth] SmartAuthOAuthConsent: revocation by fk_client failed: " . $db->lasterror(), LOG_ERR);
         return -1;
     }
 

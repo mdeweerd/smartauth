@@ -404,6 +404,30 @@ class RevocationTest extends OAuthTestCase
     }
 
     /**
+     * Consents of another entity must survive a revocation run from here.
+     */
+    public function testRevokeAllConsentsLeavesOtherEntityUntouched(): void
+    {
+        $client = $this->createTestClient(['client_id' => 'client-ent-' . uniqid()]);
+        $user = $this->createTestUser();
+        $local = $this->createConsent($client, $user, ['openid']);
+        $foreign = $this->createConsent($client, $user, ['openid']);
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_consents SET entity = 2 WHERE rowid = " . (int) $foreign->id);
+
+        \SmartAuthOAuthConsent::revokeAllForUser($this->db, $user->id);
+        \SmartAuthOAuthConsent::revokeAllForClient($this->db, $client->id);
+
+        $resql = $this->db->query("SELECT rowid, revoked_at FROM " . MAIN_DB_PREFIX . "smartauth_oauth_consents"
+            . " WHERE rowid IN (" . (int) $local->id . ", " . (int) $foreign->id . ")");
+        $revoked = array();
+        while ($obj = $this->db->fetch_object($resql)) {
+            $revoked[(int) $obj->rowid] = $obj->revoked_at !== null;
+        }
+        $this->assertTrue($revoked[(int) $local->id], 'The consent of the current entity must be revoked');
+        $this->assertFalse($revoked[(int) $foreign->id], 'The consent of entity 2 must not be revoked');
+    }
+
+    /**
      * Test token type hint for revocation
      */
     public function testTokenTypeHintForRevocation(): void
