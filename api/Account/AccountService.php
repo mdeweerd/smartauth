@@ -142,6 +142,23 @@ class AccountService
         global $conf;
         PasswordChangeFlag::clear($this->db, $fkUser, (int) $conf->entity);
 
+        // The sessions opened with the old password end with it: OAuth2
+        // tokens of every client, mobile JWT tokens and their families. The
+        // browser session of this page is a cookie, it stays open.
+        if ($this->tokens->revokeAllForUser($fkUser) < 0) {
+            dol_syslog('[SmartAuth] AccountService: OAuth2 token revocation failed for user ' . $fkUser, LOG_ERR);
+        }
+        $jwtScope = " WHERE fk_authid = " . ((int) $fkUser) . " AND auth_element = 'user'";
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_token_family SET revoked = 1"
+            . " WHERE rowid IN (SELECT family_id FROM " . MAIN_DB_PREFIX . "smartauth_auth" . $jwtScope . " AND family_id IS NOT NULL)";
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] AccountService: token family revocation failed for user ' . $fkUser . ': ' . $this->db->lasterror(), LOG_ERR);
+        }
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET status = 9" . $jwtScope . " AND status = 1";
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] AccountService: JWT revocation failed for user ' . $fkUser . ': ' . $this->db->lasterror(), LOG_ERR);
+        }
+
         dol_syslog('[SmartAuth] AccountService: password changed for user ' . $fkUser, LOG_INFO);
         return $fkUser;
     }
@@ -182,6 +199,7 @@ class AccountService
 
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] AccountService::listActiveSessions: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return [];
         }
 
@@ -241,6 +259,7 @@ class AccountService
 
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] AccountService::revokeSessionByRowId: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return self::ERR_INTERNAL;
         }
         $obj = $this->db->fetch_object($resql);
@@ -255,6 +274,7 @@ class AccountService
         $sql .= " AND revoked_at IS NULL";
 
         if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] AccountService::revokeSessionByRowId: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return self::ERR_INTERNAL;
         }
         dol_syslog('[SmartAuth] AccountService: session ' . $tokenRowId . ' revoked for user ' . $fkUser, LOG_INFO);

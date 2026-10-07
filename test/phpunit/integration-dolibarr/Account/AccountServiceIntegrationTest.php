@@ -87,6 +87,26 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
         $this->assertFalse(dol_verifyHash($oldPassword, (string) $reloaded->pass_indatabase_crypted));
     }
 
+    /**
+     * Changing the password from /account ends the sessions opened with the
+     * old one: mobile JWT tokens and OAuth2 tokens of every client.
+     */
+    public function testChangePasswordRevokesTheOtherSessions(): void
+    {
+        $email = 'revoke_' . uniqid() . '@example.com';
+        $userId = $this->createSelfServiceUser($email);
+        $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "smartauth_auth (appuid, salt, date_creation, fk_user_creat, fk_authid, auth_element, status, entity, fk_device_id)"
+            . " VALUES (1, 's', '" . $this->db->idate(dol_now()) . "', " . $userId . ", " . $userId . ", 'user', 1, 1, 0)");
+        $client = $this->createOAuthClient();
+        $token = $this->insertActiveTokenRow($client, $this->reloadUser($userId), \SmartAuthOAuthToken::TOKEN_TYPE_ACCESS, ['openid']);
+
+        $result = $this->accountService->changePassword($userId, 'SuperLong1Password', 'AnotherLong2Password', 'AnotherLong2Password');
+
+        $this->assertSame($userId, $result);
+        $this->assertSame(0, $this->getTableCount('smartauth_auth', ['fk_authid' => $userId, 'auth_element' => 'user', 'status' => 1]), 'Mobile sessions must end');
+        $this->assertSame(1, $this->countRevokedRows((int) $token->id), 'OAuth2 sessions must end');
+    }
+
     public function testChangePasswordRejectsWrongCurrent(): void
     {
         $user = $this->createTestUser([

@@ -137,6 +137,7 @@ class NewLoginNotifier
         $sql .= " AND auth_element = 'user'";
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] NewLoginNotifier::countAllTokensForUser: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return 0;
         }
         $obj = $this->db->fetch_object($resql);
@@ -160,6 +161,7 @@ class NewLoginNotifier
         $sql .= " LIMIT 1";
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] NewLoginNotifier::ipSeenWithinWindow: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return false;
         }
         $obj = $this->db->fetch_object($resql);
@@ -212,6 +214,7 @@ class NewLoginNotifier
         $sql .= " LIMIT 1";
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] NewLoginNotifier::deviceSeenWithinWindow: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return false;
         }
         $obj = $this->db->fetch_object($resql);
@@ -232,6 +235,7 @@ class NewLoginNotifier
         $sql .= " WHERE rowid = " . $deviceId;
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] NewLoginNotifier::parentUserDeviceOf: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return 0;
         }
         $obj = $this->db->fetch_object($resql);
@@ -250,6 +254,7 @@ class NewLoginNotifier
         $sql .= " WHERE rowid = " . $deviceId;
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] NewLoginNotifier::lookupDeviceLabel: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return '';
         }
         $obj = $this->db->fetch_object($resql);

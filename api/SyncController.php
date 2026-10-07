@@ -490,7 +490,9 @@ class SyncController
             $sql .= ", status = 1";
             $sql .= " WHERE rowid = " . (int) $client_id;
 
-            $this->db->query($sql);
+            if (!$this->db->query($sql)) {
+                dol_syslog('[SmartAuth] SyncController::register: query failed: ' . $this->db->lasterror(), LOG_ERR);
+            }
         } else {
             if ($uuidTakenByOther) {
                 // Generic-enough refusal: the caller cannot hijack the row,
@@ -1266,7 +1268,9 @@ class SyncController
         $sql .= ", resolved_by = " . (int) $user->id;
         $sql .= " WHERE rowid = " . (int) $conflict_id;
 
-        $this->db->query($sql);
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] SyncController::resolveConflict: query failed: ' . $this->db->lasterror(), LOG_ERR);
+        }
 
         // Log the event
         $this->logSyncEvent($conflict->fk_client, 'resolve', $conflict->table_name, $conflict->object_id, [
@@ -2975,7 +2979,9 @@ class SyncController
         $sql .= " SET last_sync_at = '" . $this->db->idate(dol_now()) . "'";
         $sql .= " WHERE rowid = " . (int) $client_id;
 
-        $this->db->query($sql);
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] SyncController::updateClientSyncTimestamp: query failed: ' . $this->db->lasterror(), LOG_ERR);
+        }
     }
 
     /**
@@ -2998,7 +3004,9 @@ class SyncController
         $sql .= ($event_data ? "'" . $this->db->escape(json_encode($event_data)) . "'" : "NULL") . ", ";
         $sql .= "'" . $this->db->idate(dol_now()) . "')";
 
-        $this->db->query($sql);
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] SyncController::logSyncEvent: query failed: ' . $this->db->lasterror(), LOG_ERR);
+        }
     }
 
     /**

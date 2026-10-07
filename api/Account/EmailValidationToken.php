@@ -261,6 +261,7 @@ class EmailValidationToken
 
         $resql = $this->db->query($sql);
         if (!$resql) {
+            dol_syslog('[SmartAuth] EmailValidationToken::lastActiveDatec: query failed: ' . $this->db->lasterror(), LOG_ERR);
             return null;
         }
 
