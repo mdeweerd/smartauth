@@ -37,3 +37,4 @@ spec*.md
 *.log
 .env
 .phpstan.local.neon
+Makefile.local
