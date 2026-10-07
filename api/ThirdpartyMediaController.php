@@ -201,7 +201,9 @@ class ThirdpartyMediaController
         $base = $conf->societe->multidir_output[$entityForBase] ?? '';
         $realBase = $base !== '' ? realpath($base) : false;
         $realPath = realpath($info['fullpath']);
-        if ($realBase === false || $realPath === false || strpos($realPath, $realBase) !== 0) {
+        // Compared with a trailing separator: ".../societe2/x" starts with
+        // ".../societe" but is not under it.
+        if ($realBase === false || $realPath === false || strpos($realPath, rtrim($realBase, '/') . '/') !== 0) {
             dol_syslog("[SmartAuth] ThirdpartyMediaController - path traversal refused for tp {$soc->id}: $realPath not under $realBase", LOG_ERR);
             return ['error' => 'Forbidden', 'status' => 403];
         }

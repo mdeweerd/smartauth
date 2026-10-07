@@ -469,6 +469,33 @@ class ThirdpartyMediaTest extends DolibarrRealTestCase
 		$this->assertContains($result['status'], [403, 404]);
 	}
 
+	/**
+	 * A sibling directory whose name starts like the base (".../societe2"
+	 * next to ".../societe") is outside the base: the prefix test must stop
+	 * at a path separator.
+	 */
+	public function testStreamLogoRefusesASiblingDirectorySharingThePrefix(): void
+	{
+		global $conf;
+
+		$soc = $this->createTestSociete();
+		$base = rtrim($conf->societe->multidir_output[1], '/');
+		$sibling = $base . '2/' . (int) $soc->id . '/logos';
+		@mkdir($sibling, 0775, true);
+		$this->writeImage($sibling . '/sibling.png', 'png');
+		$poison = '../../../' . basename($base) . '2/' . (int) $soc->id . '/logos/sibling.png';
+		$this->db->query("UPDATE " . MAIN_DB_PREFIX . "societe SET logo = '" . $this->db->escape($poison) . "' WHERE rowid = " . (int) $soc->id);
+		@mkdir($base . '/' . (int) $soc->id . '/logos', 0775, true);
+
+		try {
+			$result = $this->controller->_streamLogo(['id' => $soc->id, 'user' => $this->testUser, 'entity' => 1], 'full');
+		} finally {
+			@unlink($sibling . '/sibling.png');
+		}
+
+		$this->assertSame(403, $result['status'], 'A file of the sibling directory was served');
+	}
+
 	public function testStreamLogoRefusesUnsupportedExtension(): void
 	{
 		$soc = $this->createTestSociete();
