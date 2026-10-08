@@ -89,6 +89,13 @@ class RevokedJtiController
         $this->tokenService->purgeExpiredRevokedJti();
 
         $rows = $this->tokenService->listRevokedJtiSince($sinceTs);
+        if ($rows === null) {
+            // Serving an empty list here would tell every resource server
+            // that nothing is revoked: refuse, they keep their last copy.
+            dol_syslog('[SmartAuth] RevokedJtiController: revocation list unreadable, answering 503', LOG_ERR);
+            $this->sendError('temporarily_unavailable', 'Revocation list unavailable, retry later', 503);
+            return;
+        }
 
         // Compute as_of = max(revoked_at_ts) over the rows we are about to
         // return. The client should re-poll with since=as_of so we only

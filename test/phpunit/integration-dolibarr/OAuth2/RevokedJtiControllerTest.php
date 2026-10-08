@@ -71,6 +71,29 @@ class RevokedJtiControllerTest extends OAuthTestCase
         }
     }
 
+    /**
+     * An unreadable revocation list must not be served as an empty one,
+     * which resource servers would read as "nothing is revoked".
+     */
+    public function testUnreadableListAnswers503(): void
+    {
+        $this->tokenService->addRevokedJti('jti-hidden', dol_now() + 3600, 'manual');
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_GET = [];
+
+        $table = MAIN_DB_PREFIX . 'smartauth_revoked_jti';
+        $this->assertNotFalse($this->db->query("ALTER TABLE " . $table . " RENAME TO " . $table . "_off"), $this->db->lasterror());
+        try {
+            $this->controller->handleList();
+            $this->fail('Expected ResponseException not thrown');
+        } catch (ResponseException $e) {
+            $this->assertSame(503, $e->getStatusCode());
+            $this->assertSame('temporarily_unavailable', $e->getErrorCode());
+        } finally {
+            $this->db->query("ALTER TABLE " . $table . "_off RENAME TO " . $table);
+        }
+    }
+
     public function testListReturnsAllJtisOrderedByRevokedAt(): void
     {
         // Three rows, all in the future for expires_at. addRevokedJti stamps

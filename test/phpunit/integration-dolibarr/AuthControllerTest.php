@@ -3146,6 +3146,28 @@ class AuthControllerTest extends DolibarrRealTestCase
     }
 
     /**
+     * A failed INSERT without the jti row behind it is a store fault (null),
+     * never a replay (false).
+     */
+    public function testMarkJtiAsUsedStoreFailureIsNotAReplay(): void
+    {
+        global $db;
+
+        $reflection = new \ReflectionClass($this->controller);
+        $method = $reflection->getMethod('_markJtiAsUsed');
+        $method->setAccessible(true);
+
+        $table = MAIN_DB_PREFIX . 'smartauth_jti_used';
+        $this->assertNotFalse($db->query("ALTER TABLE " . $table . " RENAME TO " . $table . "_off"), $db->lasterror());
+        try {
+            $result = $method->invoke($this->controller, bin2hex(random_bytes(16)));
+        } finally {
+            $db->query("ALTER TABLE " . $table . "_off RENAME TO " . $table);
+        }
+        $this->assertNull($result);
+    }
+
+    /**
      * Test _markJtiAsUsed with token_id parameter
      */
     public function testMarkJtiAsUsedWithTokenId(): void
@@ -3482,6 +3504,51 @@ class AuthControllerTest extends DolibarrRealTestCase
 
         // This should fail because the old token is revoked
         $this->assertTrue(method_exists($this->controller, 'refresh'));
+
+        unset($_SERVER['HTTP_AUTHORIZATION']);
+        unset($_SERVER['HTTP_X_DEVICEID']);
+    }
+
+    /**
+     * A jti store that cannot be written is a server fault, not a replay:
+     * the refresh is refused with 503 and the token family survives, so the
+     * very same refresh token works once the store is back.
+     */
+    public function testRefreshWithUnavailableJtiStoreKeepsTheFamily(): void
+    {
+        global $conf, $db;
+        $conf->global->SMARTAUTH_DEFAULT_USER = 1;
+
+        $testUser = $this->createTestUser([
+            'login' => 'jtistore_' . uniqid(),
+            'email' => 'jtistore_' . uniqid() . '@example.com',
+            'pass' => 'TestPass123!',
+            'statut' => 1
+        ]);
+        $_SERVER['HTTP_X_DEVICEID'] = $this->generateUUID();
+        $loginResult = $this->controller->login([
+            'email' => $testUser->email,
+            'password' => 'TestPass123!',
+            'entity' => 1,
+            'rememberMe' => 0
+        ]);
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $loginResult[0]['refresh_token'];
+
+        $table = MAIN_DB_PREFIX . 'smartauth_jti_used';
+        $this->assertNotFalse($db->query("ALTER TABLE " . $table . " RENAME TO " . $table . "_off"), $db->lasterror());
+        try {
+            ob_start();
+            $refused = $this->controller->refresh();
+            ob_end_clean();
+        } finally {
+            $db->query("ALTER TABLE " . $table . "_off RENAME TO " . $table);
+        }
+        $this->assertSame(503, $refused[1], json_encode($refused[0]));
+
+        ob_start();
+        $retried = $this->controller->refresh();
+        ob_end_clean();
+        $this->assertSame(200, $retried[1], json_encode($retried[0]));
 
         unset($_SERVER['HTTP_AUTHORIZATION']);
         unset($_SERVER['HTTP_X_DEVICEID']);

@@ -304,7 +304,15 @@ class AuthController
 		// jti is now read from the verified payload only.
 		$jti = $decoded->jti ?? null;
 		if (!empty($jti)) {
-			if (!$this->_markJtiAsUsed($jti)) {
+			$jtiMarked = $this->_markJtiAsUsed($jti);
+			if ($jtiMarked === null) {
+				// The single-use guarantee cannot be checked: refuse (fail
+				// closed), but this is a server fault, not a replay, so the
+				// family is kept and the client may retry.
+				dol_syslog("[SmartAuth] refresh refused: jti store unavailable, family kept", LOG_ERR);
+				return [['error' => 'Service temporarily unavailable, please retry.'], 503];
+			}
+			if (!$jtiMarked) {
 				// jti already used. Two very different situations land here, and
 				// treating them alike is what made the mechanism unusable: a
 				// stolen token being replayed, and the SAME client firing twice
@@ -1921,9 +1929,16 @@ class AuthController
 	 * Mark a JWT ID (jti) as used to prevent replay attacks
 	 * This operation is atomic - if the jti already exists, returns false
 	 *
+	 * A failed INSERT is only a replay when the jti row is really there. Any
+	 * other failure (missing table, locked or full database) returns null:
+	 * the caller still refuses the refresh, but must not revoke the family
+	 * of a legitimate user for a storage fault. The row is read back rather
+	 * than trusting lasterrno(), whose duplicate-key code differs per driver
+	 * (SQLite reports DB_ERROR_19).
+	 *
 	 * @param string $jti The JWT ID to mark as used
 	 * @param int|null $token_id Optional token ID for reference
-	 * @return bool True if marked successfully (first use), false if already used (replay detected)
+	 * @return bool|null True if marked (first use), false if already used or malformed, null if the store failed
 	 */
 	private function _markJtiAsUsed($jti, $token_id = null)
 	{
@@ -1946,9 +1961,14 @@ class AuthController
 		$resql = $db->query($sql);
 
 		if (!$resql) {
-			// Insert failed - jti already exists = replay attack
-			dol_syslog("[SmartAuth] _markJtiAsUsed REPLAY DETECTED for jti=" . substr($jti, 0, 8) . "...", LOG_WARNING);
-			return false;
+			$insertError = $db->lasterror();
+			$check = $db->query("SELECT jti FROM " . MAIN_DB_PREFIX . "smartauth_jti_used WHERE jti = '" . $db->escape($jti) . "'");
+			if ($check && is_object($db->fetch_object($check))) {
+				dol_syslog("[SmartAuth] _markJtiAsUsed REPLAY DETECTED for jti=" . substr($jti, 0, 8) . "...", LOG_WARNING);
+				return false;
+			}
+			dol_syslog("[SmartAuth] _markJtiAsUsed cannot record jti=" . substr($jti, 0, 8) . "...: " . $insertError . ($check ? '' : ' / lookup: ' . $db->lasterror()), LOG_ERR);
+			return null;
 		}
 
 		dol_syslog("[SmartAuth] _markJtiAsUsed success for jti=" . substr($jti, 0, 8) . "...");

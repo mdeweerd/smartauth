@@ -822,11 +822,13 @@ class TokenService
      * access token would be rejected by the exp check anyway.
      *
      * Used by GET /oauth/revoked-jti to feed resource servers' poll.
+     * A read failure returns null, never an empty list: an empty list tells
+     * the resource servers that nothing is revoked (fail open).
      *
      * @param int $sinceTs Unix timestamp; 0 means "from the beginning"
-     * @return array<int, array{jti: string, revoked_at_ts: int}>
+     * @return array<int, array{jti: string, revoked_at_ts: int}>|null Null if the list cannot be read
      */
-    public function listRevokedJtiSince(int $sinceTs = 0): array
+    public function listRevokedJtiSince(int $sinceTs = 0): ?array
     {
         $results = [];
 
@@ -843,7 +845,7 @@ class TokenService
         $resql = $this->db->query($sql);
         if (!$resql) {
             dol_syslog('[SmartAuth] TokenService: listRevokedJtiSince SQL failed: ' . $this->db->lasterror(), LOG_ERR);
-            return $results;
+            return null;
         }
         while ($obj = $this->db->fetch_object($resql)) {
             $rev = $obj->revoked_at;
