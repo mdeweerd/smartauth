@@ -41,7 +41,6 @@ class RegistrationConfirmTest extends DolibarrRealTestCase
             return true;
         });
 
-        $this->ensureEmailValidationTable();
         $this->db->query("DELETE FROM " . MAIN_DB_PREFIX . "smartauth_email_validation");
     }
 
@@ -155,18 +154,5 @@ class RegistrationConfirmTest extends DolibarrRealTestCase
             throw new \Exception('Failed to insert societe_account: ' . $this->db->lasterror());
         }
         return (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'societe_account');
-    }
-
-    private function ensureEmailValidationTable(): void
-    {
-        $sql = "SELECT name FROM sqlite_master WHERE type='table' AND name='" . MAIN_DB_PREFIX . "smartauth_email_validation'";
-        $resql = $this->db->query($sql);
-        if ($resql && $this->db->num_rows($resql) > 0) {
-            return;
-        }
-        $createSql = file_get_contents(dirname(__DIR__, 4) . '/sql/llx_smartauth_email_validation.sql');
-        if ($createSql !== false) {
-            $this->db->query($createSql);
-        }
     }
 }

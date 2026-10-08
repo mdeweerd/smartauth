@@ -73,7 +73,7 @@ class DmTicketTest extends DolibarrRealTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->ensureTicketTable();
+        $this->activateCoreModule('modTicket', 'ticket');
         $this->mapper = new dmTicket();
         $this->probe = new DmTicketListProbe();
     }
@@ -489,40 +489,5 @@ class DmTicketTest extends DolibarrRealTestCase
         $first = array_shift($parts);
 
         return $first . implode('', array_map('ucfirst', $parts));
-    }
-
-    /**
-     * The dolibarr-integration-sqlite baseline does not ship llx_ticket; load
-     * it from the Dolibarr install SQL so the DB-backed assertions really run.
-     * Same helper as MapperRoundTripLotBTest.
-     */
-    private function ensureTicketTable(): void
-    {
-        $prefix = MAIN_DB_PREFIX;
-        $sql = "SELECT name FROM sqlite_master WHERE type='table' AND name = '" . $prefix . "ticket'";
-        $resql = $this->db->query($sql);
-        if ($resql && $this->db->fetch_object($resql)) {
-            return; // already present
-        }
-
-        require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
-        $dir = DOL_DOCUMENT_ROOT . '/install/mysql/tables/';
-        foreach ([
-            'llx_ticket-ticket.sql',
-            'llx_ticket_extrafields-ticket.sql',
-            'llx_categorie_ticket-ticket.sql',
-        ] as $file) {
-            $res = run_sql($dir . $file, 1, 0, 0);
-            if ($res <= 0) {
-                $this->markTestSkipped(
-                    'Could not create ' . $file . ' on the SQLite baseline (run_sql returned ' . $res . ').'
-                );
-            }
-        }
-
-        $resql = $this->db->query($sql);
-        if (!$resql || !$this->db->fetch_object($resql)) {
-            $this->markTestSkipped('llx_ticket still missing after run_sql on the SQLite baseline.');
-        }
     }
 }

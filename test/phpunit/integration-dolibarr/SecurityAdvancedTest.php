@@ -39,9 +39,6 @@ class SecurityAdvancedTest extends DolibarrRealTestCase
     {
         parent::setUp();
 
-        // Ensure jti_used table exists
-        $this->createJtiTable();
-
         // Create AuthController instance
         $this->authController = new AuthController();
 
@@ -60,19 +57,6 @@ class SecurityAdvancedTest extends DolibarrRealTestCase
         global $smartAuthAppID, $smartAuthAppKey;
         $smartAuthAppID = 'test-app-id';
         $smartAuthAppKey = 'test-secret-key-for-jwt-signing-min-32-chars';
-    }
-
-    /**
-     * Create the jti_used table if it doesn't exist
-     */
-    private function createJtiTable(): void
-    {
-        $sql = "CREATE TABLE IF NOT EXISTS " . MAIN_DB_PREFIX . "smartauth_jti_used (
-            jti TEXT PRIMARY KEY,
-            used_at INTEGER,
-            token_id INTEGER
-        )";
-        $this->db->query($sql);
     }
 
     /**

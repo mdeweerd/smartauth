@@ -437,10 +437,9 @@ class MapperRoundTripLotBTest extends DolibarrRealTestCase
 
     public function testDmTicketRoundTripExport(): void
     {
-        // The dolibarr-integration-sqlite baseline does not ship llx_ticket;
-        // create it on the fly from the Dolibarr install SQL so the DB-backed
-        // round-trip actually runs.
-        $this->ensureTicketTable();
+        // The Ticket module is off in the SQLite baseline: enable it so its
+        // own init() creates llx_ticket and its companion tables.
+        $this->activateCoreModule('modTicket', 'ticket');
 
         $ticket = new \Ticket($this->db);
         $ticket->ref      = 'TK-' . uniqid();
@@ -498,47 +497,6 @@ class MapperRoundTripLotBTest extends DolibarrRealTestCase
     /* -----------------------------------------------------------------
      * Helpers
      * --------------------------------------------------------------- */
-
-    /**
-     * Ensure llx_ticket (and its extrafields table) exist. The
-     * dolibarr-integration-sqlite vendor baseline ships the c_ticket_*
-     * dictionaries but not the Ticket module's own tables, so we create
-     * them from the Dolibarr install SQL. run_sql() reads the file, strips
-     * comments and converts the MySQL DDL to SQLite. Idempotent: a no-op
-     * once the table is present.
-     */
-    private function ensureTicketTable(): void
-    {
-        $prefix = MAIN_DB_PREFIX;
-        $sql    = "SELECT name FROM sqlite_master WHERE type='table' AND name = '" . $prefix . "ticket'";
-        $resql  = $this->db->query($sql);
-        if ($resql && $this->db->fetch_object($resql)) {
-            return; // already present
-        }
-
-        require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
-        $dir = DOL_DOCUMENT_ROOT . '/install/mysql/tables/';
-        // Header table first, then its extrafields companion (Ticket::create
-        // touches array_options via insertExtraFields), then the category
-        // link table (dmTrait::getCategoriesForObject queries it on export).
-        foreach ([
-            'llx_ticket-ticket.sql',
-            'llx_ticket_extrafields-ticket.sql',
-            'llx_categorie_ticket-ticket.sql',
-        ] as $file) {
-            $res = run_sql($dir . $file, 1, 0, 0);
-            if ($res <= 0) {
-                $this->markTestSkipped(
-                    'Could not create ' . $file . ' on the SQLite baseline (run_sql returned ' . $res . ').'
-                );
-            }
-        }
-
-        $resql = $this->db->query($sql);
-        if (!$resql || !$this->db->fetch_object($resql)) {
-            $this->markTestSkipped('llx_ticket still missing after run_sql on the SQLite baseline.');
-        }
-    }
 
     /**
      * Helper: assert that a key exists on the export payload and equals

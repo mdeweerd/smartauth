@@ -54,7 +54,6 @@ class RegistrationServiceTest extends DolibarrRealTestCase
         // Make sure the email_validation table exists. The bootstrap already
         // runs the module init, but be defensive in case the SQLite test DB
         // is reused without the new schema.
-        $this->ensureEmailValidationTable();
 
         // Clean rows possibly left by previous tests
         $this->db->query("DELETE FROM " . MAIN_DB_PREFIX . "smartauth_email_validation");
@@ -204,21 +203,6 @@ class RegistrationServiceTest extends DolibarrRealTestCase
             'nom' => (string) $obj->nom,
             'client' => (int) $obj->client,
         ];
-    }
-
-    private function ensureEmailValidationTable(): void
-    {
-        $sql = "SELECT name FROM sqlite_master WHERE type='table' AND name='" . MAIN_DB_PREFIX . "smartauth_email_validation'";
-        $resql = $this->db->query($sql);
-        if ($resql && $this->db->num_rows($resql) > 0) {
-            return;
-        }
-        // Fallback: create the table from the install SQL file. The bootstrap
-        // normally does this via _load_tables, but be defensive.
-        $createSql = file_get_contents(dirname(__DIR__, 4) . '/sql/llx_smartauth_email_validation.sql');
-        if ($createSql !== false) {
-            $this->db->query($createSql);
-        }
     }
 
     private function insertPortalAccount(string $login, string $site): void

@@ -49,7 +49,6 @@ class ConcurrencyTest extends DolibarrRealTestCase
     /** @var RateLimiter */
     private $rateLimiter;
 
-
     /** @var ReflectionClass */
     private $authControllerReflection;
 
@@ -69,22 +68,6 @@ class ConcurrencyTest extends DolibarrRealTestCase
         $this->authController = new AuthController();
         $this->rateLimiter = new RateLimiter($this->db);
         $this->authControllerReflection = new ReflectionClass(AuthController::class);
-
-        // Create jti_used table if not exists (for replay attack tests)
-        $this->createJtiTable();
-    }
-
-    /**
-     * Create the jti_used table for replay attack prevention tests
-     */
-    private function createJtiTable(): void
-    {
-        $sql = "CREATE TABLE IF NOT EXISTS " . MAIN_DB_PREFIX . "smartauth_jti_used (
-            jti VARCHAR(64) PRIMARY KEY,
-            used_at INTEGER NOT NULL,
-            token_id INTEGER
-        )";
-        $this->db->query($sql);
     }
 
     /**

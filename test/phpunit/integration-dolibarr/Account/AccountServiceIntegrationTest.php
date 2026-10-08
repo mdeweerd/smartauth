@@ -53,7 +53,6 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
             return true;
         });
 
-        $this->ensureEmailValidationTable();
         $this->db->query("DELETE FROM " . MAIN_DB_PREFIX . "smartauth_email_validation");
         $this->db->query("DELETE FROM " . MAIN_DB_PREFIX . "smartauth_oauth_tokens");
         $this->db->query("DELETE FROM " . MAIN_DB_PREFIX . "smartauth_oauth_consents");
@@ -375,18 +374,5 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
         $resql = $this->db->query($sql);
         $obj = $this->db->fetch_object($resql);
         return (int) ($obj->cnt ?? 0);
-    }
-
-    private function ensureEmailValidationTable(): void
-    {
-        $sql = "SELECT name FROM sqlite_master WHERE type='table' AND name='" . MAIN_DB_PREFIX . "smartauth_email_validation'";
-        $resql = $this->db->query($sql);
-        if ($resql && $this->db->num_rows($resql) > 0) {
-            return;
-        }
-        $createSql = file_get_contents(dirname(__DIR__, 4) . '/sql/llx_smartauth_email_validation.sql');
-        if ($createSql !== false) {
-            $this->db->query($createSql);
-        }
     }
 }

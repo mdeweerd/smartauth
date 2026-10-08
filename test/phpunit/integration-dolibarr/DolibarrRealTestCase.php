@@ -525,4 +525,38 @@ abstract class DolibarrRealTestCase extends TestCase
 
         return (int) $obj->cnt;
     }
+
+    /**
+     * Enable a Dolibarr core module the SQLite baseline leaves off, through
+     * activateModule() like the admin page does: its init() creates the
+     * tables from install/mysql and sets its constants, dictionaries and
+     * rights. No-op once $table exists.
+     *
+     * @param string $moduleClass Core descriptor class, e.g. 'modTicket'
+     * @param string $table       Table the test needs, without prefix
+     */
+    protected function activateCoreModule(string $moduleClass, string $table): void
+    {
+        if ($this->tableExists($table)) {
+            return;
+        }
+
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
+        $ret = activateModule($moduleClass);
+        if (!empty($ret['errors'])) {
+            throw new \RuntimeException($moduleClass . ' activation failed: ' . implode(', ', $ret['errors']));
+        }
+        if (!$this->tableExists($table)) {
+            throw new \RuntimeException($moduleClass . ' activated but ' . MAIN_DB_PREFIX . $table . ' was not created');
+        }
+    }
+
+    private function tableExists(string $table): bool
+    {
+        $resql = $this->db->query(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='" . $this->db->escape(MAIN_DB_PREFIX . $table) . "'"
+        );
+
+        return $resql && $this->db->num_rows($resql) > 0;
+    }
 }

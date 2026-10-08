@@ -263,11 +263,9 @@ class MapperRoundTripLotATest extends DolibarrRealTestCase
 
     public function testDmDonationRoundTripExport(): void
     {
-        // The shipped SQLite snapshot does not include llx_don (the Don
-        // module is not activated in the vendor fixture). Create it on
-        // the fly the first time we need it -- this is a real schema
-        // round-trip, not a stub.
-        $this->ensureDonTableExists();
+        // The Don module is off in the SQLite baseline: enable it so its
+        // own init() creates llx_don.
+        $this->activateCoreModule('modDon', 'don');
 
         $now = dol_now();
 
@@ -377,38 +375,6 @@ class MapperRoundTripLotATest extends DolibarrRealTestCase
     /* -----------------------------------------------------------------
      * Helpers
      * --------------------------------------------------------------- */
-
-    /**
-     * Lazily create the llx_don table if it is missing from the SQLite
-     * test snapshot. We use Dolibarr's run_sql() so the MySQL DDL is
-     * converted to SQLite syntax through the same code path as a real
-     * module install.
-     */
-    private function ensureDonTableExists(): void
-    {
-        $resql = $this->db->query(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='" . MAIN_DB_PREFIX . "don'"
-        );
-        if ($resql && $this->db->fetch_object($resql)) {
-            return;
-        }
-
-        require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
-
-        $vendorSqlDir = dirname(__DIR__, 3)
-            . '/vendor/cap-rel/dolibarr-integration-sqlite/htdocs/install/mysql/tables/';
-
-        $tableFile = $vendorSqlDir . 'llx_don-don.sql';
-        if (!is_file($tableFile)) {
-            throw new \RuntimeException("Missing fixture SQL file: $tableFile");
-        }
-
-        // run_sql() returns >=1 on success.
-        $r = run_sql($tableFile, 1, 0, 1, '', 'default', 32768, 0, 0, 0, 0, '');
-        if ($r <= 0) {
-            throw new \RuntimeException('Failed to create llx_don table via run_sql()');
-        }
-    }
 
     /**
      * Build an AdherentType row. AdherentType::create() inserts only
