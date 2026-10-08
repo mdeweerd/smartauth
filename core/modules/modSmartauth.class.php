@@ -404,6 +404,9 @@ class modSmartauth extends DolibarrModules
 		if ($result < 0) {
 			return -1; // Do not activate module if error 'not allowed' returned when loading module SQL queries (the _load_table run sql with run_sql with the error allowed parameter set to 'default')
 		}
+		if (!$this->checkDeclaredTables()) {
+			return -1;
+		}
 
 		// Create extrafields during init.
 		// `smartmaker_annotations` is the shared primitive used by all SmartMaker
@@ -499,6 +502,46 @@ class modSmartauth extends DolibarrModules
 		}
 
 		return $this->_init($sql, $options);
+	}
+
+	/**
+	 * Every table declared in sql/ must exist once _load_tables() ran.
+	 * run_sql() tolerates a failing CREATE, so a statement the database
+	 * driver could not convert left the module activated with tables
+	 * missing, and the code using them failed far from the cause (a refresh
+	 * read as a token replay when llx_smartauth_jti_used was absent).
+	 *
+	 * @return bool True if all declared tables exist, false (error set and logged) otherwise
+	 */
+	private function checkDeclaredTables()
+	{
+		$sqlDir = dol_buildpath('/smartauth/sql', 0);
+		$files = glob($sqlDir . '/llx_*.sql');
+		if (empty($files)) {
+			$this->error = 'SmartAuth SQL files not found in ' . $sqlDir;
+			dol_syslog('[SmartAuth] init: ' . $this->error, LOG_ERR);
+			return false;
+		}
+
+		$missing = array();
+		foreach ($files as $file) {
+			if (substr($file, -8) === '.key.sql') {
+				continue;
+			}
+			preg_match_all('/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?llx_(\w+)/i', (string) preg_replace('/--[^\n]*/', '', (string) file_get_contents($file)), $matches);
+			foreach ($matches[1] as $name) {
+				if (!$this->db->query("SELECT COUNT(*) FROM " . MAIN_DB_PREFIX . $name . " WHERE 1 = 0")) {
+					$missing[] = MAIN_DB_PREFIX . $name;
+				}
+			}
+		}
+		if (!empty($missing)) {
+			$this->error = 'SmartAuth tables not created: ' . implode(', ', $missing);
+			dol_syslog('[SmartAuth] init: ' . $this->error, LOG_ERR);
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

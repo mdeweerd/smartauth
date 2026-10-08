@@ -219,14 +219,25 @@ $result = $moduleSmartAuth->init();
 error_reporting($previousErrorReporting);
 
 // Note: init() may return errors for non-fatal issues like "column already exists"
-// We verify the essential tables exist instead of relying solely on return value
-$requiredTables = ['llx_smartauth_auth', 'llx_smartauth_devices', 'llx_smartauth_token_family', 'llx_smartauth_ratelimit', 'llx_smartauth_logs'];
-foreach ($requiredTables as $table) {
-    $sql = "SELECT name FROM sqlite_master WHERE type='table' AND name='" . $db->escape($table) . "'";
-    $resql = $db->query($sql);
-    if (!$resql || $db->num_rows($resql) == 0) {
-        throw new Exception("Failed to initialize SmartAuth module: table $table was not created");
+// We verify every table declared in sql/ exists instead of relying solely on
+// the return value: run_sql() tolerates a failing CREATE, so a statement the
+// SQLite driver cannot convert would otherwise go unnoticed.
+$missingTables = [];
+foreach (glob($projectRoot . '/sql/llx_*.sql') as $sqlFile) {
+    if (substr($sqlFile, -8) === '.key.sql') {
+        continue;
     }
+    preg_match_all('/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?llx_(\w+)/i', (string) preg_replace('/--[^\n]*/', '', (string) file_get_contents($sqlFile)), $matches);
+    foreach ($matches[1] as $tableName) {
+        $table = MAIN_DB_PREFIX . $tableName;
+        $resql = $db->query("SELECT name FROM sqlite_master WHERE type='table' AND name='" . $db->escape($table) . "'");
+        if (!$resql || $db->num_rows($resql) == 0) {
+            $missingTables[] = $table . ' (' . basename($sqlFile) . ')';
+        }
+    }
+}
+if ($missingTables !== []) {
+    throw new Exception("Failed to initialize SmartAuth module, tables not created: " . implode(', ', $missingTables));
 }
 
 // Initialize SmartAuth module configuration in $conf
