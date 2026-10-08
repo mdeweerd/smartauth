@@ -157,6 +157,10 @@ abstract class DolibarrPageTestCase extends TestCase
         if (self::$ramDbPath !== '' && file_exists(self::$ramDbPath)) {
             @unlink(self::$ramDbPath);
         }
+        if (self::$ramDbPath !== '') {
+            @unlink(self::$ramDbPath . '-wal');
+            @unlink(self::$ramDbPath . '-shm');
+        }
         if (self::$createdInstallLock) {
             @unlink(self::$vendorPath . '/documents/install.lock');
         }
@@ -191,6 +195,10 @@ abstract class DolibarrPageTestCase extends TestCase
         if (!file_exists(self::$dbPath . '.pagebackup')) {
             copy(self::$dbPath, self::$dbPath . '.pagebackup');
         }
+        // The sqlite3 driver opens every connection in WAL mode: a -wal left
+        // by a killed run on this port would be replayed over the fresh copy.
+        @unlink(self::$ramDbPath . '-wal');
+        @unlink(self::$ramDbPath . '-shm');
         copy(self::$dbPath, self::$ramDbPath);
         if (is_link(self::$dbPath) || is_file(self::$dbPath)) {
             unlink(self::$dbPath);

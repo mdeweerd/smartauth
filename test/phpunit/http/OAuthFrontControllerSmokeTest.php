@@ -128,6 +128,9 @@ class OAuthFrontControllerSmokeTest extends HttpTestCase
         if (file_exists($ramDbPath)) {
             @unlink($ramDbPath);
         }
+        // WAL sidecars of the RAM db, left in /dev/shm otherwise.
+        @unlink($ramDbPath . '-wal');
+        @unlink($ramDbPath . '-shm');
 
         $projectRoot = dirname(__DIR__, 3);
         $originalDbPath = $projectRoot . '/vendor/cap-rel/dolibarr-integration-sqlite/documents/database_dolibarr.sdb';

@@ -109,6 +109,9 @@ abstract class HttpTestCase extends TestCase
         if (file_exists($ramDbPath)) {
             @unlink($ramDbPath);
         }
+        // WAL sidecars of the RAM db, left in /dev/shm otherwise.
+        @unlink($ramDbPath . '-wal');
+        @unlink($ramDbPath . '-shm');
 
         // Restore the original SQLite vendor file from the .backup if any.
         $projectRoot = dirname(__DIR__, 3);

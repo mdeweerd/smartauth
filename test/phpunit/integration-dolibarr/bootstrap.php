@@ -27,6 +27,13 @@ $sqliteVendorPath = $projectRoot . '/vendor/cap-rel/dolibarr-integration-sqlite'
 $originalDbPath = $sqliteVendorPath . '/documents/database_dolibarr.sdb';
 $backupDbPath = $sqliteVendorPath . '/documents/database_dolibarr.sdb_save';
 
+// A run killed before its shutdown function leaves database_dolibarr.sdb as a
+// symlink to its RAM db: every restore below would write through it into a
+// live WAL database and corrupt it.
+if (is_link($originalDbPath)) {
+    unlink($originalDbPath);
+}
+
 // Prepare clean database.
 // Restore ONLY the SQLite database file, never the whole working tree. A
 // 'git reset --hard' here would wipe uncommitted work when the package is a
@@ -53,7 +60,10 @@ if (is_file($originalDbPath)) {
         copy($originalDbPath, $originalDbPath . '.backup');
     }
 
-    // Copy to RAM
+    // Copy to RAM. The sqlite3 driver opens every connection in WAL mode: a
+    // -wal left by a past process with the same pid would be replayed over it.
+    @unlink($ramDbPath . '-wal');
+    @unlink($ramDbPath . '-shm');
     copy($originalDbPath, $ramDbPath);
 
     // Replace original with symlink to RAM version
@@ -78,6 +88,11 @@ if (is_file($originalDbPath)) {
 
 // Register shutdown function to cleanup RAM database
 register_shutdown_function(function() use ($ramDbPath) {
+    foreach (array('-wal', '-shm') as $sidecar) {
+        if (file_exists($ramDbPath . $sidecar)) {
+            unlink($ramDbPath . $sidecar);
+        }
+    }
     if (file_exists($ramDbPath)) {
         unlink($ramDbPath);
         fwrite(STDERR, "\n🧹 Cleaned up RAM database: $ramDbPath\n");

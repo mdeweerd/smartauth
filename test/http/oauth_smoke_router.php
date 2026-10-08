@@ -78,6 +78,12 @@ $freshDb = false;
 if (!file_exists($markerPath)
     || !is_file($ramDbPath)
     || trim((string) @file_get_contents($markerPath)) !== $schemaFingerprint) {
+    // A run killed before its tearDown leaves database_dolibarr.sdb as a
+    // symlink to a RAM db: restoring through it would write into that live
+    // WAL database and corrupt it.
+    if (is_link($originalDbPath)) {
+        unlink($originalDbPath);
+    }
     if (is_dir($sqliteVendorPath . '/.git')) {
         exec('cd ' . escapeshellarg($sqliteVendorPath) . ' && git reset --hard HEAD 2>/dev/null');
     } elseif (is_file($backupDbPath)) {
@@ -88,7 +94,13 @@ if (!file_exists($markerPath)
         if (!file_exists($originalDbPath . '.backup')) {
             copy($originalDbPath, $originalDbPath . '.backup');
         }
+        // The sqlite3 driver opens every connection in WAL mode: a -wal left
+        // by a killed run on this port would be replayed over the fresh copy.
+        @unlink($ramDbPath . '-wal');
+        @unlink($ramDbPath . '-shm');
         copy($originalDbPath, $ramDbPath);
+        // No shutdown function here: the RAM db outlives this request, the
+        // test case tearDown removes it with its '-wal' and '-shm'.
         if (is_file($originalDbPath) && !is_link($originalDbPath)) {
             unlink($originalDbPath);
         }
