@@ -22,9 +22,9 @@ CREATE TABLE llx_smartauth_sync_clients (
     fk_device INTEGER NOT NULL,
     client_uuid VARCHAR(64) NOT NULL,
     last_sync_at DATETIME DEFAULT NULL,
-    sync_scope TEXT DEFAULT NULL COMMENT 'JSON: list of enabled object types for this client',
+    sync_scope TEXT DEFAULT NULL, -- JSON: list of enabled object types for this client
     app_version VARCHAR(32) DEFAULT NULL,
     date_creation DATETIME NOT NULL,
     tms TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    status INTEGER DEFAULT 1 NOT NULL COMMENT '0=disabled, 1=active'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    status INTEGER DEFAULT 1 NOT NULL -- 0=disabled, 1=active
+) ENGINE=innodb;

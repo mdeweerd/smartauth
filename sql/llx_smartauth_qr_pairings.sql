@@ -45,4 +45,4 @@ CREATE TABLE llx_smartauth_qr_pairings (
     confirmed_at        DATETIME NULL,
     consumed_at         DATETIME NULL,
     entity              INTEGER DEFAULT 1 NOT NULL
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;

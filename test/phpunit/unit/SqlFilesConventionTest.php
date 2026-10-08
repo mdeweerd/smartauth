@@ -151,4 +151,32 @@ class SqlFilesConventionTest extends TestCase
         }
         $this->assertSame([], $undocumented);
     }
+
+    /**
+     * A CREATE TABLE ends like the core ones, ") ENGINE=innodb;": the
+     * character set belongs to the database, and the SQLite and PostgreSQL
+     * drivers only strip a bare engine clause. A trailing DEFAULT CHARSET
+     * made the CREATE fail on an older SQLite test driver, silently, since
+     * run_sql() tolerates the error and the module still activated. Column
+     * COMMENT clauses failed the same way: document a column with a
+     * trailing "-- " comment, as the core does.
+     */
+    public function testCreateTablesEndWithABareEngineClause(): void
+    {
+        $offenders = [];
+        foreach (glob($this->sqlDir() . '/llx_*.sql') as $file) {
+            if (substr($file, -8) === '.key.sql') {
+                continue;
+            }
+            foreach ($this->statements($file) as $statement) {
+                if (preg_match('/^CREATE\s+TABLE\s+(\w+)/i', $statement, $m) && !preg_match('/\)\s*ENGINE=innodb$/i', $statement)) {
+                    $offenders[] = basename($file) . ': ' . $m[1];
+                }
+                if (preg_match('/^CREATE\s+TABLE\s+(\w+)/i', $statement, $m) && preg_match("/\\bCOMMENT\\s+'/i", $statement)) {
+                    $offenders[] = basename($file) . ': ' . $m[1] . ' (column COMMENT)';
+                }
+            }
+        }
+        $this->assertSame([], $offenders);
+    }
 }

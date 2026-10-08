@@ -55,7 +55,7 @@ CREATE TABLE llx_smartauth_oauth_clients (
     datec               DATETIME NOT NULL,
     tms                 TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     entity              INTEGER DEFAULT 1 NOT NULL
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;
 
 -- -----------------------------------------------------------------------------
 -- Table: llx_smartauth_oauth_codes
@@ -94,7 +94,7 @@ CREATE TABLE llx_smartauth_oauth_codes (
 
     datec                   DATETIME NOT NULL,
     entity                  INTEGER DEFAULT 1 NOT NULL
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;
 
 -- -----------------------------------------------------------------------------
 -- Table: llx_smartauth_oauth_tokens
@@ -133,7 +133,7 @@ CREATE TABLE llx_smartauth_oauth_tokens (
 
     datec               DATETIME NOT NULL,
     entity              INTEGER DEFAULT 1 NOT NULL
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;
 
 -- -----------------------------------------------------------------------------
 -- Table: llx_smartauth_oauth_consents
@@ -154,4 +154,4 @@ CREATE TABLE llx_smartauth_oauth_consents (
     revoked_at          DATETIME,
 
     entity              INTEGER DEFAULT 1 NOT NULL
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;

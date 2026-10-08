@@ -47,4 +47,4 @@ CREATE TABLE llx_smartauth_email_validation (
     context         TEXT,
     datec           DATETIME NOT NULL,
     entity          INTEGER DEFAULT 1 NOT NULL
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;

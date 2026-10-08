@@ -54,4 +54,4 @@ CREATE TABLE llx_smartauth_push_logs (
     date_creation       DATETIME NOT NULL,
 
     tms                 TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;

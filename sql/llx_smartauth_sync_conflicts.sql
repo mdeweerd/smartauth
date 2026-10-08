@@ -21,16 +21,16 @@ CREATE TABLE llx_smartauth_sync_conflicts (
     fk_client INTEGER NOT NULL,
     table_name VARCHAR(64) NOT NULL,
     object_id INTEGER NOT NULL,
-    client_data TEXT NOT NULL COMMENT 'JSON: client version of the data',
-    server_data TEXT NOT NULL COMMENT 'JSON: server version of the data',
+    client_data TEXT NOT NULL, -- JSON: client version of the data
+    server_data TEXT NOT NULL, -- JSON: server version of the data
     client_tms DATETIME NOT NULL,
     server_tms DATETIME NOT NULL,
-    field_conflicts TEXT DEFAULT NULL COMMENT 'JSON: list of conflicting fields with both values',
-    status VARCHAR(16) DEFAULT 'pending' NOT NULL COMMENT 'pending, resolved, dismissed',
-    resolution VARCHAR(16) DEFAULT NULL COMMENT 'client, server, merged',
-    resolved_data TEXT DEFAULT NULL COMMENT 'JSON: final merged data if resolution=merged',
+    field_conflicts TEXT DEFAULT NULL, -- JSON: list of conflicting fields with both values
+    status VARCHAR(16) DEFAULT 'pending' NOT NULL, -- pending, resolved, dismissed
+    resolution VARCHAR(16) DEFAULT NULL, -- client, server, merged
+    resolved_data TEXT DEFAULT NULL, -- JSON: final merged data if resolution=merged
     resolved_at DATETIME DEFAULT NULL,
-    resolved_by INTEGER DEFAULT NULL COMMENT 'fk_user who resolved',
+    resolved_by INTEGER DEFAULT NULL, -- fk_user who resolved
     date_creation DATETIME NOT NULL,
     tms TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=innodb;

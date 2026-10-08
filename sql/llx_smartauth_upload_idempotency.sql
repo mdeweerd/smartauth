@@ -54,4 +54,4 @@ CREATE TABLE llx_smartauth_upload_idempotency (
     created_at      DATETIME NOT NULL,
     completed_at    DATETIME NULL,
     entity          INTEGER DEFAULT 1 NOT NULL
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;

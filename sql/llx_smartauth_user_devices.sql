@@ -50,4 +50,4 @@ CREATE TABLE llx_smartauth_user_devices (
     date_lastseen   DATETIME NULL,
     status          INTEGER DEFAULT 1 NOT NULL,
     entity          INTEGER DEFAULT 1 NOT NULL
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;

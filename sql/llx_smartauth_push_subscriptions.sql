@@ -68,4 +68,4 @@ CREATE TABLE llx_smartauth_push_subscriptions (
     status              TINYINT DEFAULT 1 NOT NULL,
 
     tms                 TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=innodb DEFAULT CHARSET=utf8mb4;
+) ENGINE=innodb;

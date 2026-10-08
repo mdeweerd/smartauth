@@ -19,9 +19,9 @@
 CREATE TABLE llx_smartauth_sync_events (
     rowid INTEGER AUTO_INCREMENT PRIMARY KEY NOT NULL,
     fk_client INTEGER NOT NULL,
-    event_type VARCHAR(32) NOT NULL COMMENT 'register, pull, push, conflict, resolve, error',
+    event_type VARCHAR(32) NOT NULL, -- register, pull, push, conflict, resolve, error
     table_name VARCHAR(64) DEFAULT NULL,
     object_id INTEGER DEFAULT NULL,
-    event_data TEXT DEFAULT NULL COMMENT 'JSON: additional event details',
+    event_data TEXT DEFAULT NULL, -- JSON: additional event details
     date_creation DATETIME NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=innodb;
