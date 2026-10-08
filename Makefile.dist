@@ -8,12 +8,17 @@ DOC_HOST     ?= doc.cap-rel.fr
 DOC_PATH     ?= /home/webs/doc.cap-rel.fr/marginaliamd/data/documents/$(MODULE)
 MARGINALIAMD ?= $(HOME)/dev/marginaliamd
 # Checkout of the shared stubs repository the stubs target copies into
-STUBS_REPO   ?= $(HOME)/dev/caprel-stubs
+STUBS_REPO   ?= /home/groups/devs/code/caprel-stubs
+# Stub generator used by the stubs target. Install it with:
+#   composer global require php-stubs/generator
+# Not giacocorsiglia/stubs-generator: that older project stopped at v0.5 and
+# lacks --include-inaccessible-class-nodes.
+GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 
 .DEFAULT_GOAL := help
 .PHONY: help test zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews-client \
 	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitest dolitest-howto \
-	publish publish-check
+	publish publish-check stubs
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
 # keeps using this file instead of falling back to the Makefile wrapper.
@@ -337,8 +342,10 @@ apidoc:
 composerdump:
 	php7.4 /usr/local/bin/composer.phar dump-autoload --optimize --classmap-authoritative --ansi
 
-stubs: api/*.php dolMapping/*.php
-	~/.config/composer/vendor/bin/generate-stubs \
+stubs:
+	@if [ ! -x "$(GENERATE_STUBS)" ]; then echo "generate-stubs not found at $(GENERATE_STUBS), run: composer global require php-stubs/generator" >&2; exit 1; fi
+	@if [ ! -d "$(STUBS_REPO)" ]; then echo "stubs repository not found at $(STUBS_REPO)" >&2; exit 1; fi
+	$(GENERATE_STUBS) \
 		api/*.php \
 		--include-inaccessible-class-nodes \
 		--force \
@@ -350,7 +357,7 @@ stubs: api/*.php dolMapping/*.php
 		--constants \
 		--documented-globals \
 		--out="stubs/smartauth-stubs.php"
-	~/.config/composer/vendor/bin/generate-stubs \
+	$(GENERATE_STUBS) \
 		dolMapping/*.php \
 		--include-inaccessible-class-nodes \
 		--force \
@@ -364,7 +371,7 @@ stubs: api/*.php dolMapping/*.php
 		--out="stubs/dolmapping-stubs.php"
 	mkdir -p $(STUBS_REPO)/$(MODULE)
 	cp -a stubs/* $(STUBS_REPO)/$(MODULE)
-	echo "stubs copied to $(STUBS_REPO)/ please commit that repo !"
+	@echo "stubs copied to $(STUBS_REPO)/ please commit that repo !"
 
 cleandevsqlite:
 	if [ -d vendor/cap-rel/dolibarr-integration-sqlite/ ]; then cd vendor/cap-rel/dolibarr-integration-sqlite/ && git reset --hard; fi
