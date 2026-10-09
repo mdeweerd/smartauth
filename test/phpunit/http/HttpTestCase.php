@@ -16,7 +16,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 abstract class HttpTestCase extends TestCase
 {
-    /** @var int Server port (reserved 8885, cf capdoc:TESTING_PWA.md; overwritten in setUpBeforeClass) */
+    /** @var int Server port (reserved 8885, cf capdoc:PORTS.md; overwritten in setUpBeforeClass) */
     protected static int $serverPort = 8885;
 
     /** @var int|null Server process ID */
@@ -45,7 +45,7 @@ abstract class HttpTestCase extends TestCase
         self::$routerPath = $projectRoot . '/test/http/router.php';
         self::$documentRoot = $projectRoot;
 
-        // Reserved backend port for smartauth (capdoc:TESTING_PWA.md), overridable
+        // Reserved backend port for smartauth (capdoc:PORTS.md), overridable
         // via SMARTAUTH_TEST_BACKEND_PORT (defined once in the project settings).
         // Never hardcode the absolute port. findAvailablePort is a last-resort
         // fallback if the reserved port is momentarily busy.
