@@ -15,7 +15,7 @@
  *
  * So publish the project under a directory whose last segment IS 'smartauth',
  * through a symlink kept outside the repository (never inside, which would
- * create the scan loop described in ~/docs/SYMLINK_LOOP.md).
+ * create the scan loop described in capdoc:SYMLINK_LOOP.md).
  */
 
 /**

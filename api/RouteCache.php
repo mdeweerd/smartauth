@@ -132,7 +132,7 @@ class RouteCache
             . " the declarative route registry is active (declared modules=[" . implode(',', $declared) . "])"
             . " and '" . $module . "' does not declare module_parts['smartauth']."
             . " Its API routes will return 403/404. Fix: add 'smartauth' => array('routes' => 1) to "
-            . $module . "'s module descriptor and re-enable the module (see ~/docs/MODULE.md section 7a).",
+            . $module . "'s module descriptor and re-enable the module (see capdoc:MODULE.md section 7a).",
             LOG_ERR
         );
     }
@@ -379,7 +379,7 @@ class RouteCache
      * module_parts['smartauth'] => array('routes' => 1) in its descriptor (and be
      * re-enabled so the constant is written). Otherwise, as soon as ANY other
      * module declares it, this module is excluded from the declarative set and
-     * its routes silently disappear. See ~/docs/MODULE.md section 7a.
+     * its routes silently disappear. See capdoc:MODULE.md section 7a.
      *
      * @return array<string,string> [moduleName => absolute LocalRoutes.php path]
      */
@@ -710,7 +710,7 @@ class RouteCache
                 "[SmartAuth] RouteCache: module '" . $mod . "' is ENABLED and exposes api/LocalRoutes.php"
                 . " but does NOT declare module_parts['smartauth'] => array('routes' => 1) in its descriptor."
                 . " Its API routes are NOT loaded. Add the declaration and re-enable the module"
-                . " (see ~/docs/MODULE.md section 7a).",
+                . " (see capdoc:MODULE.md section 7a).",
                 LOG_WARNING
             );
         }

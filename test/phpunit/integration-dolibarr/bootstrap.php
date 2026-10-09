@@ -38,7 +38,7 @@ if (is_link($originalDbPath)) {
 // Restore ONLY the SQLite database file, never the whole working tree. A
 // 'git reset --hard' here would wipe uncommitted work when the package is a
 // local dev checkout linked as a symlink (composer path repository, cf
-// ~/docs/DOLIBARR_SQLITE_DEV_LINK.md) -- the reset would run *through* the
+// capdoc:DOLIBARR_SQLITE_DEV_LINK.md) -- the reset would run *through* the
 // symlink and blow away in-progress driver/schema changes in the shared
 // source. 'git checkout HEAD -- <sdb>' restores the known-clean database for
 // both the copied-package and the linked-source setups, and touches no code.

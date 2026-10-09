@@ -30,7 +30,7 @@ THIS_MAKEFILE := $(firstword $(MAKEFILE_LIST))
 RELEASE_DIR ?= $(if $(TMPDIR),$(TMPDIR),/tmp)
 
 # Release announcement: one file per repository, rewritten for each version
-# (convention and rationale in ~/docs/DOLINEWS.md). The version is read from the
+# (convention and rationale in capdoc:DOLINEWS.md). The version is read from the
 # module descriptor, the same source buildzip.php uses, so "make annonce-check"
 # compares the announcement against the version actually about to ship.
 ANNONCE ?= docs/dolinews.md

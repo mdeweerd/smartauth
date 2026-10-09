@@ -2876,7 +2876,7 @@ describe('usePushNotifications', () => {
 
 ### 11.6 Commandes de test
 
-Le module utilise les configurations PHPUnit dédiées (cf. `~/docs/TESTING.md`),
+Le module utilise les configurations PHPUnit dédiées (cf. `capdoc:TESTING.md`),
 pas un alias `composer test-integration`.
 
 ```bash

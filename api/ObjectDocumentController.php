@@ -912,7 +912,7 @@ class ObjectDocumentController
      * Resolve a share hash to a file path via ecm_files.
      *
      * Applies the same gating as SmartFileController::_loadAndValidateFile
-     * (the reference implementation cited by ~/docs/MODULE.md):
+     * (the reference implementation cited by capdoc:MODULE.md):
      *   - the file must belong to the caller's entity (or be entity 0);
      *   - the caller must pass dol_check_secure_access_document for the
      *     resolved modulepart with mode='read'.

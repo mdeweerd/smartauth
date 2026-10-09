@@ -39,7 +39,7 @@ class OAuthBackendLoginFlowTest extends DolibarrRealTestCase
     {
         parent::setUpBeforeClass();
 
-        // Window of the project (cf ~/docs/TESTING_PWA.md), first free port
+        // Window of the project (cf capdoc:TESTING_PWA.md), first free port
         // after the REST router one. Never hardcoded.
         $port = (int) (getenv('SMARTAUTH_TEST_BACKEND_PORT') ?: 8885) + 1;
         while (@fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1)) {

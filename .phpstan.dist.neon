@@ -4,7 +4,7 @@ parameters:
 	# The module floor, and what the CI runners use (phpstan-php-74-doli-*).
 	# Without it the analysis follows the PHP running it -- 8.2 on a dev box --
 	# and misses everything that only breaks on 7.4, where OpenSSLAsymmetricKey
-	# does not exist yet. See ~/docs/DOLINEWS.md on the same trap.
+	# does not exist yet. See capdoc:DOLINEWS.md on the same trap.
 	phpVersion: 70400
 	# The core PHPDoc is demonstrably wrong (see the stub below), so a type
 	# coming from a docblock must not be treated as a certainty.
@@ -155,7 +155,7 @@ parameters:
 	# in 20), so "unmatched" is the normal state on the other versions. Turn it
 	# on for a clean-up pass, cross the results over every version, and drop
 	# only the patterns unmatched everywhere -- recipe in
-	# ~/docs/PHPSTAN_DOLIBARR.md section 5.
+	# capdoc:PHPSTAN_DOLIBARR.md section 5.
 	reportUnmatchedIgnoredErrors: false
 	universalObjectCratesClasses:
 		- stdClass

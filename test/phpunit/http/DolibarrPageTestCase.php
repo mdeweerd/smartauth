@@ -104,7 +104,7 @@ abstract class DolibarrPageTestCase extends TestCase
             self::markTestSkipped('cap-rel/dolibarr-integration-sqlite is not installed');
         }
 
-        // Port: reserved window of the project (cf ~/docs/TESTING_PWA.md).
+        // Port: reserved window of the project (cf capdoc:TESTING_PWA.md).
         // 8885 serves the REST router and 8886 the OAuth smoke suite, so this
         // harness takes the next ones. Never hardcoded: it is derived from the
         // env var defined in the project settings.

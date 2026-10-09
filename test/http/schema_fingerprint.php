@@ -7,7 +7,7 @@
  * the only state surviving between two requests is on disk: a marker file next
  * to the RAM database. Storing this fingerprint in that marker is what makes it
  * safe to install the module ONCE per database instead of once per request
- * (~0.1 to 0.4s each, cf ~/docs/TESTING_PHPUNIT_SPEED.md, "snapshots partagés").
+ * (~0.1 to 0.4s each, cf capdoc:TESTING_PHPUNIT_SPEED.md, "snapshots partagés").
  *
  * A marker keyed on nothing would serve a stale schema after an edit to sql/ or
  * to the module descriptor -- the exact failure mode the doc warns about. So the

@@ -21,7 +21,7 @@
  * post-update-cmd so the link survives a reinstall.
  *
  * The same script applies verbatim to every other consumer project (see
- * ~/docs/DOLIBARR_SQLITE_DEV_LINK.md); only the relative sibling path matters.
+ * capdoc:DOLIBARR_SQLITE_DEV_LINK.md); only the relative sibling path matters.
  */
 
 $projectRoot = dirname(__DIR__);

@@ -5,7 +5,7 @@ namespace SmartAuth\Tests\Http;
 /**
  * HTTP functional tests for the generic objects/{objtype} REST facade.
  *
- * Per ~/docs/TESTING_HTTP.md a dedicated RestApiHttpTest is mandatory for any
+ * Per capdoc:TESTING_HTTP.md a dedicated RestApiHttpTest is mandatory for any
  * front-controller REST endpoint dispatched through SmartAuth\Api\RouteController:
  * the admin-page suites never touch the REST router, so a broken route would
  * ship green without this test. It runs the facade routes over a real php -S
