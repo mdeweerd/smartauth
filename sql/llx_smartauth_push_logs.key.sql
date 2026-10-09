@@ -14,11 +14,11 @@
 -- along with this program.  If not, see https://www.gnu.org/licenses/.
 
 -- Indexes for llx_smartauth_push_logs.
-ALTER TABLE llx_smartauth_push_logs ADD INDEX idx_pushlog_subject (subject_type, fk_user);
-ALTER TABLE llx_smartauth_push_logs ADD INDEX idx_pushlog_subject_account (subject_type, fk_societe_account);
-ALTER TABLE llx_smartauth_push_logs ADD INDEX idx_pushlog_subject_member (subject_type, fk_adherent);
-ALTER TABLE llx_smartauth_push_logs ADD INDEX idx_pushlog_subscription (fk_subscription);
-ALTER TABLE llx_smartauth_push_logs ADD INDEX idx_pushlog_type (notification_type);
-ALTER TABLE llx_smartauth_push_logs ADD INDEX idx_pushlog_success (success);
-ALTER TABLE llx_smartauth_push_logs ADD INDEX idx_pushlog_entity (entity);
-ALTER TABLE llx_smartauth_push_logs ADD INDEX idx_pushlog_date (date_creation);
+CREATE INDEX idx_pushlog_subject ON llx_smartauth_push_logs (subject_type, fk_user);
+CREATE INDEX idx_pushlog_subject_account ON llx_smartauth_push_logs (subject_type, fk_societe_account);
+CREATE INDEX idx_pushlog_subject_member ON llx_smartauth_push_logs (subject_type, fk_adherent);
+CREATE INDEX idx_pushlog_subscription ON llx_smartauth_push_logs (fk_subscription);
+CREATE INDEX idx_pushlog_type ON llx_smartauth_push_logs (notification_type);
+CREATE INDEX idx_pushlog_success ON llx_smartauth_push_logs (success);
+CREATE INDEX idx_pushlog_entity ON llx_smartauth_push_logs (entity);
+CREATE INDEX idx_pushlog_date ON llx_smartauth_push_logs (date_creation);

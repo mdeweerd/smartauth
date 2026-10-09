@@ -18,10 +18,10 @@
 -- UPSERT logic does an explicit SELECT-then-INSERT/UPDATE and does NOT rely on
 -- ON DUPLICATE KEY, so correctness does not depend on this index being created
 -- (relevant on SQLite, which ignores the prefix length).
-ALTER TABLE llx_smartauth_push_subscriptions ADD UNIQUE INDEX uk_push_endpoint (endpoint(500));
-ALTER TABLE llx_smartauth_push_subscriptions ADD INDEX idx_push_subject_user (subject_type, fk_user);
-ALTER TABLE llx_smartauth_push_subscriptions ADD INDEX idx_push_subject_account (subject_type, fk_societe_account);
-ALTER TABLE llx_smartauth_push_subscriptions ADD INDEX idx_push_subject_member (subject_type, fk_adherent);
-ALTER TABLE llx_smartauth_push_subscriptions ADD INDEX idx_push_fk_device (fk_device);
-ALTER TABLE llx_smartauth_push_subscriptions ADD INDEX idx_push_entity (entity);
-ALTER TABLE llx_smartauth_push_subscriptions ADD INDEX idx_push_status (status);
+CREATE UNIQUE INDEX uk_push_endpoint ON llx_smartauth_push_subscriptions (endpoint(500));
+CREATE INDEX idx_push_subject_user ON llx_smartauth_push_subscriptions (subject_type, fk_user);
+CREATE INDEX idx_push_subject_account ON llx_smartauth_push_subscriptions (subject_type, fk_societe_account);
+CREATE INDEX idx_push_subject_member ON llx_smartauth_push_subscriptions (subject_type, fk_adherent);
+CREATE INDEX idx_push_fk_device ON llx_smartauth_push_subscriptions (fk_device);
+CREATE INDEX idx_push_entity ON llx_smartauth_push_subscriptions (entity);
+CREATE INDEX idx_push_status ON llx_smartauth_push_subscriptions (status);

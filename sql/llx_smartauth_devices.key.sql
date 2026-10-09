@@ -15,11 +15,11 @@
 
 
 -- BEGIN MODULEBUILDER INDEXES
-ALTER TABLE llx_smartauth_devices ADD INDEX idx_smartauth_devices_rowid (rowid);
+CREATE INDEX idx_smartauth_devices_rowid ON llx_smartauth_devices (rowid);
 ALTER TABLE llx_smartauth_devices ADD CONSTRAINT llx_smartauth_devices_fk_user_creat FOREIGN KEY (fk_user_creat) REFERENCES llx_user(rowid);
-ALTER TABLE llx_smartauth_devices ADD INDEX idx_smartauth_devices_status (status);
-ALTER TABLE llx_smartauth_devices ADD UNIQUE INDEX idx_smartauth_devices_uuid (uuid);
-ALTER TABLE llx_smartauth_devices ADD INDEX idx_smartauth_devices_fk_user_device (fk_user_device);
+CREATE INDEX idx_smartauth_devices_status ON llx_smartauth_devices (status);
+CREATE UNIQUE INDEX idx_smartauth_devices_uuid ON llx_smartauth_devices (uuid);
+CREATE INDEX idx_smartauth_devices_fk_user_device ON llx_smartauth_devices (fk_user_device);
 -- END MODULEBUILDER INDEXES
 
 --ALTER TABLE llx_smartauth_devices ADD UNIQUE INDEX uk_smartauth_devices_fieldxy(fieldx, fieldy);

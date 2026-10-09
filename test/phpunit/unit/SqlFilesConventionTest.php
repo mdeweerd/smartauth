@@ -116,9 +116,9 @@ class SqlFilesConventionTest extends TestCase
         foreach ($expected as $file => $columns) {
             $sql = implode(";\n", $this->statements($this->sqlDir() . '/' . $file));
             foreach ($columns as $column) {
-                $this->assertMatchesRegularExpression('/ADD INDEX \w+ \(' . $column . '\b/i', $sql, $file . ' misses an index on ' . $column);
+                $this->assertMatchesRegularExpression('/(?:ADD INDEX \w+|CREATE INDEX \w+ ON \w+) \(' . $column . '\b/i', $sql, $file . ' misses an index on ' . $column);
             }
-            $this->assertDoesNotMatchRegularExpression('/ADD INDEX \w+ \(rowid\)/i', $sql, $file . ' indexes the primary key again');
+            $this->assertDoesNotMatchRegularExpression('/(?:ADD INDEX \w+|CREATE INDEX \w+ ON \w+) \(rowid\)/i', $sql, $file . ' indexes the primary key again');
         }
     }
 

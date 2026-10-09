@@ -8,7 +8,7 @@
 -- =============================================================================
 -- Indexes and Foreign Keys for llx_smartauth_user_devices
 -- =============================================================================
-ALTER TABLE llx_smartauth_user_devices ADD UNIQUE INDEX uk_smartauth_user_devices_user_label_entity (fk_user, label, entity);
-ALTER TABLE llx_smartauth_user_devices ADD INDEX idx_smartauth_user_devices_fk_user (fk_user);
-ALTER TABLE llx_smartauth_user_devices ADD INDEX idx_smartauth_user_devices_status (status);
+CREATE UNIQUE INDEX uk_smartauth_user_devices_user_label_entity ON llx_smartauth_user_devices (fk_user, label, entity);
+CREATE INDEX idx_smartauth_user_devices_fk_user ON llx_smartauth_user_devices (fk_user);
+CREATE INDEX idx_smartauth_user_devices_status ON llx_smartauth_user_devices (status);
 ALTER TABLE llx_smartauth_user_devices ADD CONSTRAINT fk_smartauth_user_devices_user FOREIGN KEY (fk_user) REFERENCES llx_user(rowid);

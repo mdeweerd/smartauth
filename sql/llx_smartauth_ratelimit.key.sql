@@ -13,4 +13,4 @@
 -- You should have received a copy of the GNU Affero General Public License
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-ALTER TABLE llx_smartauth_ratelimit ADD INDEX idx_identifier_action_time (identifier, action, attempt_time);
+CREATE INDEX idx_identifier_action_time ON llx_smartauth_ratelimit (identifier, action, attempt_time);

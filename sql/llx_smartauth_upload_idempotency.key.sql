@@ -8,7 +8,7 @@
 -- =============================================================================
 -- Indexes and Foreign Keys for llx_smartauth_upload_idempotency
 -- =============================================================================
-ALTER TABLE llx_smartauth_upload_idempotency ADD UNIQUE INDEX uk_upload_idempotency_token_user (idempotency_token, fk_user, entity);
-ALTER TABLE llx_smartauth_upload_idempotency ADD INDEX idx_upload_idempotency_status (status);
-ALTER TABLE llx_smartauth_upload_idempotency ADD INDEX idx_upload_idempotency_created (created_at);
+CREATE UNIQUE INDEX uk_upload_idempotency_token_user ON llx_smartauth_upload_idempotency (idempotency_token, fk_user, entity);
+CREATE INDEX idx_upload_idempotency_status ON llx_smartauth_upload_idempotency (status);
+CREATE INDEX idx_upload_idempotency_created ON llx_smartauth_upload_idempotency (created_at);
 ALTER TABLE llx_smartauth_upload_idempotency ADD CONSTRAINT fk_upload_idempotency_user FOREIGN KEY (fk_user) REFERENCES llx_user(rowid) ON DELETE CASCADE;

@@ -13,4 +13,4 @@
 -- You should have received a copy of the GNU Affero General Public License
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-ALTER TABLE llx_smartauth_jti_used ADD INDEX idx_used_at (used_at);
+CREATE INDEX idx_used_at ON llx_smartauth_jti_used (used_at);

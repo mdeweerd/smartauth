@@ -13,7 +13,7 @@
 -- You should have received a copy of the GNU General Public License
 -- along with this program.  If not, see https://www.gnu.org/licenses/.
 
-ALTER TABLE llx_smartauth_sync_events ADD INDEX idx_fk_client (fk_client);
-ALTER TABLE llx_smartauth_sync_events ADD INDEX idx_event_type (event_type);
-ALTER TABLE llx_smartauth_sync_events ADD INDEX idx_date_creation (date_creation);
-ALTER TABLE llx_smartauth_sync_events ADD INDEX idx_table_object (table_name, object_id);
+CREATE INDEX idx_smartauth_sync_events_fk_client ON llx_smartauth_sync_events (fk_client);
+CREATE INDEX idx_event_type ON llx_smartauth_sync_events (event_type);
+CREATE INDEX idx_date_creation ON llx_smartauth_sync_events (date_creation);
+CREATE INDEX idx_smartauth_sync_events_table_object ON llx_smartauth_sync_events (table_name, object_id);

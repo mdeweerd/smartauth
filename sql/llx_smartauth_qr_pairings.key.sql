@@ -8,8 +8,8 @@
 -- =============================================================================
 -- Indexes and Foreign Keys for llx_smartauth_qr_pairings
 -- =============================================================================
-ALTER TABLE llx_smartauth_qr_pairings ADD UNIQUE INDEX uk_qr_pairings_pairing_id (pairing_id);
-ALTER TABLE llx_smartauth_qr_pairings ADD INDEX idx_qr_pairings_fk_user (fk_user);
-ALTER TABLE llx_smartauth_qr_pairings ADD INDEX idx_qr_pairings_status (status);
-ALTER TABLE llx_smartauth_qr_pairings ADD INDEX idx_qr_pairings_expires_at (expires_at);
+CREATE UNIQUE INDEX uk_qr_pairings_pairing_id ON llx_smartauth_qr_pairings (pairing_id);
+CREATE INDEX idx_qr_pairings_fk_user ON llx_smartauth_qr_pairings (fk_user);
+CREATE INDEX idx_qr_pairings_status ON llx_smartauth_qr_pairings (status);
+CREATE INDEX idx_qr_pairings_expires_at ON llx_smartauth_qr_pairings (expires_at);
 ALTER TABLE llx_smartauth_qr_pairings ADD CONSTRAINT fk_qr_pairings_user FOREIGN KEY (fk_user) REFERENCES llx_user(rowid) ON DELETE CASCADE;

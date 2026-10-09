@@ -20,18 +20,18 @@
 -- -----------------------------------------------------------------------------
 -- llx_smartauth_oauth_clients
 -- -----------------------------------------------------------------------------
-ALTER TABLE llx_smartauth_oauth_clients ADD UNIQUE INDEX uk_client_id (client_id);
-ALTER TABLE llx_smartauth_oauth_clients ADD INDEX idx_entity (entity);
-ALTER TABLE llx_smartauth_oauth_clients ADD INDEX idx_status (status);
-ALTER TABLE llx_smartauth_oauth_clients ADD INDEX idx_oauth_clients_service_user (fk_service_user);
+CREATE UNIQUE INDEX uk_client_id ON llx_smartauth_oauth_clients (client_id);
+CREATE INDEX idx_smartauth_oauth_clients_entity ON llx_smartauth_oauth_clients (entity);
+CREATE INDEX idx_smartauth_oauth_clients_status ON llx_smartauth_oauth_clients (status);
+CREATE INDEX idx_oauth_clients_service_user ON llx_smartauth_oauth_clients (fk_service_user);
 
 -- -----------------------------------------------------------------------------
 -- llx_smartauth_oauth_codes
 -- -----------------------------------------------------------------------------
-ALTER TABLE llx_smartauth_oauth_codes ADD UNIQUE INDEX uk_code_hash (code_hash);
-ALTER TABLE llx_smartauth_oauth_codes ADD INDEX idx_fk_client (fk_client);
-ALTER TABLE llx_smartauth_oauth_codes ADD INDEX idx_fk_user (fk_user);
-ALTER TABLE llx_smartauth_oauth_codes ADD INDEX idx_expires (expires_at);
+CREATE UNIQUE INDEX uk_code_hash ON llx_smartauth_oauth_codes (code_hash);
+CREATE INDEX idx_smartauth_oauth_codes_fk_client ON llx_smartauth_oauth_codes (fk_client);
+CREATE INDEX idx_smartauth_oauth_codes_fk_user ON llx_smartauth_oauth_codes (fk_user);
+CREATE INDEX idx_smartauth_oauth_codes_expires ON llx_smartauth_oauth_codes (expires_at);
 ALTER TABLE llx_smartauth_oauth_codes ADD CONSTRAINT fk_oauth_code_client FOREIGN KEY (fk_client) REFERENCES llx_smartauth_oauth_clients(rowid) ON DELETE CASCADE;
 -- NO foreign key on fk_user: an external subject writes the sentinel 0 there
 -- (see llx_smartauth_email_validation.key.sql for the full rationale, and
@@ -40,19 +40,19 @@ ALTER TABLE llx_smartauth_oauth_codes ADD CONSTRAINT fk_oauth_code_client FOREIG
 -- -----------------------------------------------------------------------------
 -- llx_smartauth_oauth_tokens
 -- -----------------------------------------------------------------------------
-ALTER TABLE llx_smartauth_oauth_tokens ADD UNIQUE INDEX uk_token_hash (token_hash);
-ALTER TABLE llx_smartauth_oauth_tokens ADD INDEX idx_fk_client (fk_client);
-ALTER TABLE llx_smartauth_oauth_tokens ADD INDEX idx_fk_user (fk_user);
-ALTER TABLE llx_smartauth_oauth_tokens ADD INDEX idx_token_type (token_type);
-ALTER TABLE llx_smartauth_oauth_tokens ADD INDEX idx_expires (expires_at);
-ALTER TABLE llx_smartauth_oauth_tokens ADD INDEX idx_jti (jti);
+CREATE UNIQUE INDEX uk_token_hash ON llx_smartauth_oauth_tokens (token_hash);
+CREATE INDEX idx_smartauth_oauth_tokens_fk_client ON llx_smartauth_oauth_tokens (fk_client);
+CREATE INDEX idx_smartauth_oauth_tokens_fk_user ON llx_smartauth_oauth_tokens (fk_user);
+CREATE INDEX idx_token_type ON llx_smartauth_oauth_tokens (token_type);
+CREATE INDEX idx_smartauth_oauth_tokens_expires ON llx_smartauth_oauth_tokens (expires_at);
+CREATE INDEX idx_jti ON llx_smartauth_oauth_tokens (jti);
 ALTER TABLE llx_smartauth_oauth_tokens ADD CONSTRAINT fk_oauth_token_client FOREIGN KEY (fk_client) REFERENCES llx_smartauth_oauth_clients(rowid) ON DELETE CASCADE;
 -- NO foreign key on fk_user: sentinel 0 for external subjects, cf update_016.sql.
 
 -- -----------------------------------------------------------------------------
 -- llx_smartauth_oauth_consents
 -- -----------------------------------------------------------------------------
-ALTER TABLE llx_smartauth_oauth_consents ADD UNIQUE INDEX uk_client_user (fk_client, fk_user, entity);
-ALTER TABLE llx_smartauth_oauth_consents ADD INDEX idx_fk_user (fk_user);
+CREATE UNIQUE INDEX uk_client_user ON llx_smartauth_oauth_consents (fk_client, fk_user, entity);
+CREATE INDEX idx_smartauth_oauth_consents_fk_user ON llx_smartauth_oauth_consents (fk_user);
 ALTER TABLE llx_smartauth_oauth_consents ADD CONSTRAINT fk_oauth_consent_client FOREIGN KEY (fk_client) REFERENCES llx_smartauth_oauth_clients(rowid) ON DELETE CASCADE;
 -- NO foreign key on fk_user: sentinel 0 for external subjects, cf update_016.sql.

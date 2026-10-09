@@ -16,10 +16,10 @@
 -- =============================================================================
 -- Indexes and Foreign Keys for llx_smartauth_email_validation
 -- =============================================================================
-ALTER TABLE llx_smartauth_email_validation ADD INDEX idx_token_hash (token_hash);
-ALTER TABLE llx_smartauth_email_validation ADD INDEX idx_fk_user (fk_user);
-ALTER TABLE llx_smartauth_email_validation ADD INDEX idx_purpose (purpose);
-ALTER TABLE llx_smartauth_email_validation ADD INDEX idx_expires_at (expires_at);
+CREATE INDEX idx_token_hash ON llx_smartauth_email_validation (token_hash);
+CREATE INDEX idx_smartauth_email_validation_fk_user ON llx_smartauth_email_validation (fk_user);
+CREATE INDEX idx_purpose ON llx_smartauth_email_validation (purpose);
+CREATE INDEX idx_smartauth_email_validation_expires_at ON llx_smartauth_email_validation (expires_at);
 -- NO foreign key on fk_user, deliberately. An external subject (account /
 -- member) stores its id in fk_societe_account / fk_adherent and writes the
 -- SENTINEL 0 here, the column being NOT NULL. On InnoDB, 0 is not NULL: the

@@ -15,10 +15,10 @@
 
 -- idx_revoked_at: drives the GET /oauth/revoked-jti?since=<ts> filter, the
 -- single hot query of the table (called every 10 minutes by every backend).
-ALTER TABLE llx_smartauth_revoked_jti ADD INDEX idx_revoked_at (revoked_at);
+CREATE INDEX idx_revoked_at ON llx_smartauth_revoked_jti (revoked_at);
 
 -- idx_expires_at: drives the purge query (DELETE WHERE expires_at < NOW()).
-ALTER TABLE llx_smartauth_revoked_jti ADD INDEX idx_expires_at (expires_at);
+CREATE INDEX idx_smartauth_revoked_jti_expires_at ON llx_smartauth_revoked_jti (expires_at);
 
 -- idx_entity: standard Dolibarr multi-entity filter.
-ALTER TABLE llx_smartauth_revoked_jti ADD INDEX idx_entity (entity);
+CREATE INDEX idx_smartauth_revoked_jti_entity ON llx_smartauth_revoked_jti (entity);

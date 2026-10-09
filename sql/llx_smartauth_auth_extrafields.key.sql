@@ -15,5 +15,5 @@
 
 
 -- BEGIN MODULEBUILDER INDEXES
-ALTER TABLE llx_smartauth_auth_extrafields ADD INDEX idx_auth_fk_object(fk_object);
+CREATE INDEX idx_auth_fk_object ON llx_smartauth_auth_extrafields (fk_object);
 -- END MODULEBUILDER INDEXES

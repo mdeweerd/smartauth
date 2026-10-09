@@ -13,6 +13,6 @@
 -- You should have received a copy of the GNU General Public License
 -- along with this program.  If not, see https://www.gnu.org/licenses/.
 
-ALTER TABLE llx_smartauth_sync_tombstones ADD INDEX idx_table_object (table_name, object_id);
-ALTER TABLE llx_smartauth_sync_tombstones ADD INDEX idx_deleted_at (deleted_at);
-ALTER TABLE llx_smartauth_sync_tombstones ADD INDEX idx_parent (parent_table, parent_id);
+CREATE INDEX idx_smartauth_sync_tombstones_table_object ON llx_smartauth_sync_tombstones (table_name, object_id);
+CREATE INDEX idx_deleted_at ON llx_smartauth_sync_tombstones (deleted_at);
+CREATE INDEX idx_parent ON llx_smartauth_sync_tombstones (parent_table, parent_id);

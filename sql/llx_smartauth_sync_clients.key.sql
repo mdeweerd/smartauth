@@ -13,7 +13,7 @@
 -- You should have received a copy of the GNU General Public License
 -- along with this program.  If not, see https://www.gnu.org/licenses/.
 
-ALTER TABLE llx_smartauth_sync_clients ADD UNIQUE INDEX uk_client_uuid (client_uuid);
-ALTER TABLE llx_smartauth_sync_clients ADD INDEX idx_fk_device (fk_device);
-ALTER TABLE llx_smartauth_sync_clients ADD INDEX idx_status (status);
-ALTER TABLE llx_smartauth_sync_clients ADD INDEX idx_last_sync (last_sync_at);
+CREATE UNIQUE INDEX uk_client_uuid ON llx_smartauth_sync_clients (client_uuid);
+CREATE INDEX idx_fk_device ON llx_smartauth_sync_clients (fk_device);
+CREATE INDEX idx_smartauth_sync_clients_status ON llx_smartauth_sync_clients (status);
+CREATE INDEX idx_last_sync ON llx_smartauth_sync_clients (last_sync_at);

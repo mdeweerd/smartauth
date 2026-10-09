@@ -8,4 +8,4 @@
 -- =============================================================================
 -- Indexes for llx_smartauth_registration_claim
 -- =============================================================================
-ALTER TABLE llx_smartauth_registration_claim ADD UNIQUE INDEX uk_registration_claim_email (entity, email_key);
+CREATE UNIQUE INDEX uk_registration_claim_email ON llx_smartauth_registration_claim (entity, email_key);

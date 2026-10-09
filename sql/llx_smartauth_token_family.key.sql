@@ -13,4 +13,4 @@
 -- You should have received a copy of the GNU Affero General Public License
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-ALTER TABLE llx_smartauth_token_family ADD INDEX idx_fk_user (fk_user);
+CREATE INDEX idx_smartauth_token_family_fk_user ON llx_smartauth_token_family (fk_user);

@@ -17,5 +17,5 @@
 -- application-level pre-check (findServerId) fails cleanly on this index.
 -- Dolibarr's SQLite translator used in tests does not load this file, so the
 -- application pre-check is the only guard there (sequential retry path).
-ALTER TABLE llx_smartauth_sync_idempotency ADD UNIQUE INDEX uk_sync_idempotency (client_uuid, temp_id, object_type, entity);
-ALTER TABLE llx_smartauth_sync_idempotency ADD INDEX idx_sync_idempotency_created (created_at);
+CREATE UNIQUE INDEX uk_sync_idempotency ON llx_smartauth_sync_idempotency (client_uuid, temp_id, object_type, entity);
+CREATE INDEX idx_sync_idempotency_created ON llx_smartauth_sync_idempotency (created_at);

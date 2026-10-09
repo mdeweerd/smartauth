@@ -13,7 +13,7 @@
 -- You should have received a copy of the GNU General Public License
 -- along with this program.  If not, see https://www.gnu.org/licenses/.
 
-ALTER TABLE llx_smartauth_sync_conflicts ADD INDEX idx_fk_client (fk_client);
-ALTER TABLE llx_smartauth_sync_conflicts ADD INDEX idx_status (status);
-ALTER TABLE llx_smartauth_sync_conflicts ADD INDEX idx_table_object (table_name, object_id);
+CREATE INDEX idx_smartauth_sync_conflicts_fk_client ON llx_smartauth_sync_conflicts (fk_client);
+CREATE INDEX idx_smartauth_sync_conflicts_status ON llx_smartauth_sync_conflicts (status);
+CREATE INDEX idx_smartauth_sync_conflicts_table_object ON llx_smartauth_sync_conflicts (table_name, object_id);
 ALTER TABLE llx_smartauth_sync_conflicts ADD CONSTRAINT fk_conflict_client FOREIGN KEY (fk_client) REFERENCES llx_smartauth_sync_clients(rowid) ON DELETE CASCADE;
