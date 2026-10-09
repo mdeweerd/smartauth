@@ -407,6 +407,7 @@ class modSmartauth extends DolibarrModules
 		if (!$this->checkDeclaredTables()) {
 			return -1;
 		}
+		$this->dropLegacyIndexNames();
 
 		// Create extrafields during init.
 		// `smartmaker_annotations` is the shared primitive used by all SmartMaker
@@ -542,6 +543,72 @@ class modSmartauth extends DolibarrModules
 		}
 
 		return true;
+	}
+
+	/**
+	 * Drop the generic index names replaced by table-specific ones.
+	 *
+	 * Several key files used the same index name (idx_fk_user, idx_status...)
+	 * on different tables. Index names are global under SQLite, so only the
+	 * first of each was created there; they are now named after their table.
+	 * A MySQL install made before keeps the old index next to the new one:
+	 * the old one is dropped once the new one exists, so the column is never
+	 * left unindexed.
+	 *
+	 * @return	void
+	 */
+	private function dropLegacyIndexNames()
+	{
+		if (!in_array($this->db->type, array('mysql', 'mysqli'), true)) {
+			return;
+		}
+
+		// Table without prefix, former name, current name
+		$renamed = array(
+			array('smartauth_email_validation', 'idx_fk_user', 'idx_smartauth_email_validation_fk_user'),
+			array('smartauth_email_validation', 'idx_expires_at', 'idx_smartauth_email_validation_expires_at'),
+			array('smartauth_oauth_clients', 'idx_entity', 'idx_smartauth_oauth_clients_entity'),
+			array('smartauth_oauth_clients', 'idx_status', 'idx_smartauth_oauth_clients_status'),
+			array('smartauth_oauth_codes', 'idx_fk_client', 'idx_smartauth_oauth_codes_fk_client'),
+			array('smartauth_oauth_codes', 'idx_fk_user', 'idx_smartauth_oauth_codes_fk_user'),
+			array('smartauth_oauth_codes', 'idx_expires', 'idx_smartauth_oauth_codes_expires'),
+			array('smartauth_oauth_tokens', 'idx_fk_client', 'idx_smartauth_oauth_tokens_fk_client'),
+			array('smartauth_oauth_tokens', 'idx_fk_user', 'idx_smartauth_oauth_tokens_fk_user'),
+			array('smartauth_oauth_tokens', 'idx_expires', 'idx_smartauth_oauth_tokens_expires'),
+			array('smartauth_oauth_consents', 'idx_fk_user', 'idx_smartauth_oauth_consents_fk_user'),
+			array('smartauth_revoked_jti', 'idx_expires_at', 'idx_smartauth_revoked_jti_expires_at'),
+			array('smartauth_revoked_jti', 'idx_entity', 'idx_smartauth_revoked_jti_entity'),
+			array('smartauth_sync_clients', 'idx_status', 'idx_smartauth_sync_clients_status'),
+			array('smartauth_sync_conflicts', 'idx_fk_client', 'idx_smartauth_sync_conflicts_fk_client'),
+			array('smartauth_sync_conflicts', 'idx_status', 'idx_smartauth_sync_conflicts_status'),
+			array('smartauth_sync_conflicts', 'idx_table_object', 'idx_smartauth_sync_conflicts_table_object'),
+			array('smartauth_sync_events', 'idx_fk_client', 'idx_smartauth_sync_events_fk_client'),
+			array('smartauth_sync_events', 'idx_table_object', 'idx_smartauth_sync_events_table_object'),
+			array('smartauth_sync_tombstones', 'idx_table_object', 'idx_smartauth_sync_tombstones_table_object'),
+			array('smartauth_token_family', 'idx_fk_user', 'idx_smartauth_token_family_fk_user'),
+		);
+
+		$indexesByTable = array();
+		foreach ($renamed as $index) {
+			list($table, $oldName, $newName) = $index;
+			if (!isset($indexesByTable[$table])) {
+				$indexesByTable[$table] = array();
+				$resql = $this->db->query("SHOW INDEX FROM ".MAIN_DB_PREFIX.$table);
+				if (!$resql) {
+					dol_syslog(get_class($this).'::dropLegacyIndexNames cannot list indexes of '.MAIN_DB_PREFIX.$table.': '.$this->db->lasterror(), LOG_ERR);
+					continue;
+				}
+				while ($obj = $this->db->fetch_object($resql)) {
+					$indexesByTable[$table][$obj->Key_name] = true;
+				}
+				$this->db->free($resql);
+			}
+			if (isset($indexesByTable[$table][$oldName]) && isset($indexesByTable[$table][$newName])) {
+				if (!$this->db->query("ALTER TABLE ".MAIN_DB_PREFIX.$table." DROP INDEX ".$oldName)) {
+					dol_syslog(get_class($this).'::dropLegacyIndexNames cannot drop '.$oldName.' on '.MAIN_DB_PREFIX.$table.': '.$this->db->lasterror(), LOG_ERR);
+				}
+			}
+		}
 	}
 
 	/**
