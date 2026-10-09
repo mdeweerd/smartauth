@@ -77,12 +77,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/rycks/dolibarr-integration-sqlite.git",
-                "reference": "3480c6388596613c24e1def80ce7a8ead068532f"
+                "reference": "f3df90a21eeef0c2f2f4b2734ff1a46c719e98b0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/rycks/dolibarr-integration-sqlite/zipball/3480c6388596613c24e1def80ce7a8ead068532f",
-                "reference": "3480c6388596613c24e1def80ce7a8ead068532f",
+                "url": "https://api.github.com/repos/rycks/dolibarr-integration-sqlite/zipball/f3df90a21eeef0c2f2f4b2734ff1a46c719e98b0",
+                "reference": "f3df90a21eeef0c2f2f4b2734ff1a46c719e98b0",
                 "shasum": ""
             },
             "require": {
@@ -127,7 +127,7 @@
                     "type": "open_collective"
                 }
             ],
-            "time": "2026-07-15T07:41:55+00:00"
+            "time": "2026-10-07T08:28:55+00:00"
         },
         {
             "name": "doctrine/instantiator",
