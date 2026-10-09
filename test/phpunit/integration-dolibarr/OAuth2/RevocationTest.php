@@ -410,9 +410,11 @@ class RevocationTest extends OAuthTestCase
     {
         $client = $this->createTestClient(['client_id' => 'client-ent-' . uniqid()]);
         $user = $this->createTestUser();
-        $local = $this->createConsent($client, $user, ['openid']);
+        // uk_client_user is unique on (fk_client, fk_user, entity): move the first consent
+        // to entity 2 before creating the local one
         $foreign = $this->createConsent($client, $user, ['openid']);
         $this->db->query("UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_consents SET entity = 2 WHERE rowid = " . (int) $foreign->id);
+        $local = $this->createConsent($client, $user, ['openid']);
 
         \SmartAuthOAuthConsent::revokeAllForUser($this->db, $user->id);
         \SmartAuthOAuthConsent::revokeAllForClient($this->db, $client->id);
