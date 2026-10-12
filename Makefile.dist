@@ -16,7 +16,7 @@ STUBS_REPO   ?= /home/groups/devs/code/caprel-stubs
 GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 
 .DEFAULT_GOAL := help
-.PHONY: help test zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews-client \
+.PHONY: help test zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews dolinews-client \
 	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitest dolitest-howto \
 	publish publish-check stubs
 
@@ -34,6 +34,10 @@ RELEASE_DIR ?= $(if $(TMPDIR),$(TMPDIR),/tmp)
 # module descriptor, the same source buildzip.php uses, so "make annonce-check"
 # compares the announcement against the version actually about to ship.
 ANNONCE ?= docs/dolinews.md
+# 1 when the CI announces on the version tag (job annonce:soumission of
+# gitlab-caprel-settings/dolibarr-dolinews.yml): "make publish" then leaves the
+# submission to the CI, which only reads what the tagged commit contains.
+ANNONCE_BY_CI := $(shell grep -qs 'dolibarr-dolinews.yml' .gitlab-ci.yml && echo 1)
 # DoliNews client, installed on its own outside vendor/ exactly like the CI
 # announcement jobs do (gitlab-caprel-settings/dolibarr-dolinews.yml). It needs
 # PHP 8.1: as a require-dev it would make every "composer install" of the
@@ -83,6 +87,7 @@ help:
 	@echo '  publish        -  build, tag, deploy the doc, mirror, drop the demo archive'
 	@echo '  annonce-check  -  check the DoliNews announcement, offline'
 	@echo '  annonce        -  submit the DoliNews announcement (DOLINEWS_API_TOKEN)'
+	@echo '  dolinews       -  submit the announcement by hand, only if the CI job failed'
 	@echo '  nextcloud      -  mirror the archive and the ChangeLog on cloud.cap-rel.fr'
 	@echo '  dolitest       -  drop the archive in the dolitest.fr support box'
 	@echo '  dolistore      -  fill the DoliStore sheet without submitting (dry run)'
@@ -171,6 +176,9 @@ annonce: $(DOLINEWS_BIN)/publish-article.php
 		exit 1; \
 	fi; \
 	php $(DOLINEWS_BIN)/publish-article.php "$(ANNONCE)"
+
+# Manual submission, e.g. when the CI job failed: same as "make annonce".
+dolinews: annonce
 
 # An announcement that does not link the demo is refused, not merely reported.
 # Inert here while DEMO_URL is empty (smartauth has no demo page of its own).
@@ -303,6 +311,13 @@ publish-check:
 		|| { echo "ERROR: ChangeLog.md has no '## $(VERSION)' section."; exit 1; }
 	@test -f "docs/users/nouveautes-$(subst .,-,$(VERSION)).md" \
 		|| { echo "ERROR: docs/users/nouveautes-$(subst .,-,$(VERSION)).md is missing (MODULE.md point 24)."; exit 1; }
+	@if [ "$(ANNONCE_BY_CI)" = "1" ] && [ -f "$(ANNONCE)" ]; then \
+		if ! git ls-files --error-unmatch "$(ANNONCE)" >/dev/null 2>&1 || [ -n "$$(git status --porcelain -- "$(ANNONCE)")" ]; then \
+			echo "ERROR: $(ANNONCE) is not committed: the CI announces from the tagged commit only."; \
+			echo "       Commit it before releasing, or remove it to release without an announcement."; \
+			exit 1; \
+		fi; \
+	fi
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) test
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) phpstan
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) annonce-check
@@ -330,8 +345,16 @@ publish: publish-check
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) dolitest \
 		|| echo 'WARNING: the archive was NOT dropped for the demo. The release itself is done; run "make dolitest" once the cause above is fixed.'
 	@echo ''
+	@echo '--- Announcing on DoliNews ---'
+	@if [ "$(ANNONCE_BY_CI)" = "1" ]; then \
+		echo 'Submitted by the CI on tag v$(VERSION) (job annonce:soumission, after the tests).'; \
+		echo 'Manual fallback, only if that job failed: make dolinews'; \
+	else \
+		$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) annonce \
+			|| echo 'WARNING: the announcement was not submitted. The release itself is done; run "make dolinews" once the cause above is fixed.'; \
+	fi
+	@echo ''
 	@echo '--- Next, by hand ---'
-	@echo 'The DoliNews announcement is submitted by the "annonce" job of the v$(VERSION) tag pipeline: check it ran.'
 	@echo 'Run "make dolistore" when you are ready to upload the archive.'
 	@echo 'It is deliberately NOT chained here: shipping to the store is supervised.'
 
