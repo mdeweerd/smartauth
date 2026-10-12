@@ -9,6 +9,11 @@
         "cap-rel/dolibarr-integration-sqlite": "18.0.x-dev",
         "symfony/http-client": "^5.4 || ^6.4 || ^7.4"
     },
+    "config": {
+        "platform": {
+            "php": "7.4.33"
+        }
+    },
     "suggest": {
         "cap-rel/dolibarr-integration-sqlite": "For integration tests with real Dolibarr (requires PHP 8.2+)",
         "symfony/http-client": "For HTTP functional tests"
