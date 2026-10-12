@@ -14,13 +14,12 @@
         <testsuite name="integration-dolibarr">
             <directory>test/phpunit/integration-dolibarr</directory>
         </testsuite>
-        <testsuite name="unit">
-            <directory>test/phpunit/unit</directory>
-        </testsuite>
     </testsuites>
 
-    <!-- No <coverage> block: see phpunit-coverage.xml, which runs the same
-         suites with the reports turned on for the dedicated CI job. -->
+    <!-- No <coverage> block: see phpunit-coverage.xml, which runs this suite
+         plus the unit one under the same bootstrap, with the reports turned on
+         for the dedicated CI job. The unit suite has its own job on
+         phpunit.xml, so it is not repeated here. -->
 
     <groups>
         <exclude>
@@ -30,6 +29,6 @@
 
     <php>
         <ini name="error_reporting" value="-1"/>
-        <ini name="display_errors" value="On"/>
+        <ini name="display_errors" value="stderr"/>
     </php>
 </phpunit>

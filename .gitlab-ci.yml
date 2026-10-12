@@ -3,11 +3,13 @@ include:
   - remote: 'https://inligit.fr/cap-rel/gitlab-caprel-settings/-/raw/master/dolibarr-dolinews.yml'
 
 variables:
+  # From phpmin 7.4: Dolibarr 18 on every PHP up to 8.2, each other supported
+  # version once, on the lowest PHP that offers it.
   DOLIBARR_VERSION_PHP73: ""
-  DOLIBARR_VERSION_PHP74: "18"
-  DOLIBARR_VERSION_PHP80: "18"
-  DOLIBARR_VERSION_PHP81: "18 19 20"
-  DOLIBARR_VERSION_PHP82: "18 19 20 21 22 23"
+  DOLIBARR_VERSION_PHP74: "18 19 20"
+  DOLIBARR_VERSION_PHP80: "18 21"
+  DOLIBARR_VERSION_PHP81: "18 22 23"
+  DOLIBARR_VERSION_PHP82: "18 24"
   COMPOSER_HOME: "$CI_PROJECT_DIR/.composer"
   # Both announcement jobs read it, and a job does not inherit the variables of
   # another one: declared here so the two can never drift apart.
@@ -20,125 +22,74 @@ stages:
   - test
   - annonce
 
-cache:
-  paths:
-    - .tmp/
-    - vendor/
-    - .composer/
-
 # =============================================================================
 # PHPUnit Tests
 # =============================================================================
 
-# Template for PHPUnit jobs
-.phpunit_template: &phpunit_template
+# vendor/ is never cached: it holds the SQLite database of the harness, and the
+# state a suite leaves there would reach the next job.
+.phpunit:
+  extends: .php-errors-summary
+  stage: test
   tags:
     - php-82
-  stage: test
+  cache:
+    key: composer-php82
+    paths:
+      - .composer/
   before_script:
-    - make cleandevsqlite
     - composer install --prefer-dist --no-progress --no-interaction
-  after_script:
-    - make cleandevsqlite
+    - mkdir -p .phpunit.cache
   artifacts:
     when: always
-    reports:
-      junit: .phpunit.cache/test-results.xml
+    paths:
+      - .phpunit.cache/
     expire_in: 1 week
 
-# Unit tests on PHP 8.2
-test:unit:php82:
-  tags:
-    - php-82
-  <<: *phpunit_template
+test:unit:
+  extends: .phpunit
   script:
-    - make cleandevsqlite
-    - php vendor/bin/phpunit --testsuite unit --colors=never --log-junit .phpunit.cache/test-results.xml
-  after_script:
-    - make cleandevsqlite
+    - php vendor/bin/phpunit -c phpunit.xml --colors=never --log-junit .phpunit.cache/junit-unit.xml 2> "$PHP_ERRORS_LOG"
+  artifacts:
+    reports:
+      junit: .phpunit.cache/junit-unit.xml
+
+test:integration:
+  extends: .phpunit
+  script:
+    - php vendor/bin/phpunit -c phpunit-integration-dolibarr.xml --colors=never --log-junit .phpunit.cache/junit-integration.xml 2> "$PHP_ERRORS_LOG"
+  artifacts:
+    reports:
+      junit: .phpunit.cache/junit-integration.xml
 
 # HTTP functional tests: every admin page, every REST route and the OAuth2 front
 # controller are loaded through a real php -S, which is the only thing catching a
 # fatal that neither PHPStan nor the unit suite can see.
-test:http:php82:
-  tags:
-    - php-82
-  <<: *phpunit_template
-  stage: test
-  before_script:
-    # No composer require here: the harness is pinned in composer.json, so the
-    # template's composer install already brings it. Requiring it again rewrites
-    # composer.json and pays a full dependency resolution on every job.
-    - make cleandevsqlite
-    - composer install --prefer-dist --no-progress --no-interaction
-    - mkdir -p .phpunit.cache
+test:http:
+  extends: .phpunit
   script:
-    - php vendor/bin/phpunit -c phpunit-http.xml --colors=never --log-junit .phpunit.cache/test-results.xml
-  after_script:
-    - make cleandevsqlite
-
-# Integration tests with real Dolibarr (PHP 8.2+ required)
-test:integration-dolibarr:php82:
-  tags:
-    - php-82
-  <<: *phpunit_template
-  stage: test
-  rules:
-    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "merge_request_event"
-  before_script:
-    - make cleandevsqlite
-    - composer install --prefer-dist --no-progress --no-interaction
-    - mkdir -p .phpunit.cache
-  script:
-    - php vendor/bin/phpunit -c phpunit-integration-dolibarr.xml --colors=never --log-junit .phpunit.cache/test-results.xml
-  coverage: '/Total \| (\d+\.?\d*)%/'
+    - php vendor/bin/phpunit -c phpunit-http.xml --colors=never --log-junit .phpunit.cache/junit-http.xml 2> "$PHP_ERRORS_LOG"
   artifacts:
-    when: always
-    paths:
-      - .phpunit.cache/
     reports:
-      junit: .phpunit.cache/test-results.xml
-    expire_in: 1 week
+      junit: .phpunit.cache/junit-http.xml
 
-# Coverage report job (only on default branch or merge requests)
-test:integration-dolibarr:coverage:
-  tags:
-    - php-82
-  stage: test
+# Same suites as test:integration, measured. phpunit-coverage.xml is the only
+# config carrying a <coverage> block: the others run without it so that a local
+# run stays under a second.
+test:coverage:
+  extends: .phpunit
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  before_script:
-    - php -m | grep pcov
-    - make cleandevsqlite
-    - composer install --prefer-dist --no-progress --no-interaction
-    - mkdir -p .phpunit.cache
   script:
-    # phpunit-coverage.xml is the only config carrying a <coverage> block: the
-    # others run without it so that a local run stays under a second.
-    # No pipe into tee here: the exit status of a pipeline is tee's, so a failing
-    # suite would be reported green. The output is written, echoed, and the
-    # status propagated by hand.
-    - |
-      php -d pcov.enabled=1 -d pcov.directory="$CI_PROJECT_DIR" vendor/bin/phpunit -c phpunit-coverage.xml --coverage-text --coverage-cobertura=.phpunit.cache/coverage.xml --log-junit .phpunit.cache/test-results.xml > .phpunit.cache/coverage-output.txt 2>&1
-      status=$?
-      cat .phpunit.cache/coverage-output.txt
-      COVERAGE=$(grep -oP 'Lines:\s+\K[\d.]+' .phpunit.cache/coverage-output.txt | head -1 || echo "0")
-      echo "Total | ${COVERAGE}%"
-      exit $status
-  coverage: '/Total \| (\d+\.?\d*)%/'
-  after_script:
-    - make cleandevsqlite
+    - php -m | grep -q pcov
+    - php -d pcov.enabled=1 -d pcov.directory="$CI_PROJECT_DIR" vendor/bin/phpunit -c phpunit-coverage.xml --colors=never --coverage-text --coverage-cobertura=.phpunit.cache/coverage.xml --log-junit .phpunit.cache/junit-coverage.xml 2> "$PHP_ERRORS_LOG"
+  coverage: '/^\s*Lines:\s+(\d+\.?\d*)%/'
   artifacts:
-    when: always
-    paths:
-      - .phpunit.cache/
     reports:
-      junit: .phpunit.cache/test-results.xml
+      junit: .phpunit.cache/junit-coverage.xml
       coverage_report:
         coverage_format: cobertura
         path: .phpunit.cache/coverage.xml
-    expire_in: 1 week
 
 # PHP syntax check
 test:lint:
@@ -149,7 +100,6 @@ test:lint:
     # Every PHP file of the module. xargs exits non-zero when one php -l
     # fails (find -exec ... \; always exits 0).
     - find . \( -path ./vendor -o -path ./node_modules -o -path ./.git \) -prune -o -name "*.php" -print0 | xargs -0 -n 50 php -l > /dev/null
-  allow_failure: false
 
 # =============================================================================
 # DoliNews release announcement

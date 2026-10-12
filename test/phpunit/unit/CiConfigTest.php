@@ -33,10 +33,6 @@ class CiConfigTest extends TestCase
         $ci = $this->ci();
         foreach (glob($root . '/phpunit*.xml') as $config) {
             $name = basename($config);
-            if ($name === 'phpunit.xml') {
-                $this->assertStringContainsString('vendor/bin/phpunit --testsuite unit', $ci);
-                continue;
-            }
             $this->assertStringContainsString('-c ' . $name, $ci, $name . ' is never run by the CI');
         }
     }

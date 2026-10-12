@@ -25,7 +25,7 @@
 
     <php>
         <ini name="error_reporting" value="E_ALL"/>
-        <ini name="display_errors" value="true"/>
+        <ini name="display_errors" value="stderr"/>
         <ini name="display_startup_errors" value="true"/>
     </php>
 </phpunit>

@@ -6,7 +6,8 @@
     suite: 0.076s without, 3.2s with). Coverage is therefore opt-in, through this
     file, and only the dedicated CI job uses it.
 
-    It runs the same suites and bootstrap as phpunit-integration-dolibarr.xml.
+    It runs the bootstrap of phpunit-integration-dolibarr.xml, on its suite plus
+    the unit one: the only run where both share a real Dolibarr.
     pcov reads its own settings when PHP starts, so the <php> ini directives below
     are not enough to switch collection on: pass them on the command line.
 
@@ -107,6 +108,6 @@
 
     <php>
         <ini name="error_reporting" value="-1"/>
-        <ini name="display_errors" value="On"/>
+        <ini name="display_errors" value="stderr"/>
     </php>
 </phpunit>
