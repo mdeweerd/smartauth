@@ -208,21 +208,22 @@ if (!isset($conf->file->dol_document_root) || !is_array($conf->file->dol_documen
     $conf->file->dol_document_root = array('main' => DOL_DOCUMENT_ROOT);
 }
 
-// Create symlink 'smartauth' -> 'smartAuth' for case-insensitive module path resolution
-// The module calls _load_tables('/smartauth/sql/') but the folder is 'smartAuth'
-$parentDir = dirname($projectRoot);
-$symlinkPath = $parentDir . '/smartauth';
-if (!file_exists($symlinkPath) && basename($projectRoot) !== 'smartauth') {
-    @symlink($projectRoot, $symlinkPath);
-    // Register cleanup
-    register_shutdown_function(function() use ($symlinkPath) {
-        if (is_link($symlinkPath)) {
-            @unlink($symlinkPath);
-        }
-    });
+// dol_buildpath('/smartauth/...') must resolve to THIS checkout. The module
+// root is a private directory holding a single 'smartauth' link, never the
+// parent of the checkout: on a CI runner that parent is shared, and the jobs
+// of other SmartMaker modules clone smartauth (master) into ../smartauth. That
+// clone was loaded next to the classes of this checkout, which composer
+// autoloads, and two files declaring SmartAuthUserDevice killed the run.
+// The directory lives in the private TMPDIR, removed when PHPUnit exits.
+$moduleRootDir = sys_get_temp_dir() . '/module-root';
+if (!is_dir($moduleRootDir) && !mkdir($moduleRootDir, 0700, true)) {
+    throw new RuntimeException('Cannot create module root ' . $moduleRootDir);
+}
+if (!is_link($moduleRootDir . '/smartauth') && !symlink($projectRoot, $moduleRootDir . '/smartauth')) {
+    throw new RuntimeException('Cannot link ' . $projectRoot . ' into ' . $moduleRootDir);
 }
 
-$conf->file->dol_document_root['alt0'] = $parentDir;
+$conf->file->dol_document_root['alt0'] = $moduleRootDir;
 
 // Initialize SmartAuth module by calling its init() method
 // This is the real activation process, same as when the module is enabled in Dolibarr
