@@ -885,7 +885,6 @@ if ($object->id) {
 	// Extra fields
 
 	$object->fields = dol_sort_array($object->fields, 'position');
-	//$arrayfields['anotherfield'] = array('type'=>'integer', 'label'=>'AnotherField', 'checked'=>1, 'enabled'=>1, 'position'=>90, 'csslist'=>'right');
 	$arrayfields = dol_sort_array($arrayfields, 'position');
 
 
@@ -1049,10 +1048,6 @@ if ($object->id) {
 	$parameters = array('arrayfields' => $arrayfields, 'param' => $param, 'sortfield' => $sortfield, 'sortorder' => $sortorder, 'totalarray' => &$totalarray);
 	$reshook = $hookmanager->executeHooks('printFieldListTitle', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
 	print $hookmanager->resPrint;
-	/*if (!empty($arrayfields['anotherfield']['checked'])) {
-	print '<th class="liste_titre right">'.$langs->trans("AnotherField").'</th>';
-	$totalarray['nbfield']++;
-}*/
 	// Action column header carries the "select all" checkbox for the token
 	// mass actions (todo l.25).
 	print '<th class="center liste_titre"><input type="checkbox" id="tok-select-all" title="' . dol_escape_htmltag($langs->trans('SelectAll')) . '"></th>' . "\n";
@@ -1302,7 +1297,6 @@ if ($object->id) {
 	}
 
 	$object->fields = dol_sort_array($object->fields, 'position');
-	//$arrayfields['anotherfield'] = array('type'=>'integer', 'label'=>'AnotherField', 'checked'=>1, 'enabled'=>1, 'position'=>90, 'csslist'=>'right');
 	$arrayfields = dol_sort_array($arrayfields, 'position');
 
 	$form = new Form($db);
