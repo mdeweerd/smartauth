@@ -2969,9 +2969,10 @@ compatible PHP 7.4** (6.10.1+ exige PHP 8.0). Ce bump corrige
 **CVE-2021-46743** (confusion d'algorithme, la plus sérieuse, corrigée en 6.0.0).
 Reste **CVE-2025-45769** ("weak encryption", gravité faible CVSS 2.7), dont le
 correctif n'arrive qu'en **v7.0.0 -> PHP 8.0+** : irrémédiable tant que le module
-cible PHP 7.4. `composer audit` la listera donc encore (attendu et assumé).
+cible PHP 7.4. `composer audit` la listera donc encore (attendu et assumé) ;
+l'analyse qui la rend inexploitable ici est dans `documentation/security.md`,
+section "Known Dependency Advisories".
 Déclencheur : le jour où le plancher passe à PHP 8.0+, bumper vers `^7` pour la
 solder (migration code indolore -- l'API `Key`/`decode` v6/v7 est déjà utilisée).
-NB : on ne peut pas poser `config.platform.php=7.4` dans `composer.json` car la
-dépendance de dev `cap-rel/dolibarr-integration-sqlite` exige PHP 8.2 ; d'où le
-pin de version explicite plutôt qu'un plancher de plateforme.
+`composer.json` pose aussi `config.platform.php=7.4.33` : le lock versionné ne
+peut plus tirer de paquet livré qui exige un PHP plus récent.

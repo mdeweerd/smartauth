@@ -137,10 +137,23 @@ class JwtKeyHelperTest extends TestCase
 
     /**
      * Test MIN_KEY_LENGTH is at least 32
+     *
+     * 32 bytes = 256 bits, the HS256 minimum php-jwt 7 enforces (fix of
+     * CVE-2025-45769, see documentation/security.md). Lowering it would make
+     * that advisory exploitable on the pinned 6.x line.
      */
     public function testMinKeyLengthIsSecure()
     {
         $this->assertGreaterThanOrEqual(32, JwtKeyHelper::MIN_KEY_LENGTH);
+    }
+
+    /**
+     * Test RSA_KEY_BITS meets the 2048-bit RSA minimum of php-jwt 7
+     * (CVE-2025-45769, see documentation/security.md)
+     */
+    public function testRsaKeyBitsIsSecure()
+    {
+        $this->assertGreaterThanOrEqual(2048, JwtKeyHelper::RSA_KEY_BITS);
     }
 
     /**
