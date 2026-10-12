@@ -1,5 +1,12 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.56 -- 20261012
+
+Refuse to activate the module when one of its tables could not be created
+Keep mobile sessions open when the database fails during a token refresh
+Create every module index on PostgreSQL, not only the first of each name
+File replies to SmartAuth mails on the right user, member or thirdparty in Dolibarr
+
 ## 2.0.54 -- 20261007
 
  - Stop answering any origin with credentials in CORS outside the API router
