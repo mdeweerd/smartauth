@@ -330,7 +330,7 @@ class NewLoginNotifier
             return (bool) call_user_func($this->emailSender, $to, $subject, $textBody, $htmlBody);
         }
 
-        return $this->dispatchEmailViaDolibarr($to, $subject, $htmlBody);
+        return $this->dispatchEmailViaDolibarr($to, $subject, $htmlBody, 'use' . (int) $user->id);
     }
 
     /**
@@ -351,7 +351,14 @@ class NewLoginNotifier
         return (string) ob_get_clean();
     }
 
-    private function dispatchEmailViaDolibarr(string $to, string $subject, string $htmlBody): bool
+    /**
+     * @param string $to
+     * @param string $subject
+     * @param string $htmlBody
+     * @param string $trackid  Dolibarr user prefix + id (use12)
+     * @return bool
+     */
+    private function dispatchEmailViaDolibarr(string $to, string $subject, string $htmlBody, string $trackid): bool
     {
         if (!class_exists('CMailFile')) {
             require_once DOL_DOCUMENT_ROOT . '/core/class/CMailFile.class.php';
@@ -374,8 +381,8 @@ class NewLoginNotifier
             1,
             '',
             '',
-            '',
-            '',
+            $trackid,
+            "X-Dolibarr-Info: SmartAuthNewLogin\r\n",
             'mail'
         );
         if (!empty($mail->error)) {

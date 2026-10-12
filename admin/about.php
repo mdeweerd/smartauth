@@ -91,7 +91,7 @@ if ($action == 'send_feedback') {
 		$message .= "Dolibarr version: ".DOL_VERSION."\n\n";
 		$message .= "Feedback:\n".$feedback."\n";
 
-		$mail = new CMailFile($subject, $to, $from, $message);
+		$mail = new CMailFile($subject, $to, $from, $message, array(), array(), array(), '', '', 0, 0, '', '', 'use'.$user->id, "X-Dolibarr-Info: SmartAuthFeedback\r\n");
 
 		if ($mail->sendfile()) {
 			setEventMessages($langs->trans('SmartauthFeedbackSent'), null, 'mesgs');

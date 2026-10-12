@@ -188,7 +188,7 @@ class RegistrationService
             return ['error' => self::ERR_TOKEN_FAILED];
         }
 
-        if (!$this->sendValidationEmail($email, $plainToken, $clientPkContext, $continueUrl)) {
+        if (!$this->sendValidationEmail($email, $plainToken, $clientPkContext, $continueUrl, 'thi' . $thirdpartyId)) {
             $this->db->rollback();
             return ['error' => self::ERR_EMAIL_FAILED];
         }
@@ -391,7 +391,7 @@ class RegistrationService
             return true;
         }
 
-        $this->sendValidationEmail($email, $plain, null, null);
+        $this->sendValidationEmail($email, $plain, null, null, 'use' . $userId);
 
         dol_syslog('[SmartAuth] RegistrationService: resend confirmation issued for user_id=' . $userId, LOG_INFO);
         return true;
@@ -443,7 +443,8 @@ class RegistrationService
             (string) ($userRow['login'] ?? ''),
             (string) ($userRow['firstname'] ?? ''),
             (string) ($userRow['lastname'] ?? ''),
-            $alternativeUrl
+            $alternativeUrl,
+            $userId
         );
 
         dol_syslog('[SmartAuth] RegistrationService: lookupByEmail issued for user_id=' . $userId, LOG_INFO);
@@ -525,6 +526,7 @@ class RegistrationService
      * @param string      $firstname
      * @param string      $lastname
      * @param string|null $alternativeUrl URL to add this email as alternative on a service (or null)
+     * @param int         $userId         Dolibarr user owning the account
      * @return bool
      */
     private function sendLookupEmail(
@@ -532,7 +534,8 @@ class RegistrationService
         string $login,
         string $firstname,
         string $lastname,
-        ?string $alternativeUrl
+        ?string $alternativeUrl,
+        int $userId
     ): bool {
         $issuer = OAuthConfig::getIssuer();
         $loginUrl = $issuer . '/login';
@@ -556,7 +559,7 @@ class RegistrationService
         if ($this->emailSender !== null) {
             return (bool) call_user_func($this->emailSender, $to, $subject, $textBody, $htmlBody);
         }
-        return $this->dispatchEmailViaDolibarr($to, $subject, $htmlBody);
+        return $this->dispatchEmailViaDolibarr($to, $subject, $htmlBody, 'use' . $userId, 'SmartAuthAccountLookup');
     }
 
     /**
@@ -1068,9 +1071,10 @@ class RegistrationService
      * @param string      $plainToken
      * @param int|null    $clientPk
      * @param string|null $continueUrl
+     * @param string      $trackid     Dolibarr object prefix + id of the registered subject
      * @return bool
      */
-    private function sendValidationEmail(string $to, string $plainToken, ?int $clientPk, ?string $continueUrl): bool
+    private function sendValidationEmail(string $to, string $plainToken, ?int $clientPk, ?string $continueUrl, string $trackid): bool
     {
         $issuer = OAuthConfig::getIssuer();
         $confirmUrl = $issuer . '/register/confirm?token=' . urlencode($plainToken);
@@ -1091,7 +1095,7 @@ class RegistrationService
             return (bool) call_user_func($this->emailSender, $to, $subject, $textBody, $htmlBody);
         }
 
-        return $this->dispatchEmailViaDolibarr($to, $subject, $htmlBody);
+        return $this->dispatchEmailViaDolibarr($to, $subject, $htmlBody, $trackid, 'SmartAuthRegistration');
     }
 
     /**
@@ -1103,9 +1107,11 @@ class RegistrationService
      * @param string $to
      * @param string $subject
      * @param string $htmlBody
+     * @param string $trackid  Dolibarr object prefix + id (use12, thi34)
+     * @param string $origin   X-Dolibarr-Info value naming the sending flow
      * @return bool
      */
-    private function dispatchEmailViaDolibarr(string $to, string $subject, string $htmlBody): bool
+    private function dispatchEmailViaDolibarr(string $to, string $subject, string $htmlBody, string $trackid, string $origin): bool
     {
         if (!class_exists('CMailFile')) {
             require_once DOL_DOCUMENT_ROOT . '/core/class/CMailFile.class.php';
@@ -1130,8 +1136,8 @@ class RegistrationService
             1,
             '',
             '',
-            '',
-            '',
+            $trackid,
+            'X-Dolibarr-Info: ' . $origin . "\r\n",
             'mail'
         );
 

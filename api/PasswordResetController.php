@@ -178,7 +178,7 @@ class PasswordResetController
             if ($rowId > 0) {
                 // Deliver to the address the visitor actually typed (which we
                 // just confirmed belongs to this subject).
-                $this->sendResetEmail($email, $plain, $this->subjectDisplayName($subject));
+                $this->sendResetEmail($email, $plain, $this->subjectDisplayName($subject), $this->subjectTrackId($subject));
                 SmartAuthLogger::debug("PasswordResetController::requestReset - Reset email sent for subject " . $subject->toSub());
             } else {
                 dol_syslog('[SmartAuth] PasswordResetController::requestReset - failed to store reset token for ' . $subject->toSub(), LOG_ERR);
@@ -336,6 +336,25 @@ class PasswordResetController
     }
 
     /**
+     * Dolibarr trackid (object prefix + id) of the reset mail, by subject type.
+     *
+     * @param TokenSubject $subject
+     * @return string
+     */
+    private function subjectTrackId(TokenSubject $subject): string
+    {
+        // A portal account has no trackid prefix of its own: its mails are
+        // filed on the thirdparty that owns it.
+        if ($subject->isAccount()) {
+            return 'thi' . (int) $subject->getFkSoc();
+        }
+        if ($subject->isMember()) {
+            return 'mem' . (int) $subject->getId();
+        }
+        return 'use' . (int) $subject->getId();
+    }
+
+    /**
      * Best-effort first name / greeting for the reset email, by subject type.
      *
      * @param TokenSubject $subject
@@ -377,9 +396,10 @@ class PasswordResetController
      *        the subject).
      * @param string $token          Plain reset token.
      * @param string $displayName    Greeting name (may be empty for accounts).
+     * @param string $trackid        Dolibarr object prefix + id of the subject.
      * @return bool Success
      */
-    private function sendResetEmail($recipientEmail, $token, $displayName = '')
+    private function sendResetEmail($recipientEmail, $token, $displayName, $trackid)
     {
         global $conf, $langs, $mysoc;
 
@@ -427,7 +447,11 @@ class PasswordResetController
             '',
             '',
             0,
-            0
+            0,
+            '',
+            '',
+            $trackid,
+            "X-Dolibarr-Info: SmartAuthPasswordReset\r\n"
         );
 
         $result = $mail->sendfile();

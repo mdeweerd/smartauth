@@ -381,7 +381,7 @@ class AccountController
             return;
         }
 
-        if (!$this->sendEmailAlternativeConfirmation($email, $plain, $client)) {
+        if (!$this->sendEmailAlternativeConfirmation($email, $plain, $client, $userId)) {
             $this->setFlash('error', 'L\'enregistrement a echoue : impossible d\'envoyer l\'e-mail de confirmation.');
             $this->redirectToSelf();
             return;
@@ -462,9 +462,10 @@ class AccountController
      * @param string                 $to
      * @param string                 $plainToken
      * @param \SmartAuthOAuthClient  $client
+     * @param int                    $userId  Dolibarr user asking for the address
      * @return bool
      */
-    private function sendEmailAlternativeConfirmation(string $to, string $plainToken, \SmartAuthOAuthClient $client): bool
+    private function sendEmailAlternativeConfirmation(string $to, string $plainToken, \SmartAuthOAuthClient $client, int $userId): bool
     {
         $issuer = OAuthConfig::getIssuer();
         $confirmUrl = $issuer . '/email-alternative/confirm?token=' . urlencode($plainToken);
@@ -482,7 +483,7 @@ class AccountController
         $htmlBody = $this->renderTemplateToString($htmlTpl, $vars);
         $subject = 'Confirmez l\'adresse alternative pour ' . (string) ($client->name ?? 'votre service');
 
-        return $this->dispatchEmailViaDolibarr($to, $subject, $htmlBody);
+        return $this->dispatchEmailViaDolibarr($to, $subject, $htmlBody, 'use' . $userId, 'SmartAuthEmailAlternative');
     }
 
     /**
@@ -513,9 +514,11 @@ class AccountController
      * @param string $to
      * @param string $subject
      * @param string $htmlBody
+     * @param string $trackid  Dolibarr object prefix + id (use12, thi34)
+     * @param string $origin   X-Dolibarr-Info value naming the sending flow
      * @return bool
      */
-    private function dispatchEmailViaDolibarr(string $to, string $subject, string $htmlBody): bool
+    private function dispatchEmailViaDolibarr(string $to, string $subject, string $htmlBody, string $trackid, string $origin): bool
     {
         if (!class_exists('CMailFile')) {
             require_once DOL_DOCUMENT_ROOT . '/core/class/CMailFile.class.php';
@@ -538,8 +541,8 @@ class AccountController
             1,
             '',
             '',
-            '',
-            '',
+            $trackid,
+            'X-Dolibarr-Info: ' . $origin . "\r\n",
             'mail'
         );
         if (!empty($mail->error)) {
