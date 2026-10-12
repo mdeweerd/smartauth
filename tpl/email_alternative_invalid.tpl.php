@@ -14,7 +14,7 @@
 $pageTitle = 'Lien invalide';
 $pageClass = 'email-alternative-invalid-page';
 
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 ?>
     <div class="login-container">
         <div class="login-header">
@@ -38,4 +38,4 @@ include __DIR__ . '/layout.tpl.php';
             <a href="/account">Retour à mon compte</a>
         </div>
     </div>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>

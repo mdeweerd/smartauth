@@ -6,7 +6,7 @@
  * view of the SmartAuth OAuth2 portal. Included as the very last line
  * of each tpl/*.tpl.php file:
  *
- *   <?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+ *   <?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>
  *
  * Keep this file self-contained: no $vars expected, no globals.
  *

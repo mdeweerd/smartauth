@@ -14,7 +14,7 @@
  * @var string|null $error Error code or null. Currently only 'invalid_email'.
  */
 
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 ?>
     <main class="login-container">
         <header class="login-header">
@@ -63,4 +63,4 @@ include __DIR__ . '/layout.tpl.php';
         </div>
 <?php endif; ?>
     </main>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>

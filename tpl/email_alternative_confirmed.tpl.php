@@ -16,7 +16,7 @@
 $pageTitle = 'Adresse alternative enregistrée';
 $pageClass = 'email-alternative-page';
 
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 
 $h = function ($v) {
     return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
@@ -46,4 +46,4 @@ $h = function ($v) {
             <a href="/account">Retour à mon compte</a>
         </div>
     </div>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>

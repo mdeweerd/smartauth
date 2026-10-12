@@ -17,7 +17,7 @@ $pageClass = 'register-confirmed-page';
 
 $loginUrl = $loginUrl ?? '/login';
 
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 
 $h = function ($v) {
     return htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
@@ -42,4 +42,4 @@ $h = function ($v) {
 
         <meta http-equiv="refresh" content="5;url=<?= $h($loginUrl) ?>">
     </div>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>

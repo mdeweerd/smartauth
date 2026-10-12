@@ -19,7 +19,7 @@ $pageTitle = 'Erreur';
 $pageClass = 'error-page';
 
 // Include layout header
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 ?>
     <div class="error-container">
         <div class="error-icon">
@@ -142,4 +142,4 @@ include __DIR__ . '/layout.tpl.php';
     color: #888;
 }
 </style>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>

@@ -17,7 +17,7 @@
  * @var bool   $showAccount  gate the "manage account" card
  */
 
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 ?>
     <main class="landing-container">
         <header class="landing-header">
@@ -49,4 +49,4 @@ include __DIR__ . '/layout.tpl.php';
         </nav>
 
     </main>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>

@@ -21,7 +21,7 @@ $pageTitle = 'Connexion';
 $pageClass = 'login-page';
 
 // Include layout header
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 ?>
     <div class="login-container">
         <div class="login-header">
@@ -74,4 +74,4 @@ include __DIR__ . '/layout.tpl.php';
             <a href="/forgot-password">Mot de passe oublié ?</a>
         </div>
     </div>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>

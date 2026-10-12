@@ -27,7 +27,7 @@ $pageTitle = 'Autorisation';
 $pageClass = 'consent-page';
 
 // Include layout header
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 ?>
     <div class="consent-container">
         <div class="consent-header">
@@ -302,4 +302,4 @@ include __DIR__ . '/layout.tpl.php';
 .icon.fa-clock::before { content: "T"; font-size: 10px; }
 .icon.fa-circle-check::before { content: "v"; font-size: 10px; }
 </style>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>

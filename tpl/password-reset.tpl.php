@@ -17,7 +17,7 @@
  *                         'rate_limited', 'password_mismatch', 'reset_failed', or null.
  */
 
-include __DIR__ . '/layout.tpl.php';
+include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
 
 $errorMessages = [
     'token_expired'     => "Ce lien de réinitialisation a expiré. Demandez-en un nouveau.",
@@ -97,4 +97,4 @@ $errorMessages = [
         </div>
 <?php endif; ?>
     </main>
-<?php include __DIR__ . '/layout-footer.tpl.php'; ?>
+<?php include dol_buildpath('/smartauth/tpl/layout-footer.tpl.php', 0); ?>
