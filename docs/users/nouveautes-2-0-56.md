@@ -1,6 +1,6 @@
 ---
 title: "Nouveautés de la version 2.0.56"
-weight: 300
+weight: 310
 description: "Sessions mobiles préservées lors d'une panne de la base, activation du module vérifiée, index complets sous PostgreSQL et mails rattachés au bon dossier dans la version 2.0.56 de SmartAuth."
 ---
 

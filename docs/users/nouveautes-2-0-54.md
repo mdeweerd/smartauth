@@ -1,6 +1,6 @@
 ---
 title: "Nouveautés de la version 2.0.54"
-weight: 310
+weight: 320
 description: "Audit de sécurité complet, cloisonnement des pages par droit et par entité, connexion unique au back-office et corrections de la version 2.0.54 de SmartAuth."
 ---
 
