@@ -4,8 +4,9 @@
  * Unit tests for AccountService methods that don't need a real Dolibarr.
  *
  * Covers session listing (SQL grouping by client), per-token revocation
- * scope (cannot revoke a token belonging to another user), password
- * policy guards on changePassword.
+ * scope (cannot revoke a token belonging to another user; the successful
+ * revocation needs the real token class and lives in the integration suite),
+ * password policy guards on changePassword.
  *
  * @covers \SmartAuth\Api\Account\AccountService
  */
@@ -57,22 +58,6 @@ class AccountServiceTest extends TestCase
         $result = $service->revokeSessionByRowId(7, 42);
 
         $this->assertSame(AccountService::ERR_TOKEN_NOT_FOUND, $result);
-    }
-
-    public function testRevokeSessionByRowIdSucceedsForOwnedToken(): void
-    {
-        $db = new MockDatabase();
-        $db->setQueryResult(true, [['rowid' => 42]]); // ownership lookup
-        $db->setQueryResult(true);                    // UPDATE
-        $service = new AccountService($db);
-
-        $result = $service->revokeSessionByRowId(7, 42);
-
-        $this->assertSame(1, $result);
-        $sqlList = $db->getExecutedQueries();
-        $this->assertNotEmpty($sqlList);
-        $this->assertStringContainsString('rowid = 42', end($sqlList));
-        $this->assertStringContainsString('fk_user = 7', end($sqlList));
     }
 
     public function testListActiveSessionsGroupsTokensByClient(): void

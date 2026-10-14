@@ -187,7 +187,7 @@ class RevocationController
         }
 
         // Revoke with cascade (revokes all child access tokens)
-        $count = $tokenRecord->revokeWithChildren();
+        $count = $tokenRecord->revokeWithChildren('rfc7009');
         if ($count > 0) {
             dol_syslog('[SmartAuth] RevocationController: Revoked refresh token and ' . ($count - 1) . ' child tokens', LOG_INFO);
             return true;
@@ -235,7 +235,7 @@ class RevocationController
                     return true;
                 }
 
-                $result = $tokenRecord->revoke();
+                $result = $tokenRecord->revoke('rfc7009');
                 if ($result > 0) {
                     dol_syslog('[SmartAuth] RevocationController: Access token revoked (jti=' . $jti . ')', LOG_INFO);
                     return true;

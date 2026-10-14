@@ -374,39 +374,34 @@ class SmartAuthOAuthToken extends CommonObject
     }
 
     /**
-     * Revoke this token
+     * Revoke this token. An access token is published on the revoked-jti list.
      *
+     * @param string $reason Short label stored with the published jti
      * @return int <0 if KO, >0 if OK
      */
-    public function revoke()
+    public function revoke($reason = 'revoked')
     {
-        $this->revoked_at = dol_now();
-
-        $sql = "UPDATE " . MAIN_DB_PREFIX . $this->table_element;
-        $sql .= " SET revoked_at = '" . $this->db->idate($this->revoked_at) . "'";
-        $sql .= " WHERE rowid = " . ((int) $this->id);
-
-        $resql = $this->db->query($sql);
-        if ($resql) {
-            return 1;
+        if (self::revokeAndPublish($this->db, array((int) $this->id), $reason) < 0) {
+            $this->error = $this->db->lasterror();
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::revoke - revoking token " . ((int) $this->id) . " failed", LOG_ERR);
+            return -1;
         }
-
-        $this->error = $this->db->lasterror();
-        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revoke - query failed: " . $this->error, LOG_ERR);
-        return -1;
+        $this->revoked_at = dol_now();
+        return 1;
     }
 
     /**
      * Revoke this token and all its children (cascade revocation)
      *
+     * @param string $reason Short label stored with the published jti
      * @return int Number of revoked tokens or -1 if error
      */
-    public function revokeWithChildren()
+    public function revokeWithChildren($reason = 'revoked')
     {
         $count = 0;
 
         // First revoke children
-        $childCount = $this->revokeChildren();
+        $childCount = $this->revokeChildren($reason);
         if ($childCount < 0) {
             dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeWithChildren - revoking the child tokens of " . ((int) $this->id) . " failed", LOG_ERR);
             return -1;
@@ -414,7 +409,7 @@ class SmartAuthOAuthToken extends CommonObject
         $count += $childCount;
 
         // Then revoke self
-        $result = $this->revoke();
+        $result = $this->revoke($reason);
         if ($result > 0) {
             $count++;
         } else {
@@ -433,9 +428,10 @@ class SmartAuthOAuthToken extends CommonObject
      * Stopping at the direct children would leave the live end of the chain
      * valid.
      *
+     * @param string $reason Short label stored with the published jti
      * @return int Number of revoked tokens or -1 if error
      */
-    public function revokeChildren()
+    public function revokeChildren($reason = 'revoked')
     {
         $ids = self::collectDescendantIds($this->db, array((int) $this->id));
         if ($ids === null) {
@@ -444,7 +440,7 @@ class SmartAuthOAuthToken extends CommonObject
             return -1;
         }
 
-        $count = self::revokeRowIds($this->db, $ids);
+        $count = self::revokeAndPublish($this->db, $ids, $reason);
         if ($count < 0) {
             $this->error = $this->db->lasterror();
             dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeChildren - revoking the descendants of token " . ((int) $this->id) . " failed", LOG_ERR);
@@ -520,6 +516,190 @@ class SmartAuthOAuthToken extends CommonObject
     }
 
     /**
+     * Publish the jti of the given rows on the revoked-jti list, then revoke
+     * them.
+     *
+     * Resource servers validate the JWT locally and only learn about a
+     * revocation through GET /oauth/revoked-jti (PERFS.md §3.4): a revoked_at
+     * without a published jti leaves the access token usable until its exp.
+     * A publication failure does not stop the revocation itself (a token
+     * revoked here still fails introspection and refresh), but it is logged
+     * and reported as an error to the caller.
+     *
+     * @param DoliDB $db
+     * @param int[]  $ids    Token rowids, frozen before the call so a token
+     *                       issued meanwhile is neither revoked nor published
+     * @param string $reason Short label stored with the published jti
+     * @return int Number of revoked tokens or -1 if error
+     */
+    private static function revokeAndPublish(DoliDB $db, array $ids, $reason)
+    {
+        if (empty($ids)) {
+            return 0;
+        }
+
+        $published = self::publishAccessJti($db, $ids, $reason);
+        $count = self::revokeRowIds($db, $ids);
+        if ($published < 0) {
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAndPublish - tokens revoked but their jti not published (reason=" . $reason . ")", LOG_ERR);
+            return -1;
+        }
+        return $count;
+    }
+
+    /**
+     * Publish the jti of the access tokens among the given rows that are still
+     * usable (not revoked, not expired). Refresh tokens are never published:
+     * resource servers never see them.
+     *
+     * @param DoliDB $db
+     * @param int[]  $ids
+     * @param string $reason
+     * @return int Number of newly published jti or -1 if error
+     */
+    private static function publishAccessJti(DoliDB $db, array $ids, $reason)
+    {
+        $published = 0;
+        $now = $db->idate(dol_now());
+        foreach (array_chunk(array_map('intval', $ids), self::SQL_IN_CHUNK) as $chunk) {
+            $sql = "SELECT jti, expires_at FROM " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
+            $sql .= " WHERE rowid IN (" . implode(',', $chunk) . ")";
+            $sql .= " AND token_type = '" . self::TOKEN_TYPE_ACCESS . "'";
+            $sql .= " AND revoked_at IS NULL";
+            $sql .= " AND expires_at > '" . $now . "'";
+            $sql .= " AND jti IS NOT NULL AND jti <> ''";
+            $resql = $db->query($sql);
+            if (!$resql) {
+                dol_syslog("[SmartAuth] SmartAuthOAuthToken::publishAccessJti - query failed: " . $db->lasterror(), LOG_ERR);
+                return -1;
+            }
+            $rows = array();
+            while ($obj = $db->fetch_object($resql)) {
+                $rows[] = $obj;
+            }
+            $db->free($resql);
+
+            foreach ($rows as $obj) {
+                $expiresAt = is_numeric($obj->expires_at) ? (int) $obj->expires_at : (int) $db->jdate($obj->expires_at);
+                $res = self::addRevokedJti($db, (string) $obj->jti, $expiresAt, $reason);
+                if ($res < 0) {
+                    dol_syslog("[SmartAuth] SmartAuthOAuthToken::publishAccessJti - publishing jti " . $obj->jti . " failed", LOG_ERR);
+                    return -1;
+                }
+                $published += $res;
+            }
+        }
+        return $published;
+    }
+
+    /**
+     * Add a jti to the published revocation list (llx_smartauth_revoked_jti).
+     *
+     * Idempotent: re-adding an already-known jti is a no-op. Resource servers
+     * poll GET /oauth/revoked-jti and reject any access token whose jti is in
+     * the list until its original exp.
+     *
+     * @param DoliDB $db
+     * @param string $jti       JWT ID of the access token
+     * @param int    $expiresAt Original exp claim (unix ts); the row is purged past it
+     * @param string $reason    Short label kept for audit
+     * @return int 1 if inserted, 0 if already listed, -1 on error
+     */
+    public static function addRevokedJti(DoliDB $db, $jti, $expiresAt, $reason)
+    {
+        global $conf;
+
+        $jti = trim((string) $jti);
+        if ($jti === '' || (int) $expiresAt <= 0) {
+            dol_syslog('[SmartAuth] SmartAuthOAuthToken::addRevokedJti rejected empty jti or non-positive expiresAt', LOG_WARNING);
+            return -1;
+        }
+
+        $sql = "SELECT jti FROM " . MAIN_DB_PREFIX . "smartauth_revoked_jti"
+            . " WHERE jti = '" . $db->escape($jti) . "'"
+            . " AND entity IN (" . getEntity('smartauthrevokedjti') . ")";
+        $resql = $db->query($sql);
+        if (!$resql) {
+            dol_syslog('[SmartAuth] SmartAuthOAuthToken::addRevokedJti SELECT failed: ' . $db->lasterror(), LOG_ERR);
+            return -1;
+        }
+        $exists = ($db->num_rows($resql) > 0);
+        $db->free($resql);
+        if ($exists) {
+            return 0;
+        }
+
+        $entity = isset($conf->entity) ? (int) $conf->entity : 1;
+        $reason = substr((string) $reason, 0, 64);
+
+        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_revoked_jti"
+            . " (jti, revoked_at, expires_at, reason, entity)"
+            . " VALUES ("
+            . "'" . $db->escape($jti) . "',"
+            . "'" . $db->idate(dol_now()) . "',"
+            . "'" . $db->idate((int) $expiresAt) . "',"
+            . "'" . $db->escape($reason) . "',"
+            . $entity
+            . ")";
+        if (!$db->query($sql)) {
+            dol_syslog('[SmartAuth] SmartAuthOAuthToken::addRevokedJti INSERT failed for jti=' . $jti . ': ' . $db->lasterror(), LOG_ERR);
+            return -1;
+        }
+        dol_syslog('[SmartAuth] SmartAuthOAuthToken: jti revoked (jti=' . $jti . ', reason=' . $reason . ')', LOG_INFO);
+        return 1;
+    }
+
+    /**
+     * Rowids of the not-yet-revoked tokens matching a WHERE fragment, scoped
+     * to the visible entities.
+     *
+     * @param DoliDB $db
+     * @param string $where SQL fragment beginning with " AND ..."
+     * @return int[]|null Null on SQL error
+     */
+    private static function selectActiveIds(DoliDB $db, $where)
+    {
+        $sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
+        $sql .= " WHERE revoked_at IS NULL";
+        $sql .= $where;
+        $sql .= " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
+        $resql = $db->query($sql);
+        if (!$resql) {
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::selectActiveIds - query failed: " . $db->lasterror(), LOG_ERR);
+            return null;
+        }
+        $ids = array();
+        while ($obj = $db->fetch_object($resql)) {
+            $ids[] = (int) $obj->rowid;
+        }
+        $db->free($resql);
+        return $ids;
+    }
+
+    /**
+     * Revoke (and publish) the not-yet-revoked tokens matching a WHERE fragment.
+     *
+     * @param DoliDB $db
+     * @param string $where  SQL fragment beginning with " AND ..."
+     * @param string $reason Short label stored with the published jti
+     * @param string $caller Method name for the log
+     * @return int Number of revoked tokens or -1 if error
+     */
+    private static function revokeMatching(DoliDB $db, $where, $reason, $caller)
+    {
+        $ids = self::selectActiveIds($db, $where);
+        if ($ids === null) {
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::" . $caller . " - token lookup failed", LOG_ERR);
+            return -1;
+        }
+        $count = self::revokeAndPublish($db, $ids, $reason);
+        if ($count < 0) {
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::" . $caller . " - revocation failed", LOG_ERR);
+        }
+        return $count;
+    }
+
+    /**
      * Check if token is revoked
      *
      * @return bool True if revoked
@@ -579,26 +759,12 @@ class SmartAuthOAuthToken extends CommonObject
      * @param DoliDB $db       Database handler
      * @param int    $userId   User ID
      * @param int    $clientId Client ID
+     * @param string $reason Short label stored with the published jti
      * @return int             Number of revoked tokens or -1 if error
      */
-    public static function revokeAllForUserAndClient(DoliDB $db, $userId, $clientId)
+    public static function revokeAllForUserAndClient(DoliDB $db, $userId, $clientId, $reason = 'revoked')
     {
-        $entityClause = " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
-
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
-        $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
-        $sql .= " WHERE fk_user = " . ((int) $userId);
-        $sql .= " AND fk_client = " . ((int) $clientId);
-        $sql .= " AND revoked_at IS NULL";
-        $sql .= $entityClause;
-
-        $resql = $db->query($sql);
-        if ($resql) {
-            return $db->affected_rows($resql);
-        }
-
-        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAllForUserAndClient - query failed: " . $db->lasterror(), LOG_ERR);
-        return -1;
+        return self::revokeMatching($db, " AND fk_user = " . ((int) $userId) . " AND fk_client = " . ((int) $clientId), $reason, 'revokeAllForUserAndClient');
     }
 
     /**
@@ -611,25 +777,12 @@ class SmartAuthOAuthToken extends CommonObject
      *
      * @param DoliDB $db     Database handler
      * @param int    $userId User ID
+     * @param string $reason Short label stored with the published jti
      * @return int           Number of revoked tokens or -1 if error
      */
-    public static function revokeAllForUser(DoliDB $db, $userId)
+    public static function revokeAllForUser(DoliDB $db, $userId, $reason = 'revoked')
     {
-        $entityClause = " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
-
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
-        $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
-        $sql .= " WHERE fk_user = " . ((int) $userId);
-        $sql .= " AND revoked_at IS NULL";
-        $sql .= $entityClause;
-
-        $resql = $db->query($sql);
-        if ($resql) {
-            return $db->affected_rows($resql);
-        }
-
-        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAllForUser - query failed: " . $db->lasterror(), LOG_ERR);
-        return -1;
+        return self::revokeMatching($db, " AND fk_user = " . ((int) $userId), $reason, 'revokeAllForUser');
     }
 
     /**
@@ -665,25 +818,12 @@ class SmartAuthOAuthToken extends CommonObject
      * @param DoliDB $db
      * @param string $subjectType 'account' | 'member' | 'user'
      * @param int    $subjectId
+     * @param string $reason Short label stored with the published jti
      * @return int Number of revoked tokens or -1 on error
      */
-    public static function revokeAllForSubject(DoliDB $db, $subjectType, $subjectId)
+    public static function revokeAllForSubject(DoliDB $db, $subjectType, $subjectId, $reason = 'revoked')
     {
-        $entityClause = " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
-
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
-        $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
-        $sql .= " WHERE revoked_at IS NULL";
-        $sql .= self::subjectWhereClause($db, $subjectType, $subjectId);
-        $sql .= $entityClause;
-
-        $resql = $db->query($sql);
-        if ($resql) {
-            return $db->affected_rows($resql);
-        }
-
-        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAllForSubject - query failed: " . $db->lasterror(), LOG_ERR);
-        return -1;
+        return self::revokeMatching($db, self::subjectWhereClause($db, $subjectType, $subjectId), $reason, 'revokeAllForSubject');
     }
 
     /**
@@ -693,26 +833,12 @@ class SmartAuthOAuthToken extends CommonObject
      * @param string $subjectType 'account' | 'member' | 'user'
      * @param int    $subjectId
      * @param int    $clientId
+     * @param string $reason Short label stored with the published jti
      * @return int Number of revoked tokens or -1 on error
      */
-    public static function revokeAllForSubjectAndClient(DoliDB $db, $subjectType, $subjectId, $clientId)
+    public static function revokeAllForSubjectAndClient(DoliDB $db, $subjectType, $subjectId, $clientId, $reason = 'revoked')
     {
-        $entityClause = " AND entity IN (" . getEntity('smartauthoauthtoken') . ")";
-
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
-        $sql .= " SET revoked_at = '" . $db->idate(dol_now()) . "'";
-        $sql .= " WHERE revoked_at IS NULL";
-        $sql .= " AND fk_client = " . ((int) $clientId);
-        $sql .= self::subjectWhereClause($db, $subjectType, $subjectId);
-        $sql .= $entityClause;
-
-        $resql = $db->query($sql);
-        if ($resql) {
-            return $db->affected_rows($resql);
-        }
-
-        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeAllForSubjectAndClient - query failed: " . $db->lasterror(), LOG_ERR);
-        return -1;
+        return self::revokeMatching($db, " AND fk_client = " . ((int) $clientId) . self::subjectWhereClause($db, $subjectType, $subjectId), $reason, 'revokeAllForSubjectAndClient');
     }
 
     /**

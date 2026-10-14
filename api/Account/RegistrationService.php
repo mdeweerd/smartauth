@@ -38,6 +38,7 @@ use SmartAuth\Api\OAuth2\SubjectAuthenticator;
 dol_include_once('/smartauth/api/Account/PlainTextMail.php');
 dol_include_once('/smartauth/api/OAuth2/SubjectAuthenticator.php');
 dol_include_once('/smartauth/api/PasswordPolicy.php');
+dol_include_once('/smartauth/class/smartauthoauthtoken.class.php');
 
 class RegistrationService
 {
@@ -610,12 +611,10 @@ class RegistrationService
 
         $this->db->begin();
 
-        // Revoke OAuth2 tokens for this user (cascade across clients)
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
-        $sql .= " SET revoked_at = '" . $this->db->idate(dol_now()) . "'";
-        $sql .= " WHERE fk_user = " . ((int) $fkUser);
-        $sql .= " AND revoked_at IS NULL";
-        if (!$this->db->query($sql)) {
+        // Revoke OAuth2 tokens for this user (cascade across clients) and
+        // publish their jti: the user is disabled in SQL below, so no
+        // USER_ENABLEDISABLE trigger tells the resource servers.
+        if (\SmartAuthOAuthToken::revokeAllForUser($this->db, $fkUser, 'account_deleted') < 0) {
             dol_syslog('[SmartAuth] RegistrationService: failed to revoke tokens for user ' . $fkUser, LOG_ERR);
             $this->db->rollback();
             return self::ERR_INTERNAL;

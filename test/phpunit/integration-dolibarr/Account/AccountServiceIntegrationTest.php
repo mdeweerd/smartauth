@@ -104,6 +104,7 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
         $this->assertSame($userId, $result);
         $this->assertSame(0, $this->getTableCount('smartauth_auth', ['fk_authid' => $userId, 'auth_element' => 'user', 'status' => 1]), 'Mobile sessions must end');
         $this->assertSame(1, $this->countRevokedRows((int) $token->id), 'OAuth2 sessions must end');
+        $this->assertSame('password_change', $this->publishedReason((string) $token->jti), 'The resource servers must learn the revocation');
     }
 
     public function testChangePasswordRejectsWrongCurrent(): void
@@ -147,6 +148,36 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
         $count = $this->accountService->revokeAllSessions((int) $user->id);
         $this->assertSame(1, $count);
         $this->assertSame([], $this->accountService->listActiveSessions((int) $user->id));
+    }
+
+    /**
+     * Revoking a session given by its refresh token revokes and publishes
+     * the access tokens issued under it.
+     */
+    public function testRevokeSessionByRefreshRowIdPublishesItsAccessTokens(): void
+    {
+        $user = $this->createTestUser(['pass' => 'SuperLong1Password']);
+        $client = $this->createOAuthClient();
+
+        $refresh = $this->insertActiveTokenRow($client, $user, \SmartAuthOAuthToken::TOKEN_TYPE_REFRESH, ['openid', 'offline_access']);
+        $access = $this->insertActiveTokenRow($client, $user, \SmartAuthOAuthToken::TOKEN_TYPE_ACCESS, ['openid'], (int) $refresh->id);
+
+        $this->assertSame(1, $this->accountService->revokeSessionByRowId((int) $user->id, (int) $refresh->id));
+
+        $this->assertSame(1, $this->countRevokedRows((int) $refresh->id));
+        $this->assertSame(1, $this->countRevokedRows((int) $access->id));
+        $this->assertSame('session_revoked', $this->publishedReason((string) $access->jti));
+    }
+
+    public function testRevokeAllSessionsPublishesTheAccessTokens(): void
+    {
+        $user = $this->createTestUser(['pass' => 'SuperLong1Password']);
+        $client = $this->createOAuthClient();
+        $access = $this->insertActiveTokenRow($client, $user, \SmartAuthOAuthToken::TOKEN_TYPE_ACCESS, ['openid']);
+
+        $this->assertSame(1, $this->accountService->revokeAllSessions((int) $user->id));
+
+        $this->assertSame('logout_everywhere', $this->publishedReason((string) $access->jti));
     }
 
     public function testRevokeSessionByRowIdRefusesTokenOwnedByAnotherUser(): void
@@ -198,8 +229,10 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
         $this->assertStringContainsString('@deleted.invalid', (string) $row['email']);
         $this->assertSame('Deleted', (string) $row['lastname']);
 
-        // Token revoked
+        // Token revoked and published: the user is disabled in SQL, no
+        // USER_ENABLEDISABLE trigger reaches capsso.
         $this->assertSame(1, $this->countRevokedRows((int) $token->id));
+        $this->assertSame('account_deleted', $this->publishedReason((string) $token->jti));
 
         // Consents removed
         $this->assertSame(0, $this->getTableCount('smartauth_oauth_consents', [
@@ -306,7 +339,8 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
         \SmartAuthOAuthClient $client,
         \User $user,
         string $tokenType,
-        array $scopes
+        array $scopes,
+        ?int $parentId = null
     ): \SmartAuthOAuthToken {
         $plain = \SmartAuthOAuthToken::generateRefreshToken();
         $token = new \SmartAuthOAuthToken($this->db);
@@ -319,6 +353,7 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
             $token->jti = bin2hex(random_bytes(16));
         }
         $token->expires_at = dol_now() + 3600;
+        $token->fk_parent = $parentId;
         $result = $token->create($user);
         if ($result < 0) {
             throw new \Exception('Failed to insert token: ' . implode(', ', (array) $token->errors));
@@ -364,6 +399,22 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
             'statut' => (int) $obj->statut,
             'fk_soc' => (int) $obj->fk_soc,
         ];
+    }
+
+    /**
+     * Reason under which a jti is published on the revoked-jti list, null if
+     * it is not served by GET /oauth/revoked-jti.
+     */
+    private function publishedReason(string $jti): ?string
+    {
+        $tokenService = new \SmartAuth\Api\OAuth2\TokenService($this->db);
+        $served = array_column((array) $tokenService->listRevokedJtiSince(0), 'jti');
+        if (!in_array($jti, $served, true)) {
+            return null;
+        }
+        $resql = $this->db->query("SELECT reason FROM " . MAIN_DB_PREFIX . "smartauth_revoked_jti WHERE jti = '" . $this->db->escape($jti) . "'");
+        $obj = $resql ? $this->db->fetch_object($resql) : null;
+        return $obj ? (string) $obj->reason : null;
     }
 
     private function countRevokedRows(int $tokenRowId): int

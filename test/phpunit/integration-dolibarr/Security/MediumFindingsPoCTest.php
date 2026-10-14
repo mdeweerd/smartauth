@@ -258,7 +258,11 @@ class MediumFindingsPoCTest extends DolibarrRealTestCase
     {
         $src = $this->source('class/smartauthoauthtoken.class.php');
         $body = $this->functionBody($src, 'revokeAllForUser');
-        $this->assertStringContainsString("getEntity('smartauthoauthtoken')", $body);
+        $this->assertStringContainsString('self::revokeMatching(', $body);
+        $matching = $this->functionBody($src, 'revokeMatching');
+        $this->assertStringContainsString('self::selectActiveIds(', $matching);
+        $select = $this->functionBody($src, 'selectActiveIds');
+        $this->assertStringContainsString("getEntity('smartauthoauthtoken')", $select);
     }
 
     public function testM18_HookCannotOverwriteReservedClaims(): void

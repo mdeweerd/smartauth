@@ -654,6 +654,36 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         $this->assertSame(1, $this->familyRevoked($familyId), 'The family must be revoked too');
     }
 
+    /**
+     * The OAuth2 access tokens ended by a reset are published on the
+     * revoked-jti list, so resource servers stop accepting them before exp.
+     */
+    public function testConfirmResetPublishesTheRevokedAccessTokens(): void
+    {
+        dol_include_once('/smartauth/class/smartauthoauthtoken.class.php');
+        dol_include_once('/smartauth/api/OAuth2/TokenService.php');
+
+        $testUser = $this->createTestUser(['email' => 'jtireset@example.com', 'statut' => 1, 'pass' => 'oldpassword']);
+        $token = new \SmartAuthOAuthToken($this->db);
+        $token->token_hash = \SmartAuthOAuthToken::hashToken(\SmartAuthOAuthToken::generateRefreshToken());
+        $token->token_type = \SmartAuthOAuthToken::TOKEN_TYPE_ACCESS;
+        $token->fk_client = 1;
+        $token->subject_type = 'user';
+        $token->fk_user = (int) $testUser->id;
+        $token->setScopesArray(['openid']);
+        $token->jti = bin2hex(random_bytes(16));
+        $token->expires_at = dol_now() + 3600;
+        $this->assertGreaterThan(0, $token->create($testUser));
+
+        $plain = 'jti-reset-token';
+        $this->seedResetToken($plain, 'user', (int) $testUser->id, null, null, 3600);
+        $result = $this->controller->confirmReset(['email' => 'jtireset@example.com', 'token' => $plain, 'password' => 'newpassword123']);
+        $this->assertEquals(200, $result[1]);
+
+        $tokenService = new \SmartAuth\Api\OAuth2\TokenService($this->db);
+        $this->assertContains($token->jti, array_column((array) $tokenService->listRevokedJtiSince(0), 'jti'));
+    }
+
     public function testChangePasswordLogsOutTheOtherSessions(): void
     {
         $testUser = $this->createTestUser(['email' => 'othersessions@example.com', 'statut' => 1, 'pass' => 'correctpassword']);

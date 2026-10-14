@@ -838,15 +838,22 @@ Les méthodes suivantes de `SmartAuth\Api\OAuth2\TokenService` sont exposées
 spécifiquement pour les modules externes (ex: ssomanager triggers). Elles ne
 nécessitent aucun hook.
 
-### TokenService::revokeAllForUserAndClient(int $fk_user, int $fk_client_pk): int
+### TokenService::revokeAllForUserAndClient(int $fk_user, int $fk_client_pk, string $reason = 'revoked'): int
 
 Révoque tous les access_token et refresh_token actifs du couple
-(user, client OAuth2). Stampe `revoked_at = NOW()` sur les enregistrements.
-Ne supprime PAS les `oauth_consents`.
+(user, client OAuth2). Stampe `revoked_at = NOW()` sur les enregistrements
+et publie le `jti` des access tokens non expirés dans la liste de révocation,
+avec le motif `$reason`. Ne supprime PAS les `oauth_consents`.
+
+Toutes les révocations de `SmartAuthOAuthToken` (`revoke`,
+`revokeWithChildren`, `revokeAllForUser*`, `revokeAllForSubject*`) publient
+ainsi les `jti` : un appelant n'a plus à le faire lui-même. Si la publication
+échoue, les jetons sont quand même révoqués en base et la méthode retourne
+`-1` (erreur journalisée).
 
 Retourne le nombre de tokens révoqués, ou `-1` en cas d'erreur SQL.
 
-### TokenService::revokeAllForUser(int $fk_user): int
+### TokenService::revokeAllForUser(int $fk_user, string $reason = 'revoked'): int
 
 Révocation totale, tous clients confondus. Utilisée par `/account` "log out
 everywhere" et par les triggers `USER_DISABLE` / `USER_DELETE` /
@@ -860,10 +867,9 @@ Ajoute un `jti` à la liste de révocation publiée (table
 `llx_smartauth_revoked_jti`). Idempotent : un re-add du même `jti` retourne
 `0` (no-op).
 
-Utilisée par les triggers métier (par ex. `LINECONTRACT_CLOSE` côté capsso)
-pour publier explicitement un `jti` que les services backend devront rejeter
-avant son expiration naturelle. Cf PERFS.md §3.4 (révocation hybride
-TTL + liste).
+Les méthodes de révocation l'appellent déjà ; un appel explicite (par ex.
+`LINECONTRACT_CLOSE` côté capsso) reste sans effet de bord grâce à
+l'idempotence. Cf PERFS.md §3.4 (révocation hybride TTL + liste).
 
 Retour :
 - `1` : `jti` inséré
@@ -874,15 +880,12 @@ Retour :
 
 Liste les access tokens actifs (non révoqués, non expirés) d'un couple
 (user, client). Retourne un tableau de
-`array{jti: string, expires_at: int}`. Pensé pour être consommé par un
-trigger qui veut alimenter la liste de révocation avant d'appeler
-`revokeAllForUserAndClient` :
+`array{jti: string, expires_at: int}`. Publier ces `jti` avant
+`revokeAllForUserAndClient` n'est plus nécessaire, la révocation les publie
+elle-même :
 
 ```php
-foreach ($svc->listRevokedJtiActiveForUserAndClient($u, $c) as $row) {
-    $svc->addRevokedJti($row['jti'], $row['expires_at'], 'contract_closed');
-}
-$svc->revokeAllForUserAndClient($u, $c);
+$svc->revokeAllForUserAndClient($u, $c, 'contract_closed');
 ```
 
 Retourne un tableau vide en cas d'erreur SQL ou de non-match.

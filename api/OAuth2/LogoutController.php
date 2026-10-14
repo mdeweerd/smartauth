@@ -137,7 +137,8 @@ class LogoutController
                         $this->db,
                         $hintSubject->getType(),
                         $hintSubject->getId(),
-                        (int) $client->id
+                        (int) $client->id,
+                        'logout'
                     );
                     if ($count > 0) {
                         $tokensRevoked = true;
@@ -154,7 +155,8 @@ class LogoutController
             $count = \SmartAuthOAuthToken::revokeAllForSubject(
                 $this->db,
                 $sessionSubject->getType(),
-                $sessionSubject->getId()
+                $sessionSubject->getId(),
+                'logout'
             );
             dol_syslog('[SmartAuth] LogoutController: Revoked ' . (int) $count . ' tokens of subject '
                 . $sessionSubject->toSub() . ' (confirmed logout)', LOG_INFO);

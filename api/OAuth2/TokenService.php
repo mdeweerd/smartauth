@@ -353,7 +353,9 @@ class TokenService
             $root = $parent;
             $guard++;
         }
-        $root->revokeWithChildren();
+        if ($root->revokeWithChildren('refresh_replay') < 0) {
+            dol_syslog('[SmartAuth] TokenService: revoking the family of refresh token ' . (int) $root->id . ' failed', LOG_ERR);
+        }
     }
 
     /**
@@ -592,7 +594,10 @@ class TokenService
         if ($tokenTypeHint !== 'access_token') {
             $result = $tokenRecord->fetchByToken($token);
             if ($result > 0) {
-                $tokenRecord->revokeWithChildren();
+                if ($tokenRecord->revokeWithChildren('rfc7009') < 0) {
+                    dol_syslog('[SmartAuth] TokenService: Refresh token revocation failed (id=' . $tokenRecord->id . ')', LOG_ERR);
+                    return false;
+                }
                 dol_syslog('[SmartAuth] TokenService: Refresh token revoked (id=' . $tokenRecord->id . ')', LOG_INFO);
                 return true;
             }
@@ -602,7 +607,10 @@ class TokenService
         if ($tokenTypeHint !== 'refresh_token') {
             $result = $tokenRecord->fetchByJti($token);
             if ($result > 0) {
-                $tokenRecord->revoke();
+                if ($tokenRecord->revoke('rfc7009') < 0) {
+                    dol_syslog('[SmartAuth] TokenService: Access token revocation failed (jti=' . $token . ')', LOG_ERR);
+                    return false;
+                }
                 dol_syslog('[SmartAuth] TokenService: Access token revoked (jti=' . $token . ')', LOG_INFO);
                 return true;
             }
@@ -623,11 +631,12 @@ class TokenService
      *
      * @param int $fk_user      User row ID
      * @param int $fk_client_pk OAuth client row ID
+     * @param string $reason    Label stored with the published jti
      * @return int Number of revoked tokens, or -1 on error
      */
-    public function revokeAllForUserAndClient(int $fk_user, int $fk_client_pk): int
+    public function revokeAllForUserAndClient(int $fk_user, int $fk_client_pk, string $reason = 'revoked'): int
     {
-        $count = \SmartAuthOAuthToken::revokeAllForUserAndClient($this->db, $fk_user, $fk_client_pk);
+        $count = \SmartAuthOAuthToken::revokeAllForUserAndClient($this->db, $fk_user, $fk_client_pk, $reason);
         if ($count < 0) {
             dol_syslog('[SmartAuth] TokenService: revokeAllForUserAndClient failed for user ' . $fk_user . ' client ' . $fk_client_pk, LOG_ERR);
             return -1;
@@ -644,11 +653,12 @@ class TokenService
      * revoked, or a negative error code on database failure.
      *
      * @param int $fk_user User row ID
+     * @param string $reason Label stored with the published jti
      * @return int Number of revoked tokens, or -1 on error
      */
-    public function revokeAllForUser(int $fk_user): int
+    public function revokeAllForUser(int $fk_user, string $reason = 'revoked'): int
     {
-        $count = \SmartAuthOAuthToken::revokeAllForUser($this->db, $fk_user);
+        $count = \SmartAuthOAuthToken::revokeAllForUser($this->db, $fk_user, $reason);
         if ($count < 0) {
             dol_syslog('[SmartAuth] TokenService: revokeAllForUser failed for user ' . $fk_user, LOG_ERR);
             return -1;
@@ -682,51 +692,7 @@ class TokenService
      */
     public function addRevokedJti(string $jti, int $expiresAt, string $reason): int
     {
-        $jti = trim($jti);
-        if ($jti === '' || $expiresAt <= 0) {
-            dol_syslog('[SmartAuth] TokenService: addRevokedJti rejected empty jti or non-positive expiresAt', LOG_WARNING);
-            return -1;
-        }
-
-        // Idempotence: check existence first. PK on jti would catch a
-        // duplicate INSERT anyway, but a clean SELECT lets us log the
-        // no-op path distinctly without producing a SQL error.
-        // Scoped by entity: the revocation list is per-entity.
-        $sql = "SELECT jti FROM " . MAIN_DB_PREFIX . "smartauth_revoked_jti"
-            . " WHERE jti = '" . $this->db->escape($jti) . "'"
-            . " AND entity IN (" . getEntity('smartauthrevokedjti') . ")";
-        $resql = $this->db->query($sql);
-        if (!$resql) {
-            dol_syslog('[SmartAuth] TokenService: addRevokedJti SELECT failed: ' . $this->db->lasterror(), LOG_ERR);
-            return -1;
-        }
-        $exists = ($this->db->num_rows($resql) > 0);
-        $this->db->free($resql);
-        if ($exists) {
-            return 0;
-        }
-
-        global $conf;
-        $entity = isset($conf->entity) ? (int) $conf->entity : 1;
-        $reason = substr((string) $reason, 0, 64);
-
-        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_revoked_jti"
-            . " (jti, revoked_at, expires_at, reason, entity)"
-            . " VALUES ("
-            . "'" . $this->db->escape($jti) . "',"
-            . "'" . $this->db->idate(dol_now()) . "',"
-            . "'" . $this->db->idate($expiresAt) . "',"
-            . "'" . $this->db->escape($reason) . "',"
-            . $entity
-            . ")";
-
-        $resql = $this->db->query($sql);
-        if (!$resql) {
-            dol_syslog('[SmartAuth] TokenService: addRevokedJti INSERT failed for jti=' . $jti . ': ' . $this->db->lasterror(), LOG_ERR);
-            return -1;
-        }
-        dol_syslog('[SmartAuth] TokenService: jti revoked (jti=' . $jti . ', reason=' . $reason . ')', LOG_INFO);
-        return 1;
+        return \SmartAuthOAuthToken::addRevokedJti($this->db, $jti, $expiresAt, $reason);
     }
 
     /**
@@ -734,14 +700,9 @@ class TokenService
      * returning each jti and its original exp claim.
      *
      * "Currently active" means: token_type = access, revoked_at IS NULL,
-     * expires_at in the future. This is the set a trigger (e.g. capsso
-     * LINECONTRACT_CLOSE) wants to publish to the revocation list before
-     * calling revokeAllForUserAndClient.
-     *
-     * Caller workflow:
-     *   $jtis = $svc->listRevokedJtiActiveForUserAndClient($u, $c);
-     *   foreach ($jtis as $row) { $svc->addRevokedJti($row['jti'], $row['expires_at'], 'contract_closed'); }
-     *   $svc->revokeAllForUserAndClient($u, $c);
+     * expires_at in the future. The revocation methods of SmartAuthOAuthToken
+     * publish this set themselves; a caller that still publishes it first
+     * (capsso LINECONTRACT_CLOSE) is harmless, addRevokedJti is idempotent.
      *
      * @param int $fk_user      User row ID
      * @param int $fk_client_pk OAuth client row ID

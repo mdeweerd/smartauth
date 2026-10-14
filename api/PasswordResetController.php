@@ -832,7 +832,7 @@ class PasswordResetController
         }
 
         // OAuth2 tokens (llx_smartauth_oauth_tokens), subject-aware.
-        if (\SmartAuthOAuthToken::revokeAllForSubject($db, $subject->getType(), $subjectId) < 0) {
+        if (\SmartAuthOAuthToken::revokeAllForSubject($db, $subject->getType(), $subjectId, 'password_reset') < 0) {
             dol_syslog('[SmartAuth] PasswordResetController::revokeAllSubjectTokens - failed to revoke OAuth2 tokens: ' . $db->lasterror(), LOG_ERR);
         }
     }

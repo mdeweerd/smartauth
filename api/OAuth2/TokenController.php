@@ -225,7 +225,8 @@ class TokenController
             $this->db,
             $authCode->subject_type,
             $revokeSubjectId,
-            $authCode->fk_client
+            $authCode->fk_client,
+            'code_replay'
         );
     }
 
@@ -485,7 +486,8 @@ class TokenController
                 $this->db,
                 $subject->getType(),
                 $subject->getId(),
-                $this->client->id
+                $this->client->id,
+                'subject_inactive'
             );
             $this->sendError('invalid_grant', 'Subject is no longer active', 400);
             return;

@@ -28,6 +28,7 @@ namespace SmartAuth\Api\Account;
 // Explicit include: production has no composer autoload, and changePassword()
 // would fatal on the class below.
 dol_include_once('/smartauth/api/PasswordChangeFlag.php');
+dol_include_once('/smartauth/class/smartauthoauthtoken.class.php');
 
 use SmartAuth\Api\OAuth2\TokenService;
 use SmartAuth\Api\PasswordChangeFlag;
@@ -145,7 +146,7 @@ class AccountService
         // The sessions opened with the old password end with it: OAuth2
         // tokens of every client, mobile JWT tokens and their families. The
         // browser session of this page is a cookie, it stays open.
-        if ($this->tokens->revokeAllForUser($fkUser) < 0) {
+        if ($this->tokens->revokeAllForUser($fkUser, 'password_change') < 0) {
             dol_syslog('[SmartAuth] AccountService: OAuth2 token revocation failed for user ' . $fkUser, LOG_ERR);
         }
         $jwtScope = " WHERE fk_authid = " . ((int) $fkUser) . " AND auth_element = 'user'";
@@ -236,7 +237,7 @@ class AccountService
      */
     public function revokeAllSessions(int $fkUser): int
     {
-        return $this->tokens->revokeAllForUser($fkUser);
+        return $this->tokens->revokeAllForUser($fkUser, 'logout_everywhere');
     }
 
     /**
@@ -263,18 +264,20 @@ class AccountService
             return self::ERR_INTERNAL;
         }
         $obj = $this->db->fetch_object($resql);
+        $this->db->free($resql);
         if (!$obj) {
             return self::ERR_TOKEN_NOT_FOUND;
         }
 
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
-        $sql .= " SET revoked_at = '" . $this->db->idate(dol_now()) . "'";
-        $sql .= " WHERE rowid = " . ((int) $tokenRowId);
-        $sql .= " AND fk_user = " . ((int) $fkUser);
-        $sql .= " AND revoked_at IS NULL";
-
-        if (!$this->db->query($sql)) {
-            dol_syslog('[SmartAuth] AccountService::revokeSessionByRowId: query failed: ' . $this->db->lasterror(), LOG_ERR);
+        // A session row is often a refresh token: its access tokens are its
+        // descendants and must be revoked and published with it.
+        $token = new \SmartAuthOAuthToken($this->db);
+        if ($token->fetch((int) $obj->rowid) <= 0) {
+            dol_syslog('[SmartAuth] AccountService::revokeSessionByRowId: cannot load token ' . $tokenRowId, LOG_ERR);
+            return self::ERR_INTERNAL;
+        }
+        if ($token->revokeWithChildren('session_revoked') < 0) {
+            dol_syslog('[SmartAuth] AccountService::revokeSessionByRowId: revocation failed for token ' . $tokenRowId, LOG_ERR);
             return self::ERR_INTERNAL;
         }
         dol_syslog('[SmartAuth] AccountService: session ' . $tokenRowId . ' revoked for user ' . $fkUser, LOG_INFO);
