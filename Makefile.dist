@@ -24,10 +24,10 @@ GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 # keeps using this file instead of falling back to the Makefile wrapper.
 THIS_MAKEFILE := $(firstword $(MAKEFILE_LIST))
 
-# The zip and the ChangeLog copy both land here. Overriding TMPDIR is how two
-# accounts package on the same machine without fighting over /tmp/module_*.zip,
-# which is owned by whoever built first.
-RELEASE_DIR ?= $(if $(TMPDIR),$(TMPDIR),/tmp)
+# The zip and the ChangeLog copy both land here, in a directory of the current
+# account: a /tmp/module_*.zip belongs to whoever built first and the others
+# cannot replace it (capdoc:RELEASE.md, trap 2). A TMPDIR set by hand wins.
+RELEASE_DIR ?= $(if $(TMPDIR),$(TMPDIR),/tmp/$(USER)/$(MODULE))
 
 # Release announcement: one file per repository, rewritten for each version
 # (convention and rationale in capdoc:DOLINEWS.md). The version is read from the
@@ -105,7 +105,9 @@ zip: clean
 	@echo '==> installing production dependencies'
 	composer install --no-dev --optimize-autoloader --no-interaction
 	@set +e; \
-		php build/check_nodev.php vendor && php ./build/buildzip.php; \
+		mkdir -p $(RELEASE_DIR) \
+			&& php build/check_nodev.php vendor \
+			&& TMPDIR=$(RELEASE_DIR) php ./build/buildzip.php; \
 		status=$$?; \
 		echo '==> restoring development dependencies'; \
 		composer install --no-interaction \
@@ -115,7 +117,7 @@ zip: clean
 	cp -f ChangeLog.md $(RELEASE_DIR)/
 
 check-zip:
-	php build/check_nodev.php zip
+	TMPDIR=$(RELEASE_DIR) php build/check_nodev.php zip
 
 # phpunit directly rather than the composer scripts: one failing suite must not
 # hide the next one, and the release needs the three of them.
@@ -317,6 +319,13 @@ publish-check:
 			echo "       Commit it before releasing, or remove it to release without an announcement."; \
 			exit 1; \
 		fi; \
+	fi
+	@# Only a BLOCK (a defect that breaks the release) stops here; the other
+	@# FAILs are listed and fixed outside the release
+	@if command -v capdoc >/dev/null 2>&1; then \
+		capdoc check --release . || exit 1; \
+	else \
+		echo 'WARNING: capdoc not found, the release conformity check was skipped.'; \
 	fi
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) test
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) phpstan
