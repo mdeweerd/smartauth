@@ -68,6 +68,9 @@ class SmartAuthOAuthToken extends CommonObject
     public const TOKEN_TYPE_ACCESS = 'access';
     public const TOKEN_TYPE_REFRESH = 'refresh';
 
+    /** Max ids per IN (...) list in the revocation queries */
+    private const SQL_IN_CHUNK = 500;
+
     /**
      *  Array with all fields and their property
      */
@@ -423,25 +426,97 @@ class SmartAuthOAuthToken extends CommonObject
     }
 
     /**
-     * Revoke all child tokens (tokens created from this refresh token)
+     * Revoke every descendant of this token, at any depth.
+     *
+     * A rotation parents the new refresh token on the old one, so a family is
+     * a chain R0 -> R1 -> R2 with one access token under each refresh token.
+     * Stopping at the direct children would leave the live end of the chain
+     * valid.
      *
      * @return int Number of revoked tokens or -1 if error
      */
     public function revokeChildren()
     {
-        $sql = "UPDATE " . MAIN_DB_PREFIX . $this->table_element;
-        $sql .= " SET revoked_at = '" . $this->db->idate(dol_now()) . "'";
-        $sql .= " WHERE fk_parent = " . ((int) $this->id);
-        $sql .= " AND revoked_at IS NULL";
-
-        $resql = $this->db->query($sql);
-        if ($resql) {
-            return $this->db->affected_rows($resql);
+        $ids = self::collectDescendantIds($this->db, array((int) $this->id));
+        if ($ids === null) {
+            $this->error = $this->db->lasterror();
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeChildren - descendant lookup failed for token " . ((int) $this->id), LOG_ERR);
+            return -1;
         }
 
-        $this->error = $this->db->lasterror();
-        dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeChildren - query failed: " . $this->error, LOG_ERR);
-        return -1;
+        $count = self::revokeRowIds($this->db, $ids);
+        if ($count < 0) {
+            $this->error = $this->db->lasterror();
+            dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeChildren - revoking the descendants of token " . ((int) $this->id) . " failed", LOG_ERR);
+        }
+        return $count;
+    }
+
+    /**
+     * Collect the rowids of every descendant of the given tokens (fk_parent
+     * chain, any depth), revoked or not: a revoked intermediate token can
+     * still have live descendants.
+     *
+     * @param DoliDB    $db
+     * @param int[]     $parentIds
+     * @return int[]|null Descendant rowids, null on SQL error
+     */
+    private static function collectDescendantIds(DoliDB $db, array $parentIds)
+    {
+        $found = array();
+        $frontier = array_values(array_filter(array_map('intval', $parentIds)));
+        $seen = array_flip($frontier);
+
+        while (!empty($frontier)) {
+            $next = array();
+            foreach (array_chunk($frontier, self::SQL_IN_CHUNK) as $chunk) {
+                $sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
+                $sql .= " WHERE fk_parent IN (" . implode(',', $chunk) . ")";
+                $resql = $db->query($sql);
+                if (!$resql) {
+                    dol_syslog("[SmartAuth] SmartAuthOAuthToken::collectDescendantIds - query failed: " . $db->lasterror(), LOG_ERR);
+                    return null;
+                }
+                while ($obj = $db->fetch_object($resql)) {
+                    $id = (int) $obj->rowid;
+                    if (!isset($seen[$id])) {
+                        $seen[$id] = true;
+                        $found[] = $id;
+                        $next[] = $id;
+                    }
+                }
+                $db->free($resql);
+            }
+            $frontier = $next;
+        }
+
+        return $found;
+    }
+
+    /**
+     * Stamp revoked_at on the given token rows that are not revoked yet.
+     *
+     * @param DoliDB $db
+     * @param int[]  $ids
+     * @return int Number of revoked tokens or -1 if error
+     */
+    private static function revokeRowIds(DoliDB $db, array $ids)
+    {
+        $count = 0;
+        $now = $db->idate(dol_now());
+        foreach (array_chunk(array_map('intval', $ids), self::SQL_IN_CHUNK) as $chunk) {
+            $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_oauth_tokens";
+            $sql .= " SET revoked_at = '" . $now . "'";
+            $sql .= " WHERE rowid IN (" . implode(',', $chunk) . ")";
+            $sql .= " AND revoked_at IS NULL";
+            $resql = $db->query($sql);
+            if (!$resql) {
+                dol_syslog("[SmartAuth] SmartAuthOAuthToken::revokeRowIds - query failed: " . $db->lasterror(), LOG_ERR);
+                return -1;
+            }
+            $count += $db->affected_rows($resql);
+        }
+        return $count;
     }
 
     /**
