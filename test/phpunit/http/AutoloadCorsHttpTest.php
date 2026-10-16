@@ -20,7 +20,7 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @coversNothing
  */
-class AutoloadCorsHttpTest extends HttpTestCase
+class AutoloadCorsHttpTest extends ApiHttpTestCase
 {
     private const EVIL_ORIGIN = 'https://evil.example';
 

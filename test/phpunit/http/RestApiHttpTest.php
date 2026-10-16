@@ -24,7 +24,7 @@ namespace SmartAuth\Tests\Http;
  *
  * @covers \SmartAuth\Api\ObjectController
  */
-class RestApiHttpTest extends HttpTestCase
+class RestApiHttpTest extends ApiHttpTestCase
 {
     /** Fatal/parse patterns that must never appear in a REST response body. */
     private const FATAL_PATTERNS = [

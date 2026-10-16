@@ -39,21 +39,22 @@ class OAuthBackendLoginFlowTest extends DolibarrRealTestCase
     {
         parent::setUpBeforeClass();
 
-        // Window of the project (cf capdoc:PORTS.md), first free port
-        // after the REST router one. Never hardcoded.
-        $port = (int) (getenv('SMARTAUTH_TEST_BACKEND_PORT') ?: 8885) + 1;
-        while (@fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1)) {
-            $port++;
+        // Window of the project (capdoc:PORTS.md), base + 1: the integration
+        // suite runs no other server. Never searched, never hardcoded.
+        $port = \CapRel\DolibarrModuleTests\Config\ModuleConfig::current()->port(1);
+        if (@fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1)) {
+            throw new \RuntimeException('Port ' . $port . ' of the fake IdP is already in use');
         }
         self::$port = $port;
         self::$stateFile = sys_get_temp_dir() . '/smartauth_fake_idp_' . $port . '.json';
+        $log = sys_get_temp_dir() . '/smartauth_fake_idp_' . $port . '.log';
 
         $command = sprintf(
-            'FAKE_IDP_STATE=%s php -S 127.0.0.1:%d %s > /tmp/smartauth_fake_idp_%d.log 2>&1 & echo $!',
+            'FAKE_IDP_STATE=%s php -S 127.0.0.1:%d %s > %s 2>&1 & echo $!',
             escapeshellarg(self::$stateFile),
             $port,
             escapeshellarg(dirname(__DIR__, 2) . '/fixtures/fake_idp.php'),
-            $port
+            escapeshellarg($log)
         );
         $output = array();
         exec($command, $output);
@@ -66,7 +67,7 @@ class OAuthBackendLoginFlowTest extends DolibarrRealTestCase
             }
             usleep(100000);
         }
-        throw new \RuntimeException('Fake IdP did not start, see /tmp/smartauth_fake_idp_' . $port . '.log');
+        throw new \RuntimeException('Fake IdP did not start, see ' . $log);
     }
 
     public static function tearDownAfterClass(): void

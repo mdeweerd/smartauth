@@ -151,7 +151,7 @@ class ForeignKeyCrossTenantTest extends DolibarrRealTestCase
         $this->track('societe', (int) $foreignSoc->id);
         $this->moveToForeignEntity('societe', (int) $foreignSoc->id);
 
-        $before = $this->countRows('facture');
+        $before = $this->countRowsWhere('facture');
 
         list($body, $code) = $this->controller->create([
             'objtype'      => 'invoice',
@@ -160,10 +160,10 @@ class ForeignKeyCrossTenantTest extends DolibarrRealTestCase
         ]);
 
         $this->assertSame(404, $code, 'creating on a foreign thirdparty must be refused: ' . json_encode($body));
-        $this->assertSame($before, $this->countRows('facture'), 'an invoice was created despite the refusal');
+        $this->assertSame($before, $this->countRowsWhere('facture'), 'an invoice was created despite the refusal');
         $this->assertSame(
             0,
-            $this->countRows('facture', 'fk_soc = ' . ((int) $foreignSoc->id)),
+            $this->countRowsWhere('facture', 'fk_soc = ' . ((int) $foreignSoc->id)),
             'an invoice was filed on the foreign company'
         );
     }
@@ -675,7 +675,7 @@ class ForeignKeyCrossTenantTest extends DolibarrRealTestCase
     {
         $this->assertSame(
             0,
-            $this->countRows($table, 'rowid = ' . $to),
+            $this->countRowsWhere($table, 'rowid = ' . $to),
             'test setup: llx_' . $table . ' already occupies rowid ' . $to
         );
         if (!$this->db->query('UPDATE ' . MAIN_DB_PREFIX . $table . ' SET rowid = ' . $to . ' WHERE rowid = ' . $from)) {
@@ -847,7 +847,7 @@ class ForeignKeyCrossTenantTest extends DolibarrRealTestCase
         return $obj === null ? null : $obj->val;
     }
 
-    private function countRows(string $table, string $where = ''): int
+    private function countRowsWhere(string $table, string $where = ''): int
     {
         $sql = 'SELECT COUNT(*) as val FROM ' . MAIN_DB_PREFIX . $table;
         if ($where !== '') {

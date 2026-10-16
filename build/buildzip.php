@@ -31,7 +31,7 @@
  *
  * @var string[]
  */
-$listOfModuleContent = [
+$list = [
 	'admin',
 	'api',
 	'ajax',
@@ -319,7 +319,7 @@ mkdirAndCheck($tmpdir);
 $dst = $tmpdir . "/" . $mod;
 mkdirAndCheck($dst);
 
-foreach ($listOfModuleContent as $moduleContent) {
+foreach ($list as $moduleContent) {
 	foreach (glob($moduleContent) as $entry) {
 		if (!rcopy($entry, $dst . '/' . $entry)) {
 			echo "[fail]  Error on copy " . $entry . " to " . $dst . "/" . $entry . "\n";

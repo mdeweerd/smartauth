@@ -19,7 +19,7 @@
  *   controller is loaded by public/index.php with NO test-side preload,
  *   and PHP fatals on `class X { use ResponseTrait; }`.
  *
- * This harness spawns a dedicated `php -S` whose router (oauth_smoke_router)
+ * The server runs test/http/oauth-router.php, which
  * bootstraps Dolibarr ONLY and then `require`s public/index.php. Each
  * test hits a route handled by public/index.php; if the include chain
  * has a missing piece, the very first request fatals and the test fails
@@ -34,115 +34,21 @@
  *
  * What this does NOT catch:
  *   - business-logic regressions (covered by the integration suite)
- *   - bugs in the Dolibarr SQLite bootstrap (covered by router.php tests)
+ *   - bugs in the Dolibarr SQLite bootstrap (covered by the api router tests)
  *
  * @requires PHP >= 8.2
  */
 
 namespace SmartAuth\Tests\Http;
 
-require_once __DIR__ . '/HttpTestCase.php';
-
-class OAuthFrontControllerSmokeTest extends HttpTestCase
+class OAuthFrontControllerSmokeTest extends ApiHttpTestCase
 {
     /**
-     * Fallback base for the OAuth smoke server when SMARTAUTH_TEST_BACKEND_PORT
-     * is unset. It is the reserved smartauth backend port (8885) + 1, i.e. the
-     * secondary server slot inside smartauth's port window (cf capdoc:PORTS.md).
+     * test/http/oauth-router.php: Dolibarr alone, then public/index.php.
      */
-    private const SMOKE_PORT_FALLBACK = 8886;
-
-    public static function setUpBeforeClass(): void
+    protected static function routerName(): string
     {
-        // We deliberately do NOT call parent::setUpBeforeClass() because
-        // the parent uses router.php (which pre-loads SmartAuth helpers,
-        // defeating the point of this smoke). Instead, spawn our own
-        // server pointing at oauth_smoke_router.php.
-        \PHPUnit\Framework\TestCase::setUpBeforeClass();
-
-        $projectRoot = dirname(__DIR__, 3);
-        self::$routerPath = $projectRoot . '/test/http/oauth_smoke_router.php';
-        // Serve from public/ to mirror the production vhost: the OAuth2
-        // portal is meant to be exposed under a vhost whose document root
-        // points at <smartauth>/public/. Same-origin asset references like
-        // /assets/css/smartauth.css resolve to <project>/public/assets/...
-        // exactly as they do on the deployed server.
-        self::$documentRoot = $projectRoot . '/public';
-
-        // Secondary server: derive from the reserved backend port (+1) so both
-        // smartauth php -S servers stay inside the project's port window and no
-        // absolute port is hardcoded (cf capdoc:PORTS.md).
-        $envPort = (int) getenv('SMARTAUTH_TEST_BACKEND_PORT');
-        $basePort = ($envPort > 0 ? $envPort + 1 : self::SMOKE_PORT_FALLBACK);
-        self::$serverPort = self::findAvailablePort($basePort);
-        self::$baseUrl = 'http://127.0.0.1:' . self::$serverPort;
-
-        $command = sprintf(
-            'php -S 127.0.0.1:%d -t %s %s > /tmp/php_oauth_smoke_%d.log 2>&1 & echo $!',
-            self::$serverPort,
-            escapeshellarg(self::$documentRoot),
-            escapeshellarg(self::$routerPath),
-            self::$serverPort
-        );
-
-        $output = [];
-        exec($command, $output);
-        self::$serverPid = (int) ($output[0] ?? 0);
-
-        if (self::$serverPid <= 0) {
-            throw new \RuntimeException('Failed to start OAuth smoke server');
-        }
-
-        $maxAttempts = 50;
-        $attempt = 0;
-        while ($attempt < $maxAttempts) {
-            $socket = @fsockopen('127.0.0.1', self::$serverPort, $errno, $errstr, 0.1);
-            if ($socket) {
-                fclose($socket);
-                break;
-            }
-            usleep(100000);
-            $attempt++;
-        }
-
-        if ($attempt >= $maxAttempts) {
-            self::stopServer();
-            throw new \RuntimeException(
-                'OAuth smoke server did not start in time. Check /tmp/php_oauth_smoke_' . self::$serverPort . '.log'
-            );
-        }
-    }
-
-    public static function tearDownAfterClass(): void
-    {
-        self::stopServer();
-
-        // Clean up RAM DB scoped to this smoke server's port.
-        $ramDiskPath = is_dir('/dev/shm') ? '/dev/shm' : sys_get_temp_dir();
-        $ramDbPath = $ramDiskPath . '/smartauth_oauth_smoke_port_' . self::$serverPort . '.sdb';
-        $markerPath = $ramDbPath . '.ready';
-
-        if (file_exists($markerPath)) {
-            @unlink($markerPath);
-        }
-        if (file_exists($ramDbPath)) {
-            @unlink($ramDbPath);
-        }
-        // WAL sidecars of the RAM db, left in /dev/shm otherwise.
-        @unlink($ramDbPath . '-wal');
-        @unlink($ramDbPath . '-shm');
-
-        $projectRoot = dirname(__DIR__, 3);
-        $originalDbPath = $projectRoot . '/vendor/cap-rel/dolibarr-integration-sqlite/documents/database_dolibarr.sdb';
-        if (is_link($originalDbPath)) {
-            @unlink($originalDbPath);
-        }
-        if (file_exists($originalDbPath . '.backup')) {
-            @copy($originalDbPath . '.backup', $originalDbPath);
-            @unlink($originalDbPath . '.backup');
-        }
-
-        \PHPUnit\Framework\TestCase::tearDownAfterClass();
+        return 'oauth';
     }
 
     /**
@@ -254,7 +160,7 @@ class OAuthFrontControllerSmokeTest extends HttpTestCase
         // via plain same-origin URLs. The CSP must allow style-src 'self'
         // and img-src 'self' otherwise the browser refuses to fetch them.
         $this->assertArrayHasKey('content-security-policy', $response['headers']);
-        $csp = $response['headers']['content-security-policy'][0] ?? '';
+        $csp = $response['headers']['content-security-policy'] ?? '';
         $this->assertStringContainsString("style-src 'self'", $csp, "CSP missing style-src 'self': $csp");
         $this->assertStringContainsString("img-src 'self'", $csp, "CSP missing img-src 'self': $csp");
         $this->assertStringNotContainsString("default-src 'none'", $csp, "CSP still set to JSON-API tight default: $csp");
@@ -426,24 +332,21 @@ class OAuthFrontControllerSmokeTest extends HttpTestCase
         $login = 'ssointernal' . bin2hex(random_bytes(3));
         $password = 'Sso-Internal-' . bin2hex(random_bytes(6));
 
-        // First request creates the RAM database the user is inserted into.
         $form = $this->get('/login');
         $this->assertSame(200, $form['statusCode']);
 
-        $ramDisk = is_dir('/dev/shm') ? '/dev/shm' : sys_get_temp_dir();
-        $pdo = new \PDO('sqlite:' . $ramDisk . '/smartauth_oauth_smoke_port_' . self::$serverPort . '.sdb');
-        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo = $this->pdo();
         $pdo->exec("INSERT INTO llx_user (entity, login, lastname, firstname, statut, datec, admin, pass_crypted)"
             . " VALUES (1, " . $pdo->quote($login) . ", 'Internal', 'Sso', 1, '2026-01-01 00:00:00', 0, "
             . $pdo->quote(password_hash($password, PASSWORD_BCRYPT)) . ")");
 
         $wrong = $this->postLoginForm($login, $password . 'x');
         $this->assertSame(302, $wrong['statusCode'], 'Body: ' . substr($wrong['body'], 0, 500));
-        $this->assertStringContainsString('error=invalid_credentials', $wrong['headers']['location'][0] ?? '');
+        $this->assertStringContainsString('error=invalid_credentials', $wrong['headers']['location'] ?? '');
 
         $ok = $this->postLoginForm($login, $password);
         $this->assertSame(302, $ok['statusCode'], 'Body: ' . substr($ok['body'], 0, 500));
-        $this->assertSame('/', $ok['headers']['location'][0] ?? '', 'internal user must be signed in, not sent back to /login');
+        $this->assertSame('/', $ok['headers']['location'] ?? '', 'internal user must be signed in, not sent back to /login');
     }
 
     /**
@@ -455,7 +358,8 @@ class OAuthFrontControllerSmokeTest extends HttpTestCase
         $form = $this->get('/login');
         $this->assertSame(1, preg_match('/name="csrf_token" value="([^"]+)"/', $form['body'], $m), 'CSRF token not found');
         $cookies = [];
-        foreach ($form['headers']['set-cookie'] ?? [] as $setCookie) {
+        // The package client keeps one value per header name: the last Set-Cookie
+        foreach ((array) ($form['headers']['set-cookie'] ?? []) as $setCookie) {
             $cookies[] = strtok($setCookie, ';');
         }
         $this->assertNotEmpty($cookies, 'GET /login did not open a session');
@@ -535,7 +439,7 @@ class OAuthFrontControllerSmokeTest extends HttpTestCase
         $response = $this->get('/logout?redirect=' . rawurlencode($redirect));
 
         $this->assertSame(302, $response['statusCode']);
-        $this->assertSame('/', $response['headers']['location'][0] ?? null, 'Unsafe redirect target accepted: ' . json_encode($redirect));
+        $this->assertSame('/', $response['headers']['location'] ?? null, 'Unsafe redirect target accepted: ' . json_encode($redirect));
     }
 
     /**

@@ -75,7 +75,7 @@ class LineProductCrossTenantTest extends DolibarrRealTestCase
     {
         $orderId = $this->createLocalOrder();
         $foreignProductId = $this->createForeignProduct();
-        $linesBefore = $this->countRows('commandedet', 'fk_commande = ' . $orderId);
+        $linesBefore = $this->countRowsWhere('commandedet', 'fk_commande = ' . $orderId);
 
         list($body, $code) = $this->lines->store([
             'objtype'    => 'order',
@@ -92,12 +92,12 @@ class LineProductCrossTenantTest extends DolibarrRealTestCase
         );
         $this->assertSame(
             $linesBefore,
-            $this->countRows('commandedet', 'fk_commande = ' . $orderId),
+            $this->countRowsWhere('commandedet', 'fk_commande = ' . $orderId),
             'a line was created despite the refusal'
         );
         $this->assertSame(
             0,
-            $this->countRows('commandedet', 'fk_product = ' . $foreignProductId),
+            $this->countRowsWhere('commandedet', 'fk_product = ' . $foreignProductId),
             'a line pointing at the foreign product was written'
         );
     }
@@ -181,7 +181,7 @@ class LineProductCrossTenantTest extends DolibarrRealTestCase
         ]);
 
         $this->assertSame(201, $code, 'a free-text line must stay addable: ' . json_encode($body));
-        $this->assertSame(1, $this->countRows('commandedet', 'fk_commande = ' . $orderId));
+        $this->assertSame(1, $this->countRowsWhere('commandedet', 'fk_commande = ' . $orderId));
     }
 
     /* -----------------------------------------------------------------
@@ -274,7 +274,7 @@ class LineProductCrossTenantTest extends DolibarrRealTestCase
         return $obj === null ? null : $obj->val;
     }
 
-    private function countRows(string $table, string $where): int
+    private function countRowsWhere(string $table, string $where): int
     {
         $resql = $this->db->query('SELECT COUNT(*) as val FROM ' . MAIN_DB_PREFIX . $table . ' WHERE ' . $where);
         if (!$resql) {

@@ -16,7 +16,7 @@
 
 namespace SmartAuth\Tests\Http;
 
-class RegisterHttpTest extends HttpTestCase
+class RegisterHttpTest extends ApiHttpTestCase
 {
     /**
      * Client primary key created in setUpBeforeClass and reused in tests.

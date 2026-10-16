@@ -18,7 +18,7 @@
 
 namespace SmartAuth\Tests\Http;
 
-class ThirdpartyMediaHttpTest extends HttpTestCase
+class ThirdpartyMediaHttpTest extends ApiHttpTestCase
 {
     /**
      * Seed a thirdparty with both a full-size and a mini logo on disk.
@@ -101,12 +101,12 @@ class ThirdpartyMediaHttpTest extends HttpTestCase
         $this->assertHeaderContains('cache-control', 'stale-while-revalidate=2592000', $response);
         $this->assertStringNotContainsString(
             'public',
-            $response['headers']['cache-control'][0] ?? '',
+            $response['headers']['cache-control'] ?? '',
             'Cache must be private (JWT-protected route)'
         );
 
         $this->assertArrayHasKey('etag', $response['headers']);
-        $etag = $response['headers']['etag'][0];
+        $etag = $response['headers']['etag'];
         // Expected format: "<hex>-<hex>" (filesize-mtime)
         $this->assertMatchesRegularExpression('/^"[0-9a-f]+-[0-9a-f]+"$/', $etag);
     }
@@ -118,7 +118,7 @@ class ThirdpartyMediaHttpTest extends HttpTestCase
         // First GET captures the ETag.
         $first = $this->get('/media/thirdparty/' . $seed['id'] . '/logo');
         $this->assertStatusCode(200, $first);
-        $etag = $first['headers']['etag'][0];
+        $etag = $first['headers']['etag'];
 
         // Second GET with If-None-Match must return 304 with no body
         // and the cache directives re-asserted.
@@ -129,7 +129,7 @@ class ThirdpartyMediaHttpTest extends HttpTestCase
         $this->assertStatusCode(304, $second);
         $this->assertEquals('', $second['body'], '304 must not carry a body');
         $this->assertArrayHasKey('etag', $second['headers']);
-        $this->assertEquals($etag, $second['headers']['etag'][0]);
+        $this->assertEquals($etag, $second['headers']['etag']);
         $this->assertHeaderContains('cache-control', 'max-age=86400', $second);
     }
 

@@ -35,7 +35,7 @@ class PushLogIntegrationTest extends DolibarrRealTestCase
         return new \SmartAuthPushLog($this->db);
     }
 
-    private function countRows(): int
+    private function countLogRows(): int
     {
         return (int) $this->db->num_rows($this->db->query("SELECT rowid FROM ".$this->table));
     }
@@ -96,13 +96,13 @@ class PushLogIntegrationTest extends DolibarrRealTestCase
         global $conf;
         $conf->global->SMARTAUTH_PUSH_LOG_ENABLED = 0;
 
-        $before = $this->countRows();
+        $before = $this->countLogRows();
         $res = $this->newLog()->recordSend([
             'subject_type' => 'user', 'fk_user' => 1, 'entity' => 1, 'success' => 1,
         ]);
 
         $this->assertSame(0, $res);
-        $this->assertSame($before, $this->countRows());
+        $this->assertSame($before, $this->countLogRows());
 
         $conf->global->SMARTAUTH_PUSH_LOG_ENABLED = 1;
     }
@@ -135,7 +135,7 @@ class PushLogIntegrationTest extends DolibarrRealTestCase
 
         $deleted = $this->newLog()->purgeOlderThan(90);
         $this->assertSame(2, $deleted);
-        $this->assertSame(1, $this->countRows());
+        $this->assertSame(1, $this->countLogRows());
     }
 
     public function testDoScheduledJobPurgesPushLogsBeyondRetention(): void
@@ -157,6 +157,6 @@ class PushLogIntegrationTest extends DolibarrRealTestCase
         $sa = new \SmartAuth($this->db);
         $sa->doScheduledJob();
 
-        $this->assertSame(1, $this->countRows());
+        $this->assertSame(1, $this->countLogRows());
     }
 }

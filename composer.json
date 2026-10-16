@@ -7,7 +7,7 @@
         "phpunit/phpunit": "^9.6",
         "phpstan/phpstan": "^1.10",
         "cap-rel/dolibarr-integration-sqlite": "18.0.x-dev",
-        "symfony/http-client": "^5.4 || ^6.4 || ^7.4"
+        "cap-rel/dolibarr-module-tests": "^1.0"
     },
     "config": {
         "platform": {
@@ -15,8 +15,7 @@
         }
     },
     "suggest": {
-        "cap-rel/dolibarr-integration-sqlite": "For integration tests with real Dolibarr (requires PHP 8.2+)",
-        "symfony/http-client": "For HTTP functional tests"
+        "cap-rel/dolibarr-integration-sqlite": "For integration tests with real Dolibarr (requires PHP 8.2+)"
     },
     "autoload": {
         "psr-4": {
@@ -35,7 +34,7 @@
     "scripts": {
         "post-install-cmd": ["@link-local-sqlite-driver"],
         "post-update-cmd": ["@link-local-sqlite-driver"],
-        "link-local-sqlite-driver": "php test/link-local-sqlite-driver.php",
+        "link-local-sqlite-driver": "link-local-sqlite-driver",
         "test": "phpunit",
         "test:unit": "phpunit --testsuite unit",
         "test:integration-dolibarr": "phpunit -c phpunit-integration-dolibarr.xml",

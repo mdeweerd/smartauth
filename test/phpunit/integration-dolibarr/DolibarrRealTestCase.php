@@ -2,53 +2,22 @@
 
 namespace SmartAuth\Tests\IntegrationDolibarr;
 
-use PHPUnit\Framework\TestCase;
-use DoliDB;
 use User;
 use Societe;
 
 /**
- * Base class for integration tests with real Dolibarr environment
- *
- * Uses cap-rel/dolibarr-integration-sqlite for a complete Dolibarr installation
+ * Base class of the SmartAuth integration tests: the real Dolibarr of
+ * cap-rel/dolibarr-module-tests, plus the factories of the module.
  *
  * @requires PHP >= 8.2
  */
-abstract class DolibarrRealTestCase extends TestCase
+abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integration\DolibarrRealTestCase
 {
-    /** @var DoliDB */
-    protected $db;
-
     /** @var User */
     protected $testUser;
 
-    /** @var object */
-    protected $conf;
-
     /** @var \SmartAuthDevices Default test device for FK constraints */
     protected $testDevice;
-
-    /** @var string Path to SQLite vendor directory for cleanup */
-    private static $sqliteVendorPath;
-
-    /**
-     * Reset SQLite vendor files after all tests complete
-     * This prevents "uncommitted changes" errors in CI
-     */
-    public static function tearDownAfterClass(): void
-    {
-        parent::tearDownAfterClass();
-
-        // do not reset after each class, only after / before all tests
-        // // Find vendor path relative to this file
-        // $vendorPath = dirname(__DIR__, 3) . '/vendor/cap-rel/dolibarr-integration-sqlite';
-        // if (is_dir($vendorPath . '/.git')) {
-        //     // The sqlite package has its own git repo, reset it directly
-        //     exec('cd ' . escapeshellarg($vendorPath) . ' && git reset --hard HEAD 2>/dev/null');
-        // } elseif (is_file($vendorPath . '/documents/database_dolibarr.sdb_save')) {
-        //     copy($vendorPath . '/documents/database_dolibarr.sdb_save', $vendorPath . '/documents/database_dolibarr.sdb');
-        // }
-    }
 
     /**
      * Identifier of the account running the suite, used to keep the temp
@@ -84,9 +53,6 @@ abstract class DolibarrRealTestCase extends TestCase
             $langs = $GLOBALS['smartauth_test_real_langs'];
         }
 
-        $this->db = $db;
-        $this->conf = $conf;
-
         // Ensure user is properly loaded
         if ($user === null || !is_object($user) || empty($user->id)) {
             // Try to reload user if not initialized
@@ -94,6 +60,9 @@ abstract class DolibarrRealTestCase extends TestCase
             $user = new User($db);
             $user->fetch(1);
         }
+
+        // $this->db, conf, user and langs from the globals restored above
+        parent::setUp();
 
         // Mirror production: RouteController loads the user's rights via
         // getrights() before any controller runs (RouteController.php:713/830).
@@ -440,65 +409,6 @@ abstract class DolibarrRealTestCase extends TestCase
         }
 
         return $acc;
-    }
-
-    /**
-     * Assert that a database table contains a row matching conditions
-     */
-    protected function assertDatabaseHas(string $table, array $conditions): void
-    {
-        $where = [];
-        foreach ($conditions as $column => $value) {
-            if ($value === null) {
-                $where[] = "$column IS NULL";
-            } else {
-                $where[] = "$column = '" . $this->db->escape($value) . "'";
-            }
-        }
-
-        $sql = "SELECT COUNT(*) as cnt FROM " . MAIN_DB_PREFIX . $table;
-        $sql .= " WHERE " . implode(' AND ', $where);
-
-        $result = $this->db->query($sql);
-
-        $this->assertNotFalse($result, "SQL query failed: " . $this->db->lasterror() . " - Query: " . $sql);
-
-        $obj = $this->db->fetch_object($result);
-
-        $this->assertNotNull($obj, "Failed to fetch result from query: " . $sql);
-
-        $this->assertGreaterThan(
-            0,
-            (int) $obj->cnt,
-            "Failed asserting that table '$table' contains a row matching: " . json_encode($conditions)
-        );
-    }
-
-    /**
-     * Assert that a database table does NOT contain a row matching conditions
-     */
-    protected function assertDatabaseMissing(string $table, array $conditions): void
-    {
-        $where = [];
-        foreach ($conditions as $column => $value) {
-            if ($value === null) {
-                $where[] = "$column IS NULL";
-            } else {
-                $where[] = "$column = '" . $this->db->escape($value) . "'";
-            }
-        }
-
-        $sql = "SELECT COUNT(*) as cnt FROM " . MAIN_DB_PREFIX . $table;
-        $sql .= " WHERE " . implode(' AND ', $where);
-
-        $result = $this->db->query($sql);
-        $obj = $this->db->fetch_object($result);
-
-        $this->assertEquals(
-            0,
-            (int) $obj->cnt,
-            "Failed asserting that table '$table' does NOT contain a row matching: " . json_encode($conditions)
-        );
     }
 
     /**

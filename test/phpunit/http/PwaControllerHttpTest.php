@@ -11,7 +11,7 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @covers \SmartAuth\Api\PwaController
  */
-class PwaControllerHttpTest extends HttpTestCase
+class PwaControllerHttpTest extends ApiHttpTestCase
 {
     // =========================================================================
     // Manifest endpoint tests

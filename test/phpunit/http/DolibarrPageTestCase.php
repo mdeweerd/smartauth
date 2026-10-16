@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
  * Base class for tests that exercise a server-rendered Dolibarr page of the
  * module (user_tab.php and friends) through a real HTTP session.
  *
- * The other HTTP suite (HttpTestCase) drives the REST front controller via
- * test/http/router.php, which declares NOLOGIN and hand-picks a controller.
+ * The other HTTP classes (ApiHttpTestCase) drive the REST front controller via
+ * test/http/api-router.php, which declares NOLOGIN and hand-picks a controller.
  * That harness cannot reach a page like user_tab.php: the page includes
  * main.inc.php itself and calls restrictedArea() on a logged-in $user, so the
  * only faithful way to run it is a genuine Dolibarr session.
@@ -104,12 +104,11 @@ abstract class DolibarrPageTestCase extends TestCase
             self::markTestSkipped('cap-rel/dolibarr-integration-sqlite is not installed');
         }
 
-        // Port: reserved window of the project (cf capdoc:PORTS.md).
-        // 8885 serves the REST router and 8886 the OAuth smoke suite, so this
-        // harness takes the next ones. Never hardcoded: it is derived from the
-        // env var defined in the project settings.
-        $basePort = (int) (getenv('SMARTAUTH_TEST_BACKEND_PORT') ?: 8885);
-        self::$serverPort = $basePort + static::portOffset();
+        // Port: reserved window of the project (capdoc:PORTS.md), base + n.
+        // The base is the server of cap-rel/dolibarr-module-tests (REST, OAuth
+        // and page scan classes, one at a time), so this harness takes the
+        // next ones.
+        self::$serverPort = \CapRel\DolibarrModuleTests\Config\ModuleConfig::current()->port(static::portOffset());
         self::$baseUrl = 'http://127.0.0.1:' . self::$serverPort;
         self::$cookieJar = sys_get_temp_dir() . '/smartauth_page_test_cookies_' . self::$serverPort . '.txt';
         @unlink(self::$cookieJar);
@@ -249,10 +248,10 @@ abstract class DolibarrPageTestCase extends TestCase
     private static function startServer(): void
     {
         $command = sprintf(
-            'php -S 127.0.0.1:%d -t %s > /tmp/smartauth_page_test_%d.log 2>&1 & echo $!',
+            'php -S 127.0.0.1:%d -t %s > %s 2>&1 & echo $!',
             self::$serverPort,
             escapeshellarg(self::$vendorPath . '/htdocs'),
-            self::$serverPort
+            escapeshellarg(self::serverLogPath())
         );
         $output = [];
         exec($command, $output);
@@ -272,8 +271,16 @@ abstract class DolibarrPageTestCase extends TestCase
 
         self::stopServer();
         throw new \RuntimeException(
-            'PHP server did not start in time, see /tmp/smartauth_page_test_' . self::$serverPort . '.log'
+            'PHP server did not start in time, see ' . self::serverLogPath()
         );
+    }
+
+    /**
+     * Log of the server, in the private TMPDIR of the run.
+     */
+    private static function serverLogPath(): string
+    {
+        return sys_get_temp_dir() . '/smartauth_page_test_' . self::$serverPort . '.log';
     }
 
     protected static function stopServer(): void

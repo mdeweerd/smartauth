@@ -11,27 +11,8 @@ if (extension_loaded('pcov')) {
     ini_set('pcov.directory', dirname(__DIR__, 2));
 }
 
-// Autoload composer dependencies
-require_once __DIR__ . '/../../vendor/autoload.php';
-
-// Private temp dir for this run, removed when PHPUnit exits. Must come before
-// any sys_get_temp_dir() call: PHP caches the value on first use.
-$testTmpDir = (getenv('TMPDIR') ?: '/tmp') . '/smartauth-phpunit-' . getmypid();
-if (!is_dir($testTmpDir) && !mkdir($testTmpDir, 0700, true)) {
-    throw new RuntimeException('Cannot create private temp dir ' . $testTmpDir);
-}
-putenv('TMPDIR=' . $testTmpDir);
-$_ENV['TMPDIR'] = $testTmpDir;
-$testTmpOwner = getmypid();
-register_shutdown_function(static function () use ($testTmpDir, $testTmpOwner): void {
-    if (getmypid() !== $testTmpOwner) {
-        return; // forked child: the parent removes the dir
-    }
-    exec('rm -rf ' . escapeshellarg($testTmpDir), $out, $rc);
-    if ($rc !== 0 || is_dir($testTmpDir)) {
-        fwrite(STDERR, "bootstrap: cannot remove $testTmpDir (rm exit $rc)\n");
-    }
-});
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
+\CapRel\DolibarrModuleTests\Bootstrap\Bootstrap::unit(dirname(__DIR__, 2));
 
 // Define MAIN_DB_PREFIX for tests (used in SQL queries)
 if (!defined('MAIN_DB_PREFIX')) {
