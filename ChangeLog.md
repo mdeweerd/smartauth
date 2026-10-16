@@ -1,5 +1,10 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.58 -- 20261016
+
+Cut the live session of a stolen refresh token, not only its first generations
+Make services reject a revoked access token within minutes, whatever the revocation path
+
 ## 2.0.56 -- 20261012
 
 Refuse to activate the module when one of its tables could not be created
