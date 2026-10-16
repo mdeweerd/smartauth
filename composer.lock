@@ -131,16 +131,15 @@
         },
         {
             "name": "cap-rel/dolibarr-module-tests",
-            "version": "v1.0.1",
+            "version": "v1.0.2",
             "source": {
                 "type": "git",
                 "url": "https://inligit.fr/cap-rel/dolibarr/dolibarr-module-tests",
-                "reference": "5ca4b8b62d549eac18490ec58c7e0751b39a53f8"
+                "reference": "05705035e89e2733df206cdf81d0dce05a4455e2"
             },
             "require": {
                 "ext-curl": "*",
                 "ext-json": "*",
-                "ext-pdo_sqlite": "*",
                 "ext-tokenizer": "*",
                 "php": ">=7.4",
                 "phpunit/phpunit": "^9.6"
@@ -152,7 +151,9 @@
             "suggest": {
                 "cap-rel/dolibarr-integration-sqlite": "Dolibarr with SQLite the HTTP and integration harness run on (require it in the module, 18.0.x-dev)",
                 "ext-pcntl": "Stops the test server when a run is interrupted (Ctrl+C, cancelled CI job)",
-                "ext-posix": "Tells the current user for the private temp dir and checks the run lock holder"
+                "ext-pdo_sqlite": "Required by the HTTP and integration harness (working copy of the database), checked when they start",
+                "ext-posix": "Tells the current user for the private temp dir and checks the run lock holder",
+                "ext-sqlite3": "Required by the SQLite driver of the Dolibarr the HTTP and integration harness run on, checked when they start"
             },
             "bin": [
                 "bin/link-local-sqlite-driver"
@@ -175,7 +176,7 @@
                 "sqlite",
                 "testing"
             ],
-            "time": "2026-10-16T10:53:19+00:00"
+            "time": "2026-10-16T14:39:52+00:00"
         },
         {
             "name": "doctrine/instantiator",
