@@ -70,8 +70,9 @@ $exclude_list = [
 	// character plus "md", never "DEV-fix.md". is_excluded() is called with a
 	// bare file name inside directories, hence the anchors.
 	'/^DEV(-[^\/]*)?\.md$/',
-	// Audit and work notes (TODO-SEC.md...) describe open weaknesses.
-	'/^TODO(-[^\/]*)?\.md$/',
+	// Audit and work notes (TODO-SEC.md, the devtodo todo.md...) describe open
+	// weaknesses.
+	'/^TODO(-[^\/]*)?\.md$/i',
 	// Any whitelisted directory may host its own npm tree (a Tailwind CLI under
 	// public/, for instance), which has nothing to do in a release.
 	'/(^|\/)node_modules$/',
