@@ -508,6 +508,9 @@ class SyncControllerIntegrationTest extends DolibarrRealTestCase
         $this->assertCount(1, $result[0]['conflicts']);
         $this->assertEquals(42, $result[0]['conflicts'][0]['object_id']);
         $this->assertEquals('societe', $result[0]['conflicts'][0]['table_name']);
+        // Recorded without its type (row of an older version): the single
+        // type declared on its table
+        $this->assertSame('thirdparty', $result[0]['conflicts'][0]['object_type']);
         $this->assertArrayHasKey('field_conflicts', $result[0]['conflicts'][0]);
     }
 
@@ -1652,7 +1655,9 @@ class SyncControllerIntegrationTest extends DolibarrRealTestCase
         $this->assertEquals(200, $conflicts[1]);
         $this->assertCount(1, $conflicts[0]['conflicts'], 'the conflict must be persisted and listable');
         $this->assertEquals($societe->id, $conflicts[0]['conflicts'][0]['object_id']);
+        $this->assertSame('thirdparty', $conflicts[0]['conflicts'][0]['object_type'], 'the PWA must not have to guess the type');
         $conflictId = $conflicts[0]['conflicts'][0]['id'];
+        $this->assertDatabaseHas('smartauth_sync_conflicts', ['rowid' => (int) $conflictId, 'object_type' => 'thirdparty']);
 
         $status = $this->controller->status([
             'user_id'     => $this->testUser->id,
@@ -1679,6 +1684,57 @@ class SyncControllerIntegrationTest extends DolibarrRealTestCase
             'client_uuid' => $this->testClientUUID,
         ]);
         $this->assertEmpty($after[0]['conflicts'], 'resolved conflict must leave the pending list');
+    }
+
+    /**
+     * Module files updated, module not reactivated yet: the column added by
+     * sql/update_020.sql is missing. Conflicts are still recorded (by table),
+     * listed with the type of their table, and resolved.
+     */
+    public function testConflictsWorkBeforeTheObjectTypeColumnIsAdded(): void
+    {
+        global $user;
+        $user = $this->testUser;
+        $table = MAIN_DB_PREFIX . 'smartauth_sync_conflicts';
+        $column = new \ReflectionProperty(SyncController::class, 'conflictTypeColumn');
+        $column->setAccessible(true);
+
+        $this->assertNotFalse($this->db->query("ALTER TABLE " . $table . " DROP COLUMN object_type"), $this->db->lasterror());
+        $column->setValue(null, null);
+        try {
+            $deviceId = $this->createSyncTestDevice();
+            $this->registerSyncClient($deviceId);
+            $societe = $this->createTestSociete(['name' => 'No Column Co ' . uniqid()]);
+            $this->forceSocieteState($societe->id, 'original@example.test', '2020-01-01 00:00:00');
+            $this->forceSocieteState($societe->id, 'server@example.test', '2020-06-15 12:00:00');
+
+            $push = $this->controller->push([
+                'user_id' => $this->testUser->id,
+                'client_uuid' => $this->testClientUUID,
+                'object_type' => 'thirdparty',
+                'changes' => [[
+                    'action' => 'update',
+                    'id' => $societe->id,
+                    'base_tms' => '2020-01-01 00:00:00',
+                    'data' => ['email' => 'client@example.test'],
+                ]],
+            ]);
+            $this->assertNotEmpty($push[0]['conflicts']);
+
+            $conflicts = $this->controller->conflicts(['user_id' => $this->testUser->id, 'client_uuid' => $this->testClientUUID]);
+            $this->assertCount(1, $conflicts[0]['conflicts'], 'the conflict must be recorded without the column');
+            $this->assertSame('thirdparty', $conflicts[0]['conflicts'][0]['object_type']);
+
+            $resolve = $this->controller->resolveConflict([
+                'user_id' => $this->testUser->id,
+                'id' => $conflicts[0]['conflicts'][0]['id'],
+                'resolution' => 'server',
+            ]);
+            $this->assertEquals(200, $resolve[1]);
+        } finally {
+            $this->db->query("ALTER TABLE " . $table . " ADD COLUMN object_type VARCHAR(64) NULL DEFAULT NULL");
+            $column->setValue(null, null);
+        }
     }
 
     /**
@@ -1979,7 +2035,7 @@ class SyncControllerIntegrationTest extends DolibarrRealTestCase
             'rowid' => 42, 'login' => 'jdoe', 'tms' => '2026-01-01 00:00:00',
             'pass_crypted' => '$2y$10$secret', 'pass_temp' => 'tmp', 'api_key' => 'k3y', 'salt' => 's',
         );
-        $method->invoke($this->controller, 1, 'user', 42, array('login' => 'jdoe2', 'password' => 'clear'), $serverRow, '2026-01-01', '2026-01-02', array('login'));
+        $method->invoke($this->controller, 1, 'user', 'user', 42, array('login' => 'jdoe2', 'password' => 'clear'), $serverRow, '2026-01-01', '2026-01-02', array('login'));
 
         $resql = $this->db->query("SELECT server_data, client_data FROM " . MAIN_DB_PREFIX . "smartauth_sync_conflicts"
             . " WHERE table_name = 'user' AND object_id = 42");

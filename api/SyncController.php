@@ -49,6 +49,9 @@ class SyncController
      */
     private $syncableObjects = [];
 
+    /** @var bool|null Presence of llx_smartauth_sync_conflicts.object_type, checked once per process */
+    private static $conflictTypeColumn = null;
+
     /**
      * Pull pagination bounds. The default equals the historic hard cap so a
      * client sending no pagination params keeps the exact legacy behavior.
@@ -1119,6 +1122,9 @@ class SyncController
      * @apiQuery {String} client_uuid Client UUID
      *
      * @apiSuccess {Object[]} conflicts List of pending conflicts
+     * @apiSuccess {String} conflicts.object_type Registry type of the object (thirdparty...),
+     *             null only for a conflict recorded by an older version on a table shared by several types
+     * @apiSuccess {String} conflicts.table_name Dolibarr table, kept for existing clients
      * @param array $payload Request payload
      */
     public function conflicts($payload)
@@ -1146,6 +1152,7 @@ class SyncController
             while ($obj = $this->db->fetch_object($resql)) {
                 $conflicts[] = [
                     'id' => (int) $obj->rowid,
+                    'object_type' => $this->conflictObjectType($obj),
                     'table_name' => $obj->table_name,
                     'object_id' => (int) $obj->object_id,
                     // Redacted again on read: rows stored before the write
@@ -1260,10 +1267,13 @@ class SyncController
             return [['error' => 'Stored conflict data is unreadable'], 500];
         }
 
-        // Apply the resolution
-        $object_type = $this->getObjectTypeFromTable($conflict->table_name);
-        if (!$object_type) {
-            return [['error' => 'Unknown table type'], 500];
+        // Apply the resolution, with the mapper, writable fields and rights of
+        // the type the conflict was recorded for
+        $object_type = $this->conflictObjectType($conflict);
+        if ($object_type === null) {
+            dol_syslog('[SmartAuth] SyncController::resolveConflict - type of conflict ' . (int) $conflict_id
+                . ' unknown (table ' . $conflict->table_name . ', stored type ' . var_export($conflict->object_type ?? null, true) . ')', LOG_ERR);
+            return [['error' => 'Unknown object type for this conflict'], 500];
         }
 
         $config = $this->syncableObjects[$object_type];
@@ -2472,7 +2482,7 @@ class SyncController
                 // act on. The data rollback is intended; only the conflict
                 // record must survive.
                 $this->db->rollback();
-                $this->createConflictRecord($client_id, $config['table'], $id, $data, $server_obj, $base_tms, $server_tms, $conflict);
+                $this->createConflictRecord($client_id, (string) ($config['object_type'] ?? ''), $config['table'], $id, $data, $server_obj, $base_tms, $server_tms, $conflict);
                 return [
                     'success' => false,
                     'conflict' => [
@@ -2661,6 +2671,7 @@ class SyncController
      * otherwise the INSERT is discarded with that rollback (see processUpdate).
      *
      * @param int    $client_id      Sync client rowid
+     * @param string $object_type    Registry type (eg 'thirdparty'), '' when unknown
      * @param string $table          Business table name (eg 'societe')
      * @param int    $object_id      Conflicting object rowid
      * @param array  $client_data    Data the client tried to push
@@ -2670,8 +2681,11 @@ class SyncController
      * @param array  $field_conflicts Per-field client/server diff
      * @return bool True if the row was persisted, false on SQL error
      */
-    private function createConflictRecord($client_id, $table, $object_id, $client_data, $server_obj, $client_tms, $server_tms, $field_conflicts)
+    private function createConflictRecord($client_id, $object_type, $table, $object_id, $client_data, $server_obj, $client_tms, $server_tms, $field_conflicts)
     {
+        // Without the column (module files updated, module not reactivated
+        // yet) the conflict is still recorded, by its table only
+        $withType = $object_type !== '' && $this->conflictsHaveObjectType();
         // The stored rows are handed back by sync/conflicts: drop every
         // secret-shaped column (pass_crypted, api_key...) before persisting.
         $clientJson = json_encode(self::withoutSecretColumns((array) $client_data));
@@ -2702,13 +2716,19 @@ class SyncController
             $sql .= ", server_tms = '" . $this->db->escape($server_tms) . "'";
             $sql .= ", field_conflicts = '" . $this->db->escape($fieldsJson) . "'";
             $sql .= ", date_creation = '" . $now . "'";
+            if ($withType) {
+                $sql .= ", object_type = '" . $this->db->escape($object_type) . "'";
+            }
             $sql .= " WHERE rowid = " . $existingId;
         } else {
             $sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_sync_conflicts";
-            $sql .= " (fk_client, table_name, object_id, client_data, server_data, client_tms, server_tms, field_conflicts, status, date_creation)";
+            $sql .= " (fk_client, table_name, " . ($withType ? "object_type, " : "") . "object_id, client_data, server_data, client_tms, server_tms, field_conflicts, status, date_creation)";
             $sql .= " VALUES (";
             $sql .= (int) $client_id . ", ";
             $sql .= "'" . $this->db->escape($table) . "', ";
+            if ($withType) {
+                $sql .= "'" . $this->db->escape($object_type) . "', ";
+            }
             $sql .= (int) $object_id . ", ";
             $sql .= "'" . $this->db->escape($clientJson) . "', ";
             $sql .= "'" . $this->db->escape($serverJson) . "', ";
@@ -3034,17 +3054,58 @@ class SyncController
     }
 
     /**
-     * Get object type from table name
-     * @param string $table SQL table name, prefix excluded
+     * Registry type of a stored conflict: the recorded one when it is still
+     * registered, else, for a row recorded before the type was stored, the
+     * single type declared on its table. Null when the table is shared by
+     * several types: guessing would resolve the conflict with the mapper,
+     * writable fields and rights of another type.
+     *
+     * @param object $conflict Row of llx_smartauth_sync_conflicts
+     * @return string|null
      */
-    private function getObjectTypeFromTable($table)
+    private function conflictObjectType($conflict)
     {
+        $stored = (string) ($conflict->object_type ?? '');
+        if ($stored !== '') {
+            if (isset($this->syncableObjects[$stored]) && $this->syncableObjects[$stored]['table'] === $conflict->table_name) {
+                return $stored;
+            }
+            dol_syslog('[SmartAuth] SyncController::conflictObjectType - stored type ' . $stored . ' of conflict ' . (int) $conflict->rowid
+                . ' is not registered on table ' . $conflict->table_name, LOG_WARNING);
+            return null;
+        }
+
+        $types = [];
         foreach ($this->syncableObjects as $type => $config) {
-            if ($config['table'] === $table) {
-                return $type;
+            if ($config['table'] === $conflict->table_name) {
+                $types[] = $type;
             }
         }
+        if (count($types) === 1) {
+            return $types[0];
+        }
+        if (count($types) > 1) {
+            dol_syslog('[SmartAuth] SyncController::conflictObjectType - conflict ' . (int) $conflict->rowid . ' recorded without type on table '
+                . $conflict->table_name . ', shared by ' . implode(', ', $types), LOG_WARNING);
+        }
         return null;
+    }
+
+    /**
+     * Whether llx_smartauth_sync_conflicts has its object_type column: absent
+     * until the module is reactivated after an update (sql/update_020.sql).
+     *
+     * @return bool
+     */
+    private function conflictsHaveObjectType()
+    {
+        if (self::$conflictTypeColumn === null) {
+            self::$conflictTypeColumn = (bool) $this->db->query("SELECT object_type FROM " . MAIN_DB_PREFIX . "smartauth_sync_conflicts WHERE 1 = 0");
+            if (!self::$conflictTypeColumn) {
+                dol_syslog('[SmartAuth] SyncController: llx_smartauth_sync_conflicts has no object_type column, reactivate the module to add it', LOG_WARNING);
+            }
+        }
+        return self::$conflictTypeColumn;
     }
 
     /**

@@ -717,16 +717,47 @@ class SyncControllerTest extends TestCase
     }
 
     /**
-     * Test getObjectTypeFromTable returns correct type
+     * A conflict recorded before its type was stored: the single type
+     * declared on its table, null for an unknown table.
      */
-    public function testGetObjectTypeFromTableReturnsCorrectType(): void
+    public function testConflictObjectTypeOfALegacyRowComesFromItsTable(): void
     {
-        $method = $this->getPrivateMethod('getObjectTypeFromTable');
+        $method = $this->getPrivateMethod('conflictObjectType');
 
-        $this->assertEquals('thirdparty', $method->invoke($this->controller, 'societe'));
-        $this->assertEquals('contact', $method->invoke($this->controller, 'socpeople'));
-        $this->assertEquals('product', $method->invoke($this->controller, 'product'));
-        $this->assertNull($method->invoke($this->controller, 'unknown_table'));
+        $this->assertSame('thirdparty', $method->invoke($this->controller, (object) ['rowid' => 1, 'table_name' => 'societe']));
+        $this->assertSame('contact', $method->invoke($this->controller, (object) ['rowid' => 2, 'table_name' => 'socpeople', 'object_type' => null]));
+        $this->assertSame('product', $method->invoke($this->controller, (object) ['rowid' => 3, 'table_name' => 'product', 'object_type' => '']));
+        $this->assertNull($method->invoke($this->controller, (object) ['rowid' => 4, 'table_name' => 'unknown_table']));
+    }
+
+    /**
+     * Two types on one table (a module type next to a built-in): the stored
+     * type decides, and a legacy row without it is never guessed.
+     */
+    public function testConflictObjectTypeOnASharedTable(): void
+    {
+        $property = new \ReflectionProperty($this->controller, 'syncableObjects');
+        $property->setAccessible(true);
+        $types = $property->getValue($this->controller);
+        $types['customer_account'] = ['table' => 'societe', 'pk' => 'rowid'];
+        $property->setValue($this->controller, $types);
+        $method = $this->getPrivateMethod('conflictObjectType');
+
+        $this->assertSame('customer_account', $method->invoke($this->controller, (object) ['rowid' => 1, 'table_name' => 'societe', 'object_type' => 'customer_account']));
+        $this->assertSame('thirdparty', $method->invoke($this->controller, (object) ['rowid' => 2, 'table_name' => 'societe', 'object_type' => 'thirdparty']));
+        $this->assertNull($method->invoke($this->controller, (object) ['rowid' => 3, 'table_name' => 'societe']), 'a shared table must not be guessed');
+    }
+
+    /**
+     * A stored type that is no longer registered on that table (module
+     * disabled, type renamed) is refused rather than replaced by another.
+     */
+    public function testConflictObjectTypeRefusesAStoredTypeNotOnItsTable(): void
+    {
+        $method = $this->getPrivateMethod('conflictObjectType');
+
+        $this->assertNull($method->invoke($this->controller, (object) ['rowid' => 1, 'table_name' => 'societe', 'object_type' => 'product']));
+        $this->assertNull($method->invoke($this->controller, (object) ['rowid' => 2, 'table_name' => 'societe', 'object_type' => 'gone_type']));
     }
 
     /**

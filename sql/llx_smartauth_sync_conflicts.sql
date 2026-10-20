@@ -20,6 +20,7 @@ CREATE TABLE llx_smartauth_sync_conflicts (
     rowid INTEGER AUTO_INCREMENT PRIMARY KEY NOT NULL,
     fk_client INTEGER NOT NULL,
     table_name VARCHAR(64) NOT NULL,
+    object_type VARCHAR(64) DEFAULT NULL, -- registry type (thirdparty...): several types may share a table
     object_id INTEGER NOT NULL,
     client_data TEXT NOT NULL, -- JSON: client version of the data
     server_data TEXT NOT NULL, -- JSON: server version of the data

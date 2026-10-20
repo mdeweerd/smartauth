@@ -247,7 +247,14 @@ GET /sync/status?client_uuid=550e8400-e29b-41d4-a716-446655440000
 
 ### GET /sync/conflicts
 
-Liste les conflits en attente de resolution.
+Liste les conflits en attente de résolution.
+
+`object_type` est le type de la façade (`thirdparty`, `invoice`...) auquel le
+conflit appartient : c'est lui qu'il faut utiliser, et non `table_name`, car
+plusieurs types peuvent partager une même table Dolibarr (un type enregistré
+par un module à côté d'un type intégré). Il vaut `null` dans un seul cas : un
+conflit enregistré par une version antérieure sur une table que partagent
+plusieurs types. `table_name` reste renvoyé pour les clients existants.
 
 **Request:**
 
@@ -262,6 +269,7 @@ GET /sync/conflicts?client_uuid=550e8400-e29b-41d4-a716-446655440000
     "conflicts": [
         {
             "id": 1,
+            "object_type": "thirdparty",
             "table_name": "societe",
             "object_id": 123,
             "client_data": {
