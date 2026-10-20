@@ -29,6 +29,9 @@ use SmartAuth\Api\ValidationSchemas;
 use SmartAuth\Api\LogSanitizer;
 use SmartAuth\Api\RouteCache;
 
+// json_reply(), used on every reply of the router
+dol_include_once('/smartauth/api/tools.php');
+
 class RouteController
 {
 	/**
@@ -75,9 +78,21 @@ class RouteController
 			return true;
 		}
 
-		// Find route in cache
-		$route = RouteCache::findRoute($method, $action);
+		// Find route in cache. HEAD is served by the GET route of the path, with
+		// the same access control; json_reply() leaves the body out (RFC 9110
+		// 9.3.2).
+		$routeMethod = ($method === 'HEAD') ? 'GET' : $method;
+		$route = RouteCache::findRoute($routeMethod, $action);
 		if ($route === null) {
+			// A HEAD on a path declared for other methods only: 405 with the
+			// methods it accepts, rather than the 403 of the caller's fallback
+			if ($method === 'HEAD') {
+				$allowed = RouteCache::allowedMethods($action);
+				if (!empty($allowed)) {
+					self::replyMethodNotAllowed($action, $allowed);
+					return true;
+				}
+			}
 			return false;
 		}
 
@@ -85,7 +100,7 @@ class RouteController
 			. ", protected=" . var_export($route['protected'], true) . ", class=" . $route['class'] . "::" . $route['function']);
 
 		// Parse request data
-		$data = self::parseRequestData($method, $route['action']);
+		$data = self::parseRequestData($routeMethod, $route['action']);
 
 		// Merge URL parameters from cache
 		if (!empty($route['params'])) {
@@ -246,7 +261,8 @@ class RouteController
 		// note: uri is like /action/ but with rewrite rules it's /index.php/action
 		$action = "";
 		$method = $_SERVER['REQUEST_METHOD'];
-		if ($method !== $targetMethod) {
+		// HEAD is served by the GET route, json_reply() leaving the body out
+		if ($method !== $targetMethod && !($method === 'HEAD' && $targetMethod === 'GET')) {
 			return;
 		}
 
@@ -270,7 +286,7 @@ class RouteController
 		dol_syslog("[SmartAuth] Route matched: method=$method, action=$action, target=$targetAction");
 
 		// Parse request data
-		$data = self::parseRequestData($method, $targetAction);
+		$data = self::parseRequestData($targetMethod, $targetAction);
 
 		// Extract URL parameters (keep them separately too, so path params can keep
 		// precedence over the auth-injected keys in executeAction).
@@ -299,6 +315,27 @@ class RouteController
 			$oauthContext,
 			$urlParams
 		);
+	}
+
+	/**
+	 * 405 for a method the path is not declared for, with the methods it
+	 * accepts in Allow (RFC 9110 15.5.6). HEAD is listed with GET.
+	 *
+	 * @param   string      $action     Request path
+	 * @param   string[]    $allowed    Methods declared for the path
+	 *
+	 * @return  void
+	 */
+	private static function replyMethodNotAllowed($action, array $allowed)
+	{
+		if (in_array('GET', $allowed, true)) {
+			$allowed[] = 'HEAD';
+		}
+		dol_syslog("[SmartAuth] Method " . ($_SERVER['REQUEST_METHOD'] ?? '?') . " not allowed on $action, allowed: " . implode(', ', $allowed), LOG_WARNING);
+		if (!headers_sent()) {
+			header('Allow: ' . implode(', ', $allowed));
+		}
+		\json_reply('Method not allowed', 405);
 	}
 
 	/**

@@ -196,4 +196,15 @@ class RouteResolutionTest extends DolibarrRealTestCase
         $this->assertRoute('GET', 'objects/invoice/8/payments', 'index', ['objtype' => 'invoice', 'id' => '8'], self::PAYMENT_CTRL);
         $this->assertRoute('POST', 'objects/invoice/8/payments', 'store', ['objtype' => 'invoice', 'id' => '8'], self::PAYMENT_CTRL);
     }
+
+    /**
+     * Methods a path is declared for: the Allow header of a 405. A dynamic
+     * path matches its {placeholder} routes, an unknown path none.
+     */
+    public function testAllowedMethodsListsEveryMethodOfThePath(): void
+    {
+        $this->assertSame(['DELETE', 'GET', 'POST'], RouteCache::allowedMethods('objects/thirdparty'));
+        $this->assertSame(['DELETE', 'GET', 'PATCH'], RouteCache::allowedMethods('objects/thirdparty/42'));
+        $this->assertSame([], RouteCache::allowedMethods('nothing/declared/here'));
+    }
 }

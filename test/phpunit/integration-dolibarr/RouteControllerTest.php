@@ -576,6 +576,42 @@ class RouteControllerTest extends DolibarrRealTestCase
     }
 
     /**
+     * The uncached router serves HEAD through a GET route, and only a GET one.
+     */
+    public function testRouteServesHeadThroughTheGetRouteOnly(): void
+    {
+        $originalMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+        $originalUri = $_SERVER['REQUEST_URI'] ?? null;
+        $_SERVER['REQUEST_METHOD'] = 'HEAD';
+        $_SERVER['REQUEST_URI'] = '/api.php/headprobe';
+        HeadProbeController::$calls = 0;
+
+        try {
+            RouteController::route('POST', 'headprobe', HeadProbeController::class, 'run', false);
+            $this->assertSame(0, HeadProbeController::$calls, 'HEAD must not reach a POST route');
+
+            try {
+                RouteController::route('GET', 'headprobe', HeadProbeController::class, 'run', false);
+                $this->fail('The GET route should have replied');
+            } catch (\JsonReplyEmittedError $e) {
+                $this->assertStringContainsString('HTTP 200', $e->getMessage());
+            }
+            $this->assertSame(1, HeadProbeController::$calls, 'HEAD must reach the GET route');
+        } finally {
+            if ($originalMethod !== null) {
+                $_SERVER['REQUEST_METHOD'] = $originalMethod;
+            } else {
+                unset($_SERVER['REQUEST_METHOD']);
+            }
+            if ($originalUri !== null) {
+                $_SERVER['REQUEST_URI'] = $originalUri;
+            } else {
+                unset($_SERVER['REQUEST_URI']);
+            }
+        }
+    }
+
+    /**
      * Test parseAction with various URI formats
      */
     public function testParseActionVariousFormats(): void
@@ -2596,5 +2632,24 @@ class RouteControllerTest extends DolibarrRealTestCase
         } else {
             unset($_SERVER['REMOTE_ADDR']);
         }
+    }
+}
+
+/**
+ * Controller whose only job is to count the requests the router hands it.
+ */
+class HeadProbeController
+{
+    /** @var int */
+    public static $calls = 0;
+
+    /**
+     * @param array<string,mixed> $payload Router payload
+     * @return array{0:string,1:int}
+     */
+    public function run(array $payload): array
+    {
+        self::$calls++;
+        return ['ok', 200];
     }
 }

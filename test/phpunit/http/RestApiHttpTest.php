@@ -160,6 +160,44 @@ class RestApiHttpTest extends ApiHttpTestCase
     }
 
     /**
+     * HEAD is served by the GET route of the path, with the same access
+     * control: a protected route answers 401 like its GET, without a body.
+     * It used to find no route at all, and the consumer's fallback answered 403.
+     */
+    public function testHeadIsServedByTheGetRoute(): void
+    {
+        $get = $this->request('GET', '/objects/thirdparty');
+        $head = $this->request('HEAD', '/objects/thirdparty');
+
+        $this->assertSame(401, $get['statusCode']);
+        $this->assertSame(401, $head['statusCode'], 'Body: ' . substr($head['body'], 0, 400));
+        $this->assertSame('', $head['body']);
+    }
+
+    /**
+     * HEAD on a path declared for other methods only: 405 with the methods the
+     * path accepts, never the 403 that reads as an authorization failure.
+     */
+    public function testHeadOnAPathWithoutGetRouteAnswers405WithAllow(): void
+    {
+        $response = $this->request('HEAD', '/logout');
+
+        $this->assertSame(405, $response['statusCode']);
+        $this->assertSame('POST', $response['headers']['allow'] ?? null);
+        $this->assertSame('', $response['body']);
+    }
+
+    /**
+     * A path declared for no method at all is still not found.
+     */
+    public function testHeadOnAnUnknownPathIsNotFound(): void
+    {
+        $response = $this->request('HEAD', '/objects/thirdparty/columns/nope/extra/segments');
+
+        $this->assertSame(404, $response['statusCode']);
+    }
+
+    /**
      * An unregistered path must fall through to the router's generic 404, which
      * is what distinguishes it from a dispatched-but-unauthorized 401 above.
      */

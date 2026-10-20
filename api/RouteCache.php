@@ -950,6 +950,40 @@ class RouteCache
     }
 
     /**
+     * Methods a path is declared for, whatever the request method: the Allow
+     * header of a 405 (RFC 9110 15.5.6).
+     *
+     * @param string $action Request path like 'users/123'
+     * @return string[] Methods, sorted, empty when the path is not declared
+     */
+    public static function allowedMethods(string $action): array
+    {
+        if (self::$cachedRoutes === null) {
+            return [];
+        }
+
+        $methods = [];
+        foreach (array_keys(self::$cachedRoutes['static'] ?? []) as $key) {
+            $parts = explode(':', $key, 2);
+            if (count($parts) === 2 && $parts[1] === $action) {
+                $methods[] = $parts[0];
+            }
+        }
+        foreach (self::$cachedRoutes['dynamic'] ?? [] as $method => $routes) {
+            foreach ($routes as $route) {
+                if (preg_match($route['pattern'], $action)) {
+                    $methods[] = $method;
+                    break;
+                }
+            }
+        }
+
+        $methods = array_values(array_unique($methods));
+        sort($methods);
+        return $methods;
+    }
+
+    /**
      * Extract URL parameters from action
      *
      * @param string $pattern Pattern like 'users/{id}'

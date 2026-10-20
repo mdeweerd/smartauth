@@ -26,4 +26,16 @@ class JsonReplyOutputTest extends TestCase
 
         $this->assertSame(array('status' => 'ok'), json_decode((string) $output, true), 'Response: ' . $output);
     }
+
+    /**
+     * The router serves HEAD through the GET route: the reply keeps the
+     * status and headers of the GET one, without its body (RFC 9110 9.3.2).
+     */
+    public function testHeadRequestGetsNoBody(): void
+    {
+        $script = dirname(__DIR__) . '/fixtures/json_reply_with_noise.php';
+        $output = shell_exec('REQUEST_METHOD=HEAD ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script));
+
+        $this->assertSame('', (string) $output);
+    }
 }

@@ -76,7 +76,11 @@ function json_reply($message, $code)
 
 	// header("HTTP/1.1 401 Unauthorized");
 	// header("HTTP/1.1 " . $code);
-	print json_encode($message, JSON_PRETTY_PRINT);
+	// A HEAD response carries the headers of the GET one, never its body
+	// (RFC 9110 9.3.2): the router serves HEAD through the GET route.
+	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD') {
+		print json_encode($message, JSON_PRETTY_PRINT);
+	}
 
 	// In production, exit() ends the request immediately. In PHPUNIT_RUNNING
 	// mode we cannot exit() because that would roll back the SQLite
