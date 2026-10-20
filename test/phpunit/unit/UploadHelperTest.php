@@ -113,4 +113,79 @@ class UploadHelperTest extends TestCase
         // Staging entry must be gone after consume.
         $this->assertFileDoesNotExist($stagedFile);
     }
+
+    /**
+     * Write a staging entry the way SmartUpload::store() would.
+     *
+     * @return array{0: string, 1: string} [upload id, staged file path]
+     */
+    private function stage(int $userId, string $filename, string $mime, string $payload): array
+    {
+        $uploadId = bin2hex(random_bytes(32));
+        $stagingDir = $this->tempBase . '/upload-staging/' . $userId . '/' . $uploadId;
+        mkdir($stagingDir, 0700, true);
+        $stagedFile = $stagingDir . '/' . $filename;
+        file_put_contents($stagedFile, $payload);
+        file_put_contents($stagingDir . '/meta.json', json_encode([
+            'upload_id' => $uploadId,
+            'filename' => $filename,
+            'mime' => $mime,
+            'size' => strlen($payload),
+            'sha256' => hash('sha256', $payload),
+            'user_id' => $userId,
+            'entity' => 1,
+            'created' => time(),
+            'expires' => time() + 600,
+            'consumed' => 0,
+        ]));
+        return [$uploadId, $stagedFile];
+    }
+
+    public function testConsumeUploadWritesPhotoMetadata(): void
+    {
+        $jpeg = (string) base64_decode(ImageXmpWriterTest::JPEG);
+        [$uploadId] = $this->stage(7, 'facade.jpg', 'image/jpeg', $jpeg);
+
+        $dest = $this->tempBase . '/final/facade.jpg';
+        $result = UploadHelper::consumeUpload($uploadId, 7, $dest, [
+            'title' => 'Façade nord',
+            'description' => 'Fissure au droit du joint',
+            'keywords' => ['chantier'],
+        ]);
+
+        $this->assertNotNull($result);
+        $this->assertTrue($result['xmp_written']);
+        $stored = (string) file_get_contents($dest);
+        $this->assertStringContainsString('<rdf:li xml:lang="x-default">Façade nord</rdf:li>', $stored);
+        // size / sha256 describe the stored file, metadata included.
+        $this->assertSame(strlen($stored), $result['size']);
+        $this->assertSame(hash('sha256', $stored), $result['sha256']);
+    }
+
+    public function testConsumeUploadKeepsAFileItCannotTag(): void
+    {
+        $payload = 'not-an-image';
+        [$uploadId] = $this->stage(7, 'notice.pdf', 'application/pdf', $payload);
+
+        $dest = $this->tempBase . '/final/notice.pdf';
+        $result = UploadHelper::consumeUpload($uploadId, 7, $dest, ['title' => 'Notice']);
+
+        $this->assertNotNull($result);
+        $this->assertFalse($result['xmp_written']);
+        $this->assertSame($payload, file_get_contents($dest));
+        $this->assertSame(hash('sha256', $payload), $result['sha256']);
+    }
+
+    public function testConsumeUploadWithoutMetadataLeavesTheFileUntouched(): void
+    {
+        $jpeg = (string) base64_decode(ImageXmpWriterTest::JPEG);
+        [$uploadId] = $this->stage(7, 'facade.jpg', 'image/jpeg', $jpeg);
+
+        $dest = $this->tempBase . '/final/facade.jpg';
+        $result = UploadHelper::consumeUpload($uploadId, 7, $dest, ['title' => '  ']);
+
+        $this->assertNotNull($result);
+        $this->assertFalse($result['xmp_written']);
+        $this->assertSame($jpeg, file_get_contents($dest));
+    }
 }

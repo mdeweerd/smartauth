@@ -22,6 +22,11 @@
  * entry is removed from disk afterwards. Returns null if the upload id
  * does not exist, has expired, or does not belong to the given user.
  *
+ * Photos: pass the title / caption / keywords the form sent next to the
+ * upload id as $metadata; they are written into the file as XMP (JPEG,
+ * WebP, PNG, see ImageXmpWriter). When they are edited later, call
+ * ImageXmpWriter::writeFile() on the stored file: only text travels.
+ *
  * Copyright (c) 2026 Eric Seigne <eric.seigne@cap-rel.fr>
  *
  * This program is free software: you can redistribute it and/or modify
@@ -41,9 +46,14 @@ class UploadHelper
      * @param int    $userId    Owning user id (must match the staged upload)
      * @param string $destPath  Absolute final path on disk. Parent directories
      *                          are created when missing.
-     * @return array|null       File metadata + 'path' on success, null on failure
+     * @param array{title?: mixed, description?: mixed, keywords?: mixed}|null $metadata
+     *                          Written as XMP into an image; a failure to write
+     *                          it is logged and never fails the consumption.
+     * @return array|null       File metadata + 'path' + 'xmp_written' on success,
+     *                          null on failure. 'size' and 'sha256' describe
+     *                          the file as stored, metadata included.
      */
-    public static function consumeUpload($uploadId, $userId, $destPath)
+    public static function consumeUpload($uploadId, $userId, $destPath, $metadata = null)
     {
         $info = SmartUpload::get($uploadId, (int) $userId);
         if ($info === null) {
@@ -77,12 +87,26 @@ class UploadHelper
         // Best-effort cleanup of the now-empty staging subdir.
         SmartUpload::delete($uploadId, (int) $userId);
 
+        $size = $info['size'];
+        $sha256 = $info['sha256'];
+        $xmpWritten = false;
+        if (is_array($metadata) && ImageXmpWriter::buildPacket($metadata) !== null) {
+            $xmpWritten = ImageXmpWriter::writeFile($destPath, $metadata);
+            if ($xmpWritten) {
+                $size = (int) filesize($destPath);
+                $sha256 = (string) hash_file('sha256', $destPath);
+            } else {
+                dol_syslog("[SmartAuth] UploadHelper::consumeUpload - metadata not written into $destPath ({$info['mime']}), file kept as uploaded", LOG_WARNING);
+            }
+        }
+
         return [
             'filename' => $info['filename'],
             'mime' => $info['mime'],
-            'size' => $info['size'],
-            'sha256' => $info['sha256'],
+            'size' => $size,
+            'sha256' => $sha256,
             'path' => $destPath,
+            'xmp_written' => $xmpWritten,
         ];
     }
 
