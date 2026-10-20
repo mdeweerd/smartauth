@@ -18,7 +18,7 @@ GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 .DEFAULT_GOAL := help
 .PHONY: help test zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews dolinews-client \
 	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitest dolitest-howto \
-	publish publish-check stubs
+	publish publish-check release-tag stubs
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
 # keeps using this file instead of falling back to the Makefile wrapper.
@@ -83,8 +83,9 @@ help:
 	@echo '  screenshots    -  collect missing screenshots interactively'
 	@echo ''
 	@echo 'Release:'
-	@echo '  publish-check  -  check what a release needs before anything is pushed'
-	@echo '  publish        -  build, tag, deploy the doc, mirror, drop the demo archive'
+	@echo '  publish-check  -  check what a release needs, the tag included'
+	@echo '  release-tag    -  project lead: check, tag vX.Y.Z on HEAD, push the branch and the tag'
+	@echo '  publish        -  once tagged: build, deploy the doc, mirror, drop the demo archive'
 	@echo '  annonce-check  -  check the DoliNews announcement, offline'
 	@echo '  annonce        -  submit the DoliNews announcement (DOLINEWS_API_TOKEN)'
 	@echo '  dolinews       -  submit the announcement by hand, only if the CI job failed'
@@ -305,15 +306,18 @@ publish-check:
 		git status --short --untracked-files=no; \
 		exit 1; \
 	fi
-	@# The tag may be set by hand before "make publish": accepted when it
-	@# names the commit being released, refused when it names another one
-	@# (the version would then designate something else)
+	@# Tagging and pushing belong to the project lead ("make release-tag"),
+	@# the publication workstation has no push right: "make publish" only
+	@# runs on a commit already tagged. A tag on another commit is refused
+	@# (the version would then designate something else).
 	@if git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null; then \
 		if [ "$$(git rev-parse "v$(VERSION)^{commit}")" != "$$(git rev-parse HEAD)" ]; then \
 			echo "ERROR: tag v$(VERSION) already exists on another commit, bump the version in the descriptor."; \
 			exit 1; \
 		fi; \
-		echo "Tag v$(VERSION) already set on HEAD, it will be reused."; \
+	elif [ "$(RELEASE_TAG_PENDING)" != "1" ]; then \
+		echo "ERROR: tag v$(VERSION) is not set on HEAD: the project lead runs \"make release-tag\" first (it tags and pushes)."; \
+		exit 1; \
 	fi
 	@grep -qE "^## +$(subst .,\.,$(VERSION))( |$$)" ChangeLog.md \
 		|| { echo "ERROR: ChangeLog.md has no '## $(VERSION)' section."; exit 1; }
@@ -337,20 +341,26 @@ publish-check:
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) phpstan
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) annonce-check
 
-# Everything a release needs except the store upload, which is supervised and
-# has its own target. The DoliNews announcement is submitted by the CI job of
+# Project lead only, the one account allowed to push: the full release check
+# (without the tag, set here), then the annotated tag on HEAD, then the branch
+# and the tag pushed together. The tag pipeline runs the tests and submits the
+# DoliNews announcement. A tag already set on HEAD is kept.
+release-tag:
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) publish-check RELEASE_TAG_PENDING=1
+	@git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null \
+		|| git tag -a v$(VERSION) -m "Release $(VERSION)"
+	git push origin HEAD v$(VERSION)
+	@echo ''
+	@echo 'Tag v$(VERSION) pushed. Next, on the publication workstation: make publish'
+
+# Everything a release needs except the tag (make release-tag, project lead)
+# and the store upload, which is supervised and has its own target. Nothing
+# here pushes to git. The DoliNews announcement is submitted by the CI job of
 # the tag pipeline (dolibarr-dolinews.yml), not from here: submitting it twice
 # would queue it twice. The mirror and the demo drop never break the release.
 publish: publish-check
 	@echo '--- Building the archive ---'
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) zip
-	@echo ''
-	@echo '--- Tagging v$(VERSION) ---'
-	@# A tag set by hand on HEAD is kept (the release check refused any other);
-	@# pushing a tag the server already has changes nothing
-	@git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null \
-		|| git tag -a v$(VERSION) -m "Release $(VERSION)"
-	git push origin v$(VERSION)
 	@echo ''
 	@echo '--- Deploying the user documentation ---'
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) deploy-doc
