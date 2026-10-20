@@ -1,9 +1,9 @@
 ---
-title: "SmartAuth 2.0.58 : sessions volées coupées et déconnexions propagées aux services"
-summary: "Une session dont le jeton a été volé est désormais coupée en entier, y compris son renouvellement le plus récent. Un changement de mot de passe, une déconnexion ou la suppression d'un compte sont pris en compte en quelques minutes par tous les services connectés en SSO, au lieu d'une heure au plus."
+title: "SmartAuth 2.0.59 : la description des photos enregistrée dans le fichier"
+summary: "Le titre, la légende et les mots-clés d'une photo envoyée depuis une application mobile peuvent désormais être écrits dans le fichier lui-même, au format standard XMP, pour les images JPEG, WebP et PNG."
 type: release
-version: "2.0.58"
-focus: security
+version: "2.0.59"
+focus: feature_minor
 project: smartauth
 maturity: stable
 compat_status: declared
@@ -12,37 +12,33 @@ dolibarr_max: 24
 locale: fr_FR
 ---
 
-## Une session volée est coupée en entier
+## La description d'une photo voyage avec elle
 
-Un jeton de rafraîchissement ne sert qu'une fois : à chaque renouvellement,
-SmartAuth en émet un nouveau, rattaché au précédent. Si un ancien jeton est
-présenté de nouveau, SmartAuth y voit un vol et révoque toute la famille.
+Les applications mobiles connectées à SmartAuth envoient leurs photos par une
+route d'envoi commune. Jusqu'ici, le titre, la légende et les mots-clés saisis
+avec une photo n'étaient conservés que dans Dolibarr : une fois le fichier
+téléchargé ou transmis, il ne portait plus aucune description.
 
-Cette révocation ne descendait que d'un niveau dans la chaîne des
-renouvellements. Après deux renouvellements ou plus, le jeton le plus récent,
-celui qu'utilisait la session en cours, restait valide avec son jeton d'accès.
-La révocation parcourt maintenant toute la descendance.
+SmartAuth peut maintenant les écrire dans le fichier lui-même, au format XMP
+reconnu par les visionneuses et les logiciels de photo courants. Une photo de
+chantier envoyée à un client garde ainsi son titre et sa légende.
 
-## Les services connectés apprennent chaque révocation
+## Ce qui change pour les images
 
-Les services connectés en SSO valident les jetons d'accès eux-mêmes et
-n'apprennent une révocation que par la liste qu'ils consultent régulièrement
-auprès de SmartAuth. Plusieurs chemins révoquaient le jeton sans l'inscrire sur
-cette liste, et le service l'acceptait encore jusqu'à son expiration, soit une
-heure au plus :
+Les formats JPEG, WebP et PNG sont pris en charge. L'image n'est jamais
+recompressée : seules les informations de description sont ajoutées, les
+données Exif existantes sont conservées. Une description modifiée plus tard est
+réécrite à la place de l'ancienne, sans doublon.
 
-- le rejeu d'un jeton de rafraîchissement ou d'un code d'autorisation ;
-- le changement et la réinitialisation du mot de passe ;
-- la déconnexion OIDC, la déconnexion de toutes les sessions et la révocation
-  d'une session depuis la page de compte ;
-- la suppression du compte par son titulaire ;
-- la révocation demandée par un client selon la RFC 7009.
+L'écriture se fait entièrement en PHP, sans outil externe à installer sur le
+serveur. Si elle échoue sur un fichier particulier, la photo est enregistrée
+telle qu'elle a été envoyée et la raison est journalisée.
 
-La publication se fait désormais au coeur des fonctions de révocation, avec un
-motif, et non plus chez chaque appelant : un nouveau chemin de révocation ne
-peut plus l'oublier. Les modules qui publiaient déjà leurs révocations, comme
-capsso à la clôture d'un contrat, continuent de fonctionner sans changement.
+## Pour les développeurs de modules
 
-## Mise à jour
-
-Remplacez le dossier du module ; aucune réactivation n'est nécessaire.
+Un module qui reçoit ses photos par la route d'envoi de SmartAuth passe le
+titre, la légende et les mots-clés à `UploadHelper::consumeUpload()`. Pour une
+description modifiée après coup, `ImageXmpWriter::writeFile()` réécrit le
+fichier déjà stocké. Le format est le même que celui de l'écriture côté
+application de SmartCommon : un fichier décrit par l'application puis par le
+serveur ne porte qu'un seul bloc de description.
