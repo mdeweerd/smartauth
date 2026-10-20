@@ -1,5 +1,9 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.59 -- 20261020
+
+Keep a photo's title, caption and tags inside the stored file (XMP, JPEG/WebP/PNG)
+
 ## 2.0.58 -- 20261016
 
 Cut the live session of a stolen refresh token, not only its first generations
