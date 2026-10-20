@@ -1,7 +1,11 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
-## 2.0.59 -- 20261020
+## 2.0.60 -- 20261020
 
+Let mobile apps check that the server answers through a public health route
+Answer HEAD requests like GET and list the accepted methods instead of refusing them
+Explain that SmartAuth is not enabled instead of failing on a missing table
+Resolve a sync conflict with the right object type, even when types share a table
 Keep a photo's title, caption and tags inside the stored file (XMP, JPEG/WebP/PNG)
 
 ## 2.0.58 -- 20261016
