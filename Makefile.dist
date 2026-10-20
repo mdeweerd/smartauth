@@ -305,9 +305,15 @@ publish-check:
 		git status --short --untracked-files=no; \
 		exit 1; \
 	fi
+	@# The tag may be set by hand before "make publish": accepted when it
+	@# names the commit being released, refused when it names another one
+	@# (the version would then designate something else)
 	@if git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null; then \
-		echo "ERROR: tag v$(VERSION) already exists, bump the version in the descriptor."; \
-		exit 1; \
+		if [ "$$(git rev-parse "v$(VERSION)^{commit}")" != "$$(git rev-parse HEAD)" ]; then \
+			echo "ERROR: tag v$(VERSION) already exists on another commit, bump the version in the descriptor."; \
+			exit 1; \
+		fi; \
+		echo "Tag v$(VERSION) already set on HEAD, it will be reused."; \
 	fi
 	@grep -qE "^## +$(subst .,\.,$(VERSION))( |$$)" ChangeLog.md \
 		|| { echo "ERROR: ChangeLog.md has no '## $(VERSION)' section."; exit 1; }
@@ -340,7 +346,10 @@ publish: publish-check
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) zip
 	@echo ''
 	@echo '--- Tagging v$(VERSION) ---'
-	git tag -a v$(VERSION) -m "Release $(VERSION)"
+	@# A tag set by hand on HEAD is kept (the release check refused any other);
+	@# pushing a tag the server already has changes nothing
+	@git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null \
+		|| git tag -a v$(VERSION) -m "Release $(VERSION)"
 	git push origin v$(VERSION)
 	@echo ''
 	@echo '--- Deploying the user documentation ---'
