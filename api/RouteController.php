@@ -66,6 +66,10 @@ class RouteController
 		// Emit baseline security headers on every response
 		self::emitSecurityHeaders();
 
+		if (!self::moduleEnabledOrReply()) {
+			return true;
+		}
+
 		$method = $_SERVER['REQUEST_METHOD'];
 
 		// Health probe of the PWAs, called every minute: answered here, before
@@ -365,6 +369,27 @@ class RouteController
 			header('Allow: ' . implode(', ', $allowed));
 		}
 		\json_reply('Method not allowed', 405);
+	}
+
+	/**
+	 * The API of a consumer module loads SmartAuth whether the SmartAuth module
+	 * is enabled or not. Dolibarr enables a module before its dependencies and
+	 * leaves it enabled when one of them fails, so a SmartMaker module can run
+	 * while SmartAuth was refused (a table it could not create) or never
+	 * enabled: every request would then fail on a missing llx_smartauth_*
+	 * table. Answer 503 with the cause instead, and log it.
+	 *
+	 * @return  bool    True when the module is enabled, false once replied
+	 */
+	private static function moduleEnabledOrReply()
+	{
+		if (isModEnabled('smartauth')) {
+			return true;
+		}
+		dol_syslog("[SmartAuth] API request " . ($_SERVER['REQUEST_METHOD'] ?? '?') . " " . ($_SERVER['REQUEST_URI'] ?? '?')
+			. " refused: the SmartAuth module is not enabled on this Dolibarr (activation refused or never done, see the setup of the modules)", LOG_ERR);
+		\json_reply('Service unavailable: the SmartAuth module is not enabled on this Dolibarr', 503);
+		return false;
 	}
 
 	/**
