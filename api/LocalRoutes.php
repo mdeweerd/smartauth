@@ -35,6 +35,12 @@ use SmartAuth\Api\ThirdpartyMediaController;
 use SmartAuth\Api\PushController;
 use SmartAuth\Api\Account\UserDeviceController;
 
+// ========== Health ========== //
+
+// 'health' is reserved: GET and HEAD answer 204 to anyone, before any route
+// of this table, without database access nor request log
+// (RouteController::replyHealth). A route declared on it is never reached.
+
 // ========== Auth Routes ========== //
 
 // Login (unprotected)

@@ -68,6 +68,14 @@ class RouteController
 
 		$method = $_SERVER['REQUEST_METHOD'];
 
+		// Health probe of the PWAs, called every minute: answered here, before
+		// anything that may reach the database (CORS warning, authentication,
+		// request log in llx_smartauth_logs)
+		if (self::parseAction() === 'health') {
+			self::replyHealth($method);
+			return true;
+		}
+
 		// Parse action from URI
 		self::checkCORSConfiguration();
 
@@ -315,6 +323,27 @@ class RouteController
 			$oauthContext,
 			$urlParams
 		);
+	}
+
+	/**
+	 * Public health probe: 204 without body for GET and HEAD, so a client
+	 * learns the server answers, nothing more. No database access, no entry
+	 * in llx_smartauth_logs, never cached. Any other method gets a 405.
+	 *
+	 * @param   string  $method     Request method
+	 *
+	 * @return  void
+	 */
+	private static function replyHealth($method)
+	{
+		if ($method !== 'GET' && $method !== 'HEAD') {
+			self::replyMethodNotAllowed('health', array('GET'));
+			return;
+		}
+		if (!headers_sent()) {
+			http_response_code(204);
+			header('Cache-Control: no-store');
+		}
 	}
 
 	/**
