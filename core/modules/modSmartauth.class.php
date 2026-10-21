@@ -413,8 +413,10 @@ class modSmartauth extends DolibarrModules
 		// AnnotationsHelper accepts: widen it (a no-op on the installs where
 		// the column was already created as mediumtext). PostgreSQL and SQLite
 		// text columns are unbounded.
+		// Plain SQL: DDLUpdateField() is documented with a string $field_desc
+		// up to Dolibarr 18, which static analysis then enforces.
 		if (in_array($this->db->type, array('mysql', 'mysqli'), true)) {
-			$this->db->DDLUpdateField(MAIN_DB_PREFIX.'ecm_files_extrafields', 'smartmaker_annotations', array('type' => 'mediumtext', 'null' => 'NULL'));
+			$this->db->query("ALTER TABLE ".MAIN_DB_PREFIX."ecm_files_extrafields MODIFY smartmaker_annotations MEDIUMTEXT NULL");
 		}
 
 		// Pre-create the geo columns on llx_ecm_files that land natively in
