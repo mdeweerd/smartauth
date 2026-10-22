@@ -1,8 +1,9 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
-## 2.0.64 -- 20261022
+## 2.0.66 -- 20261022
 
 Pair a phone by QR code and open the token history on Dolibarr 24 again
+Create the tokens table on first activation with Dolibarr 23+ on MySQL (thanks to contrib from sp)
 Save photo annotations on MySQL/MariaDB again, they were lost at each reload
 
 ## 2.0.60 -- 20261020
