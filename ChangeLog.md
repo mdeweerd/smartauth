@@ -1,5 +1,9 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.62 -- 20261022
+
+Save photo annotations on MySQL/MariaDB again, they were lost at each reload
+
 ## 2.0.60 -- 20261020
 
 Let mobile apps check that the server answers through a public health route
