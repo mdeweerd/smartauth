@@ -177,7 +177,7 @@ class AnnotationsHelperIntegrationTest extends DolibarrRealTestCase
     {
         $ecm = $this->makeEcmFile($this->testUser);
 
-        // One annotation whose payload alone serializes past the 1 MB cap.
+        // One annotation whose payload alone serializes past the cap.
         $bigDescription = str_repeat('x', AnnotationsHelper::MAX_PAYLOAD_BYTES + 1024);
         $annotations = [
             [

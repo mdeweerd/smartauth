@@ -393,12 +393,20 @@ class modSmartauth extends DolibarrModules
 		// annotations attached to an ECM file. Managed at runtime through
 		// \SmartAuth\Api\AnnotationsHelper. Position 1900 keeps it at the bottom
 		// of the ECM admin extrafields list since it is technical, not user-edited.
+		// Declared as "text": llx_extrafields.type is a varchar(8), so the
+		// declaration of a "mediumtext" extrafield failed ("Data too long for
+		// column 'type'", or a truncated "mediumte" without strict mode) while
+		// its column was created. Without a declaration, updateExtraField()
+		// writes nothing and no annotation was ever saved.
+		// A new install gets a "text" column (64 KB on MySQL/MariaDB), which
+		// AnnotationsHelper::MAX_PAYLOAD_BYTES matches; an existing install
+		// keeps the mediumtext column created back then, which is left as is.
 		include_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
 		$extrafields = new ExtraFields($this->db);
 		$extrafields->addExtraField(
 			'smartmaker_annotations',
 			'Photo annotations (JSON, managed by SmartAuth AnnotationsHelper)',
-			'mediumtext',
+			'text',
 			1900,
 			'',
 			'ecm_files',

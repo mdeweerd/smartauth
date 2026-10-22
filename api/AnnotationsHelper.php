@@ -45,11 +45,13 @@ class AnnotationsHelper
     const MAX_ANNOTATIONS_PER_FILE = 200;
 
     /**
-     * Hard cap on the serialized JSON byte size before persisting. Keeps
-     * a stray PUT from blowing up the row even though the underlying
-     * mediumtext column has 16 MB of headroom.
+     * Hard cap on the serialized JSON byte size before persisting. The
+     * extrafield is declared as "text", 64 KB on MySQL/MariaDB: past it the
+     * write is refused (strict mode) or the JSON silently truncated, so the
+     * cap must not exceed the column. 200 annotations of a part (ref, label,
+     * qty) serialize to about 40 KB.
      */
-    const MAX_PAYLOAD_BYTES = 1048576; // 1 MB
+    const MAX_PAYLOAD_BYTES = 65535; // 64 KB, a MySQL/MariaDB TEXT column
 
     /**
      * Hard cap on the nesting depth of the per-annotation `payload`
