@@ -403,7 +403,7 @@ class modSmartauth extends DolibarrModules
 		// keeps the mediumtext column created back then, which is left as is.
 		include_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
 		$extrafields = new ExtraFields($this->db);
-		$extrafields->addExtraField(
+		$result = $extrafields->addExtraField(
 			'smartmaker_annotations',
 			'Photo annotations (JSON, managed by SmartAuth AnnotationsHelper)',
 			'text',
@@ -412,6 +412,10 @@ class modSmartauth extends DolibarrModules
 			'ecm_files',
 			0, 0, '', '', 0, '', 0, 0, '', '', 'smartauth@smartauth'
 		);
+		if ($result < 0) {
+			dol_syslog('modSmartauth::init - addExtraField smartmaker_annotations failed: '.$extrafields->error, LOG_ERR);
+		}
+		$this->repairAnnotationsDeclaration();
 
 		// Pre-create the geo columns on llx_ecm_files that land natively in
 		// Dolibarr 23.0. Managed at runtime by \SmartAuth\Api\GeoHelper.
@@ -609,6 +613,25 @@ class modSmartauth extends DolibarrModules
 		$sql = "UPDATE ".MAIN_DB_PREFIX."smartauth_auth SET status = 9 WHERE status = -1";
 		if (!$this->db->query($sql)) {
 			dol_syslog('modSmartauth::migrateLegacyTokenStatus - query failed: '.$this->db->lasterror(), LOG_ERR);
+		}
+	}
+
+	/**
+	 * Without strict mode, MySQL/MariaDB stored the former "mediumtext"
+	 * declaration of smartmaker_annotations truncated to "mediumte", which
+	 * is no Dolibarr type: values are still written, but the extrafields
+	 * admin page and forms do not know the type. addExtraField() leaves an existing
+	 * declaration untouched, so the type is set back to "text" here. Run at each
+	 * activation, a no-op once the declaration is right.
+	 *
+	 * @return void
+	 */
+	private function repairAnnotationsDeclaration()
+	{
+		$sql = "UPDATE ".MAIN_DB_PREFIX."extrafields SET type = 'text'";
+		$sql .= " WHERE name = 'smartmaker_annotations' AND elementtype = 'ecm_files' AND type <> 'text'";
+		if (!$this->db->query($sql)) {
+			dol_syslog('modSmartauth::repairAnnotationsDeclaration - query failed: '.$this->db->lasterror(), LOG_ERR);
 		}
 	}
 

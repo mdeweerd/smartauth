@@ -322,6 +322,31 @@ class AnnotationsHelperIntegrationTest extends DolibarrRealTestCase
         return $probe;
     }
 
+    /**
+     * A declaration truncated to "mediumte" (MySQL/MariaDB without strict
+     * mode) is set back to "text" at activation, and annotations still
+     * round-trip afterwards.
+     */
+    public function testActivationRepairsATruncatedDeclaration(): void
+    {
+        dol_include_once('/smartauth/core/modules/modSmartauth.class.php');
+        $where = " WHERE name = 'smartmaker_annotations' AND elementtype = 'ecm_files'";
+        $table = MAIN_DB_PREFIX . 'extrafields';
+        $this->assertNotFalse($this->db->query("UPDATE " . $table . " SET type = 'mediumte'" . $where), $this->db->lasterror());
+
+        $m = new \ReflectionMethod(\modSmartauth::class, 'repairAnnotationsDeclaration');
+        $m->setAccessible(true);
+        $m->invoke(new \modSmartauth($this->db));
+
+        $resql = $this->db->query("SELECT type FROM " . $table . $where);
+        $this->assertSame('text', $this->db->fetch_object($resql)->type);
+
+        $ecm = $this->makeEcmFile($this->testUser);
+        $annotations = [['id' => 'mark-0', 'type' => 'note', 'x' => 1.0, 'y' => 2.0, 'payload' => ['description' => 'after repair']]];
+        $this->assertTrue(AnnotationsHelper::set($ecm->id, $annotations, $this->testUser->id));
+        $this->assertCount(1, AnnotationsHelper::get($ecm->id, $this->testUser->id));
+    }
+
     public function testExtrafieldColumnExistsAfterModuleInit(): void
     {
         // Defensive: confirms modSmartauth::init() declared the extrafield
