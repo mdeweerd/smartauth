@@ -1642,7 +1642,7 @@ function viewHistory(token_id) {
 	document.body.appendChild(modal);
 
 	// Load history via AJAX
-	fetch('<?php echo $_SERVER['PHP_SELF']; ?>?id=<?php echo $id; ?>&action=viewhistory&token_id=' + token_id)
+	fetch('<?php echo $_SERVER['PHP_SELF']; ?>?id=<?php echo $id; ?>&action=viewhistory&token_id=' + token_id + '&token=<?php echo newToken(); ?>')
 		.then(response => response.json())
 		.then(data => {
 			// Logged values (url, method) come from API requests and are
@@ -1792,8 +1792,11 @@ document.addEventListener('keydown', function(e) {
 	// in real and decoy modes.)
 
 	function poll() {
+		// From Dolibarr 24, main.inc.php refuses by default any GET action
+		// outside a short list when it carries no token.
 		var url = window.location.pathname + '?action=qrpairstatus&id=' + userId
-			+ '&pairing_id=' + encodeURIComponent(pairingId);
+			+ '&pairing_id=' + encodeURIComponent(pairingId)
+			+ '&token=' + encodeURIComponent(csrfToken);
 		fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
 			.then(function (r) { return r.json(); })
 			.then(function (data) {
