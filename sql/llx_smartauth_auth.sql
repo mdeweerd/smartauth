@@ -15,7 +15,7 @@
 
 CREATE TABLE llx_smartauth_auth(
 	rowid integer AUTO_INCREMENT PRIMARY KEY NOT NULL,
-	appuid integer, --from module->numero
+	appuid integer, -- from module->numero
     salt varchar(32),
 	date_creation datetime NOT NULL,
 	date_lastused datetime,

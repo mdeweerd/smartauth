@@ -153,6 +153,26 @@ class SqlFilesConventionTest extends TestCase
     }
 
     /**
+     * A comment after SQL on the same line is "-- " with a space: MySQL
+     * reads "--from" as code, and run_sql() strips only "-- " from Dolibarr
+     * 23 on (up to 22 it stripped any "--"). "appuid integer, --from ..."
+     * made the CREATE of llx_smartauth_auth fail there, while SQLite, which
+     * accepts "--from", let the tests pass.
+     */
+    public function testInlineCommentsHaveASpaceAfterTheDashes(): void
+    {
+        $offenders = [];
+        foreach (glob($this->sqlDir() . '/*.sql') as $file) {
+            foreach (file($file) as $i => $line) {
+                if (!preg_match('/^\s*--/', $line) && preg_match('/--(?![ \t\r\n]|$)/', $line)) {
+                    $offenders[] = basename($file) . ':' . ($i + 1) . ': ' . trim($line);
+                }
+            }
+        }
+        $this->assertSame([], $offenders);
+    }
+
+    /**
      * A CREATE TABLE ends like the core ones, ") ENGINE=innodb;": the
      * character set belongs to the database, and the SQLite and PostgreSQL
      * drivers only strip a bare engine clause. A trailing DEFAULT CHARSET
