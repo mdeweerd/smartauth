@@ -19,6 +19,7 @@
 namespace SmartAuth\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use SmartAuth\Api\AnnotationsHelper;
 
 /**
  * @coversNothing
@@ -37,5 +38,40 @@ class ExtrafieldDeclarationContractTest extends TestCase
         foreach ($m as [, $name, $type]) {
             $this->assertLessThanOrEqual(8, strlen($type), "extrafield '$name' is declared with type '$type', longer than llx_extrafields.type (varchar(8))");
         }
+    }
+
+    /**
+     * smartmaker_annotations is a "text" column on a new install (64 KB on
+     * MySQL/MariaDB): a larger accepted payload would be refused or
+     * truncated by the database instead of by AnnotationsHelper.
+     */
+    public function testAnnotationsCapFitsATextColumn(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $src = (string) file_get_contents($root . '/core/modules/modSmartauth.class.php');
+
+        $this->assertMatchesRegularExpression("#addExtraField\\(\\s*'smartmaker_annotations',\\s*'[^']*',\\s*'text'#", $src);
+        $this->assertLessThanOrEqual(65535, AnnotationsHelper::MAX_PAYLOAD_BYTES);
+    }
+
+    /**
+     * The 64 KB cap still holds the largest set AnnotationsHelper keeps:
+     * MAX_ANNOTATIONS_PER_FILE part annotations with a realistic ref and label.
+     */
+    public function testCapHoldsAFullSetOfPartAnnotations(): void
+    {
+        $annotations = [];
+        for ($i = 0; $i < AnnotationsHelper::MAX_ANNOTATIONS_PER_FILE; $i++) {
+            $annotations[] = [
+                'id' => 'ann-1792661749112-' . str_pad((string) $i, 6, '0', STR_PAD_LEFT),
+                'type' => 'product',
+                'x' => 49.123456,
+                'y' => 50.654321,
+                'payload' => ['product_id' => 12345, 'qty' => 1.5, 'ref' => 'REF-ROULEMENT-6204', 'label' => 'Roulement à billes 6204 2RS étanche'],
+            ];
+        }
+        $json = json_encode(AnnotationsHelper::sanitize($annotations), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
+        $this->assertLessThan(AnnotationsHelper::MAX_PAYLOAD_BYTES, strlen($json));
     }
 }

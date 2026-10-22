@@ -398,6 +398,9 @@ class modSmartauth extends DolibarrModules
 		// column 'type'", or a truncated "mediumte" without strict mode) while
 		// its column was created. Without a declaration, updateExtraField()
 		// writes nothing and no annotation was ever saved.
+		// A new install gets a "text" column (64 KB on MySQL/MariaDB), which
+		// AnnotationsHelper::MAX_PAYLOAD_BYTES matches; an existing install
+		// keeps the mediumtext column created back then, which is left as is.
 		include_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
 		$extrafields = new ExtraFields($this->db);
 		$extrafields->addExtraField(
@@ -409,15 +412,6 @@ class modSmartauth extends DolibarrModules
 			'ecm_files',
 			0, 0, '', '', 0, '', 0, 0, '', '', 'smartauth@smartauth'
 		);
-		// A "text" column holds 64 KB on MySQL/MariaDB, below the 1 MB that
-		// AnnotationsHelper accepts: widen it (a no-op on the installs where
-		// the column was already created as mediumtext). PostgreSQL and SQLite
-		// text columns are unbounded.
-		// Plain SQL: DDLUpdateField() is documented with a string $field_desc
-		// up to Dolibarr 18, which static analysis then enforces.
-		if (in_array($this->db->type, array('mysql', 'mysqli'), true)) {
-			$this->db->query("ALTER TABLE ".MAIN_DB_PREFIX."ecm_files_extrafields MODIFY smartmaker_annotations MEDIUMTEXT NULL");
-		}
 
 		// Pre-create the geo columns on llx_ecm_files that land natively in
 		// Dolibarr 23.0. Managed at runtime by \SmartAuth\Api\GeoHelper.
