@@ -534,6 +534,18 @@ class AuthController
 			return [['error' => 'Invalid credentials'], 401];
 		}
 
+		// Reject a missing or malformed X-DeviceId as the client error it is.
+		// _createDeviceIdIfNeeded() throws on it, which the router turned into
+		// a 500 "Internal server error": the PWA could not tell the user what
+		// was wrong, its circuit breaker opened on the 5xx, and the token family
+		// created just before was left behind. Checked before the credentials,
+		// so nothing is written for a request that cannot succeed.
+		$deviceUuid = InputSanitizer::sanitizeUUID($_SERVER['HTTP_X_DEVICEID'] ?? '');
+		if ($deviceUuid === null) {
+			dol_syslog("[SmartAuth] login rejected: missing or invalid X-DeviceId from IP $ip", LOG_WARNING);
+			return [['error' => 'X-DeviceId header is required and must be a UUID (RFC 4122) or a 32 to 64 character hex string'], 400];
+		}
+
 		// Check 2: Username-based rate limit (prevent brute force on specific account)
 		$login_limit = $rateLimiter->enforceLimit(
 			$rateLimitKey,
@@ -670,7 +682,7 @@ class AuthController
 		SmartAuthLogger::debug("smartauth : AuthController::login : return 200 with user=" . $tmpuser->id); // full debug . ", " . json_encode($tmpuser));
 		$userlogin = $tmpuser->email;
 
-		$device_uuid = InputSanitizer::sanitizeUUID($_SERVER['HTTP_X_DEVICEID'] ?? '') ?? '';
+		$device_uuid = $deviceUuid;
 		$name = $this->getDeviceName(null, $device_uuid, (int) $tmpuser->id);
 		$devices_choice = null;
 		SmartAuthLogger::debug("SmartAuth AuthController : device name is $name for uuid=$device_uuid");

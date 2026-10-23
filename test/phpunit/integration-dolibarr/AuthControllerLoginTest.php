@@ -609,4 +609,41 @@ class AuthControllerLoginTest extends DolibarrRealTestCase
         $this->assertEquals(200, $result[1]);
         $this->assertEquals(1, $result[0]['entity']);
     }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidDeviceIdProvider(): array
+    {
+        return [
+            'empty' => [''],
+            'javascript undefined' => ['undefined'],
+            'not a uuid' => ['my-phone'],
+        ];
+    }
+
+    /**
+     * A missing or malformed X-DeviceId is the client's mistake: login answers
+     * 400 with the expected format, instead of throwing (500 "Internal server
+     * error", which also trips the circuit breaker of the PWA). It is refused
+     * before the credentials are checked, so no token family is left behind.
+     *
+     * @dataProvider invalidDeviceIdProvider
+     */
+    public function testLoginWithInvalidDeviceIdAnswersBadRequest(string $deviceId): void
+    {
+        $_SERVER['HTTP_X_DEVICEID'] = $deviceId;
+        $families = $this->countRows('smartauth_token_family');
+
+        $result = $this->authController->login([
+            'email' => 'admin',
+            'password' => 'adminadmin',
+            'entity' => 1,
+            'rememberMe' => 0
+        ]);
+
+        $this->assertEquals(400, $result[1]);
+        $this->assertStringContainsString('X-DeviceId', $result[0]['error']);
+        $this->assertSame($families, $this->countRows('smartauth_token_family'));
+    }
 }
