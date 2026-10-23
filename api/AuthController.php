@@ -474,6 +474,7 @@ class AuthController
 	 *     "must_change_password": false
 	 * }
 	 *
+	 * @apiError (400) BadRequest X-DeviceId header missing or not a UUID / 32-64 hex string
 	 * @apiError (401) AccessDenied Invalid credentials
 	 * @apiError (429) TooManyRequests Rate limit exceeded
 	 *
@@ -534,12 +535,9 @@ class AuthController
 			return [['error' => 'Invalid credentials'], 401];
 		}
 
-		// Reject a missing or malformed X-DeviceId as the client error it is.
-		// _createDeviceIdIfNeeded() throws on it, which the router turned into
-		// a 500 "Internal server error": the PWA could not tell the user what
-		// was wrong, its circuit breaker opened on the 5xx, and the token family
-		// created just before was left behind. Checked before the credentials,
-		// so nothing is written for a request that cannot succeed.
+		// A missing or malformed X-DeviceId is a client error: answer 400 before
+		// the credentials are checked, so nothing is written for a request that
+		// cannot succeed.
 		$deviceUuid = InputSanitizer::sanitizeUUID($_SERVER['HTTP_X_DEVICEID'] ?? '');
 		if ($deviceUuid === null) {
 			dol_syslog("[SmartAuth] login rejected: missing or invalid X-DeviceId from IP $ip", LOG_WARNING);
