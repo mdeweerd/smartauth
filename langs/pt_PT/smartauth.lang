@@ -336,3 +336,12 @@ SmartauthYourRating=A sua avaliação
 TokensMassDeleted=%s token(s) eliminado(s)
 TokensMassRevoked=%s token(s) revogado(s)
 ViewTokens=Ver tokens
+
+#
+# PWA field settings (admin/fieldconfig.php)
+#
+SmartauthFieldConfig=Campos das PWA
+SmartauthFieldConfigHelp=Definições dos campos mostrados pelas PWA que o nome do seu campo extra não pode conter. Uma definição pertence ao campo: todas as PWA que o mostram aplicam-na. Cada módulo PWA escolhe os campos que mostra na sua própria configuração.
+SmartauthFieldConfigMaxPhotos=Número máximo de fotos
+SmartauthFieldConfigNone=Nenhum campo com definições: crie um campo extra chamado smartlistphoto_xxx (lista de fotos).
+SmartauthFieldConfigMaxPhotosHelp=Entre %s e %s, %s por omissão

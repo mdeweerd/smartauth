@@ -65,6 +65,11 @@ function smartauthAdminPrepareHead()
 	$h++;
 	*/
 
+	$head[$h][0] = dol_buildpath("/smartauth/admin/fieldconfig.php", 1);
+	$head[$h][1] = $langs->trans("SmartauthFieldConfig");
+	$head[$h][2] = 'fieldconfig';
+	$h++;
+
 	$head[$h][0] = dol_buildpath("/smartauth/admin/geoip.php", 1);
 	$head[$h][1] = $langs->trans("SetupGeoIP");
 	$head[$h][2] = 'geoip';

@@ -338,3 +338,12 @@ TopUsers=Utenti principali
 ViewDetails=Vedi dettagli
 ViewLogs=Vedi i log
 ViewTokens=Vedi i token
+
+#
+# PWA field settings (admin/fieldconfig.php)
+#
+SmartauthFieldConfig=Campi delle PWA
+SmartauthFieldConfigHelp=Impostazioni dei campi mostrati dalle PWA che il nome del loro campo extra non può contenere. Un'impostazione appartiene al campo: ogni PWA che lo mostra la applica. Ogni modulo PWA sceglie i campi che mostra nella propria configurazione.
+SmartauthFieldConfigMaxPhotos=Numero massimo di foto
+SmartauthFieldConfigNone=Nessun campo con impostazioni: creare un campo extra chiamato smartlistphoto_xxx (elenco di foto).
+SmartauthFieldConfigMaxPhotosHelp=Tra %s e %s, %s per impostazione predefinita

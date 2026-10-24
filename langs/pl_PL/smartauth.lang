@@ -336,3 +336,12 @@ SmartauthYourRating=Twoja ocena
 TokensMassDeleted=Usunięte tokeny: %s
 TokensMassRevoked=Unieważnione tokeny: %s
 ViewTokens=Zobacz tokeny
+
+#
+# PWA field settings (admin/fieldconfig.php)
+#
+SmartauthFieldConfig=Pola PWA
+SmartauthFieldConfigHelp=Ustawienia pól wyświetlanych przez aplikacje PWA, których nie może zawierać nazwa ich dodatkowego pola. Ustawienie należy do pola: stosuje je każda PWA, która je wyświetla. Każdy moduł PWA wybiera wyświetlane pola we własnej konfiguracji.
+SmartauthFieldConfigMaxPhotos=Maksymalna liczba zdjęć
+SmartauthFieldConfigNone=Brak pól z ustawieniami: utwórz dodatkowe pole o nazwie smartlistphoto_xxx (lista zdjęć).
+SmartauthFieldConfigMaxPhotosHelp=Od %s do %s, domyślnie %s

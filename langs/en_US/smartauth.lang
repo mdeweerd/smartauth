@@ -396,3 +396,12 @@ SMARTAUTH_LAST_LOGS=Log retention period when automatic cleanup is enabled
 smartAuthSalt=Salt
 SmartAuthTime=Time
 SmartAuthTokensMenu=Tokens
+
+#
+# PWA field settings (admin/fieldconfig.php)
+#
+SmartauthFieldConfig=PWA fields
+SmartauthFieldConfigHelp=Settings of the fields shown by the PWAs that their extrafield name cannot carry. A setting belongs to the field: every PWA that shows it applies it. Each PWA module chooses the fields it shows on its own setup page.
+SmartauthFieldConfigMaxPhotos=Maximum number of photos
+SmartauthFieldConfigNone=No field with settings: create an extrafield named smartlistphoto_xxx (a list of photos).
+SmartauthFieldConfigMaxPhotosHelp=Between %s and %s, %s by default
