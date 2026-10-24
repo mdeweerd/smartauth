@@ -3,6 +3,7 @@
 namespace SmartAuth\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use SmartAuth\Api\FieldConfigHelper;
 use SmartAuth\DolibarrMapping\dmHelper;
 use ReflectionClass;
 use ReflectionMethod;
@@ -88,7 +89,8 @@ class dmHelperTest extends TestCase
             'smartaudio_' => 'audios',
             'smartvideo_' => 'videos',
             'smartfile_' => 'files',
-            'smartsignature_' => 'signature'
+            'smartsignature_' => 'signature',
+            'smartlistphoto_' => 'annotatedPhotos'
         ];
 
         $this->assertEquals($expected, $this->helper->smartNewObjectsTypes);
@@ -849,6 +851,49 @@ class dmHelperTest extends TestCase
 
         $this->assertEquals('photos', $result['type']);
         $this->assertEquals([], $result['visible']);
+    }
+
+    /**
+     * A "smartlistphoto_" extrafield is a list of annotated photos; its
+     * maximum comes from the field settings, the default without a row.
+     */
+    public function testExtrafieldsFilterWithSmartlistphotoPrefix(): void
+    {
+        global $conf, $db;
+        $conf->cache['smartmakers'] = [];
+        $savedDb = $db;
+        $db = null;
+        FieldConfigHelper::clearCache();
+
+        $extrafields = $this->createExtrafieldsMock('fichinter', 'smartlistphoto_avant', [
+            'type' => 'varchar',
+            'label' => 'Photos avant'
+        ]);
+
+        // The mock is a stdClass shaped like ExtraFields (Dolibarr is not loaded here).
+        $result = $this->helper->extrafieldsFilter('fichinter', 'smartlistphoto_avant', 'frontkey', $extrafields); // @phpstan-ignore argument.type
+        $db = $savedDb;
+
+        $this->assertEquals('annotatedPhotos', $result['type']);
+        $this->assertTrue($result['multiple']);
+        $this->assertSame(20, $result['max']);
+        $this->assertEquals(['create', 'update', 'read'], $result['visible']);
+        $this->assertArrayHasKey('compressOptions', $result);
+    }
+
+    /**
+     * The single photo prefix and the photo list one never overlap.
+     */
+    public function testSmartphotoAndSmartlistphotoPrefixesDoNotOverlap(): void
+    {
+        global $conf;
+        $conf->cache['smartmakers'] = [];
+
+        $singleFields = $this->createExtrafieldsMock('fichinter', 'smartphoto_avant', ['type' => 'varchar', 'label' => 'Photo']);
+        $single = $this->helper->extrafieldsFilter('fichinter', 'smartphoto_avant', 'frontkey', $singleFields); // @phpstan-ignore argument.type
+        $this->assertEquals('photos', $single['type']);
+        $this->assertArrayNotHasKey('max', $single);
+        $this->assertArrayNotHasKey('multiple', $single);
     }
 
     /**

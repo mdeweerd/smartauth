@@ -98,7 +98,10 @@ class dmHelper
 
 	// smartmaker add new soft of objects type : photo, audio, video, files and signs
 	/** @var array<string, mixed> */
-	public $smartNewObjectsTypes = ['smartphoto_' => 'photos', 'smartaudio_' => 'audios', 'smartvideo_' => 'videos', 'smartfile_' => 'files', 'smartsignature_' => 'signature'];
+	// "smartlistphoto_" is a list of annotated photos (smartcommon
+	// AnnotatedPhotosUploader): its settings (maximum...) are not in its name
+	// but in llx_smartauth_fieldconfig, cf \SmartAuth\Api\FieldConfigHelper.
+	public $smartNewObjectsTypes = ['smartphoto_' => 'photos', 'smartaudio_' => 'audios', 'smartvideo_' => 'videos', 'smartfile_' => 'files', 'smartsignature_' => 'signature', 'smartlistphoto_' => 'annotatedPhotos'];
 
 
 	/**
@@ -609,13 +612,18 @@ class dmHelper
 				if ($rawVisible === null || $rawVisible === '') {
 					$ret['visible'] = ["create", "update", "read"];
 				}
-				if ($dolside == "smartphoto_") {
+				if ($dolside == "smartphoto_" || $dolside == "smartlistphoto_") {
 					//add options
 					$co = new \stdClass();
 					$co->maxWidth = (int) $this->_getCacheValue('photo', 'width', 1024);
 					$co->maxHeight = (int) $this->_getCacheValue('photo', 'height', 1024);
 					$co->quality = (int) $this->_getCacheValue('photo', 'quality', 90);
 					$ret['compressOptions'] = $co;
+				}
+				if ($dolside == "smartlistphoto_") {
+					// The field settings, edited on the SmartAuth setup page.
+					$ret['multiple'] = true;
+					$ret['max'] = \SmartAuth\Api\FieldConfigHelper::get($objectElement, $dolikey)['max'];
 				}
 			}
 		}

@@ -1504,6 +1504,32 @@ trait dmTrait
 	}
 
 	/**
+	 * A photo list field ("smartlistphoto_<name>") keeps only the photo count
+	 * in its column: publish its photos instead, read from llx_ecm_files
+	 * (cf \SmartAuth\Api\ListPhotoHelper). A field without photo is an empty
+	 * list, never the raw column value, so the PWA always gets the same shape.
+	 *
+	 * @param   \CommonObject $object    dolibarr object carrying the extrafield
+	 * @param   string        $doliside  extrafield key inside $object->array_options
+	 *
+	 * @return  list<array<string, mixed>>  photos in display order
+	 */
+	public function fieldFilterValueSmartListPhoto($object, $doliside)
+	{
+		global $db;
+
+		$element = !empty($object->parentElementToUseForExtraFields) ? $object->parentElementToUseForExtraFields : ($object->element ?? '');
+		$field = substr($doliside, strlen('options_'));
+		$lists = \SmartAuth\Api\ListPhotoHelper::listForObject($db, (string) $element, (int) ($object->id ?? 0));
+		$photos = $lists[$field] ?? [];
+		// filepath is a server-side detail (deletion), not for the PWA.
+		foreach ($photos as $i => $photo) {
+			unset($photos[$i]['filepath']);
+		}
+		return $photos;
+	}
+
+	/**
 	 * Get all categories associated with a Dolibarr object
 	 *
 	 * @param   \CommonObject  $object  Dolibarr object (Product, Societe, Contact, etc.)
