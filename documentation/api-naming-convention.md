@@ -225,6 +225,16 @@ Pour les extrafields avec préfixes spéciaux :
 | `smartvideo_*` | `videos` | Fichiers vidéo |
 | `smartfile_*` | `files` | Documents |
 | `smartsignature_*` | `signature` | Signature |
+| `smartlistphoto_*` | `annotatedPhotos` | Liste de photos annotées (`multiple: true`, `max`) |
+
+Un champ `smartlistphoto_*` ne garde dans sa colonne que le nombre de photos :
+chaque photo est un fichier de l'objet indexé dans `llx_ecm_files`
+(`api/ListPhotoHelper.php`). Son nombre maximal de photos ne figure pas dans
+son nom : il se règle dans SmartAuth, onglet "Champs des applications"
+(`admin/fieldconfig.php`, table `llx_smartauth_fieldconfig`, lu par
+`api/FieldConfigHelper.php`). Sans réglage, la valeur par défaut est 20, entre
+1 et 100. Les réglages d'un extrafield supprimé sont purgés par la tâche
+planifiée de SmartAuth.
 
 ---
 
