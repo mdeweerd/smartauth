@@ -360,3 +360,12 @@ SmartAuth=SmartAuth
 SmartAuthDevices=Appareils SmartAuth
 SmartAuthDevicess=Appareils SmartAuth
 ViewTokens=Voir les jetons
+
+#
+# PWA field settings (admin/fieldconfig.php)
+#
+SmartauthFieldConfig=Champs des applications
+SmartauthFieldConfigHelp=Réglages des champs affichés par les applications (PWA) que le nom de leur extrafield ne peut pas porter. Un réglage appartient au champ : toutes les applications qui l'affichent l'appliquent. Chaque module d'application choisit les champs qu'il affiche dans sa propre configuration.
+SmartauthFieldConfigMaxPhotos=Nombre maximal de photos
+SmartauthFieldConfigNone=Aucun champ à régler : créez un extrafield nommé smartlistphoto_xxx (liste de photos).
+SmartauthFieldConfigMaxPhotosHelp=Entre %s et %s, %s par défaut
