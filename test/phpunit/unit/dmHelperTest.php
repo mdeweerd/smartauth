@@ -90,7 +90,7 @@ class dmHelperTest extends TestCase
             'smartvideo_' => 'videos',
             'smartfile_' => 'files',
             'smartsignature_' => 'signature',
-            'smartlistphoto_' => 'annotatedPhotos'
+            'smartlistphoto_' => 'listphotos'
         ];
 
         $this->assertEquals($expected, $this->helper->smartNewObjectsTypes);
@@ -874,7 +874,7 @@ class dmHelperTest extends TestCase
         $result = $this->helper->extrafieldsFilter('fichinter', 'smartlistphoto_avant', 'frontkey', $extrafields); // @phpstan-ignore argument.type
         $db = $savedDb;
 
-        $this->assertEquals('annotatedPhotos', $result['type']);
+        $this->assertEquals('listphotos', $result['type']);
         $this->assertTrue($result['multiple']);
         $this->assertSame(20, $result['max']);
         $this->assertEquals(['create', 'update', 'read'], $result['visible']);

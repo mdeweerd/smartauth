@@ -101,7 +101,7 @@ class dmHelper
 	// "smartlistphoto_" is a list of annotated photos (smartcommon
 	// AnnotatedPhotosUploader): its settings (maximum...) are not in its name
 	// but in llx_smartauth_fieldconfig, cf \SmartAuth\Api\FieldConfigHelper.
-	public $smartNewObjectsTypes = ['smartphoto_' => 'photos', 'smartaudio_' => 'audios', 'smartvideo_' => 'videos', 'smartfile_' => 'files', 'smartsignature_' => 'signature', 'smartlistphoto_' => 'annotatedPhotos'];
+	public $smartNewObjectsTypes = ['smartphoto_' => 'photos', 'smartaudio_' => 'audios', 'smartvideo_' => 'videos', 'smartfile_' => 'files', 'smartsignature_' => 'signature', 'smartlistphoto_' => 'listphotos'];
 
 
 	/**

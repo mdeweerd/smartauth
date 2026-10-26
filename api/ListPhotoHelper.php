@@ -4,7 +4,7 @@
  * ListPhotoHelper.php
  *
  * Storage rules of the photo list fields: "smartlistphoto_<name>"
- * extrafields, described to the PWA as type "annotatedPhotos" (smartcommon
+ * extrafields, described to the PWA as type "listphotos" (smartcommon
  * AnnotatedPhotosUploader, one annotator per photo).
  *
  * Same storage as a "smartphoto_<name>" field, one file per photo:

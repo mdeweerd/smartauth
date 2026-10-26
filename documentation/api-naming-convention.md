@@ -225,7 +225,7 @@ Pour les extrafields avec préfixes spéciaux :
 | `smartvideo_*` | `videos` | Fichiers vidéo |
 | `smartfile_*` | `files` | Documents |
 | `smartsignature_*` | `signature` | Signature |
-| `smartlistphoto_*` | `annotatedPhotos` | Liste de photos annotées (`multiple: true`, `max`) |
+| `smartlistphoto_*` | `listphotos` | Liste de photos annotées (`multiple: true`, `max`) |
 
 Un champ `smartlistphoto_*` ne garde dans sa colonne que le nombre de photos :
 chaque photo est un fichier de l'objet indexé dans `llx_ecm_files`
