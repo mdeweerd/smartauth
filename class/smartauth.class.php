@@ -813,6 +813,18 @@ class SmartAuth extends CommonObject
 		}
 
 		$this->db->commit();
+
+		// PWA field settings: drop the rows of deleted extrafields, so a field
+		// recreated under the same name starts from the defaults. Outside the
+		// transaction above: the table is missing until the module is
+		// reactivated, and on PostgreSQL that error would roll back the other
+		// cleanups.
+		dol_include_once('/smartauth/autoload.php');
+		$fieldConfigDeleted = \SmartAuth\Api\FieldConfigHelper::deleteOrphans($this->db);
+		if ($fieldConfigDeleted >= 0) {
+			dol_syslog("[SmartAuth] doScheduledJob fieldconfig cleanup deleted $fieldConfigDeleted rows");
+		}
+
 		return $error;
 	}
 

@@ -223,6 +223,33 @@ class FieldConfigHelper
 	}
 
 	/**
+	 * Delete the settings of fields whose extrafield no longer exists, so a
+	 * field created later under the same name starts from the defaults
+	 * instead of inheriting the settings of the deleted one. Called by the
+	 * SmartAuth scheduled job.
+	 *
+	 * @param \DoliDB $db Database handler
+	 * @return int        Number of rows deleted, -1 on SQL error (missing
+	 *                    table included: module updated but not reactivated)
+	 */
+	public static function deleteOrphans($db): int
+	{
+		$table = MAIN_DB_PREFIX . self::TABLE;
+		$sql = "DELETE FROM " . $table;
+		$sql .= " WHERE NOT EXISTS (SELECT 1 FROM " . MAIN_DB_PREFIX . "extrafields as e";
+		$sql .= " WHERE e.elementtype = " . $table . ".element";
+		$sql .= " AND e.name = " . $table . ".field";
+		$sql .= " AND e.entity IN (0, " . $table . ".entity))";
+		$resql = $db->query($sql);
+		if (!$resql) {
+			dol_syslog("[SmartAuth] FieldConfigHelper::deleteOrphans - " . $db->lasterror(), LOG_ERR);
+			return -1;
+		}
+		self::$cache = [];
+		return (int) $db->affected_rows($resql);
+	}
+
+	/**
 	 * Forget the cached rows (tests, or after a bulk change).
 	 *
 	 * @return void

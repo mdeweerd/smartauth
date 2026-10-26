@@ -141,7 +141,9 @@ class ListPhotoHelper
 	 * publishing.
 	 *
 	 * @param \DoliDB $db       Database handler
-	 * @param string  $element  llx_ecm_files.src_object_type (fichinter...)
+	 * @param string  $element  llx_ecm_files.src_object_type, i.e. the object's
+	 *                          table_element (fichinter, projet, socpeople...),
+	 *                          not its element (project, contact...)
 	 * @param int     $objectId llx_ecm_files.src_object_id
 	 * @return array<string, list<array<string, mixed>>> field name => photos (absent when none)
 	 */
@@ -198,12 +200,19 @@ class ListPhotoHelper
 	 * @param int     $ecmId    llx_ecm_files rowid
 	 * @param int     $objectId Owning object (guards against a foreign row)
 	 * @param int     $position New position (1-based)
+	 * @param string  $element  Owning object type (llx_ecm_files.src_object_type,
+	 *                          as for listForObject()): when given, a row of
+	 *                          another object type sharing the same id is not
+	 *                          touched
 	 * @return bool
 	 */
-	public static function setPosition($db, $ecmId, $objectId, $position): bool
+	public static function setPosition($db, $ecmId, $objectId, $position, $element = ''): bool
 	{
 		$sql = "UPDATE " . MAIN_DB_PREFIX . "ecm_files SET position = " . ((int) $position);
 		$sql .= " WHERE rowid = " . ((int) $ecmId) . " AND src_object_id = " . ((int) $objectId);
+		if (is_string($element) && $element !== '') {
+			$sql .= " AND src_object_type = '" . $db->escape($element) . "'";
+		}
 		if (!$db->query($sql)) {
 			dol_syslog("[SmartAuth] ListPhotoHelper::setPosition - ecmfile #" . ((int) $ecmId) . ": " . $db->lasterror(), LOG_ERR);
 			return false;

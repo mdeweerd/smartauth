@@ -51,6 +51,14 @@ trait dmTrait
 	/** @var bool Whether to include full linked files list in export */
 	public $withFiles = false;
 
+	/**
+	 * Photo lists of the object being exported, keyed "table_element|id", so
+	 * an object with several smartlistphoto_ fields is read in one query.
+	 * Reset by exportMappedData(); null outside of it (no cache, no stale read).
+	 * @var array<string, array<string, list<array<string, mixed>>>>|null
+	 */
+	protected $_listPhotoCache = null;
+
 	/** @var int Maximum depth for FK resolution to prevent infinite recursion */
 	private static $FK_MAX_DEPTH = 2;
 
@@ -611,6 +619,7 @@ trait dmTrait
 	public function exportMappedData($obj)
 	{
 		$this->_dolmapclassname = preg_replace('/.*DolibarrMapping/', '', get_class($obj));
+		$this->_listPhotoCache = [];
 
 		// dol_syslog("[SmartAuth] ###############exportMappedData for " . $this->_dolmapclassname . " id=" . $obj->id ?? " no id ");
 		// dol_syslog("[SmartAuth] ##########" . json_encode($obj));
@@ -1518,9 +1527,21 @@ trait dmTrait
 	{
 		global $db;
 
-		$element = !empty($object->parentElementToUseForExtraFields) ? $object->parentElementToUseForExtraFields : ($object->element ?? '');
+		// llx_ecm_files.src_object_type holds the table_element (projet,
+		// socpeople...), which is what addFileIntoDatabaseIndex() writes;
+		// the element (project, contact...) differs for several objects.
+		$element = (string) (!empty($object->table_element) ? $object->table_element : ($object->element ?? ''));
+		$objectId = (int) ($object->id ?? 0);
 		$field = substr($doliside, strlen('options_'));
-		$lists = \SmartAuth\Api\ListPhotoHelper::listForObject($db, (string) $element, (int) ($object->id ?? 0));
+		$key = $element . '|' . $objectId;
+		if (is_array($this->_listPhotoCache) && array_key_exists($key, $this->_listPhotoCache)) {
+			$lists = $this->_listPhotoCache[$key];
+		} else {
+			$lists = \SmartAuth\Api\ListPhotoHelper::listForObject($db, $element, $objectId);
+			if (is_array($this->_listPhotoCache)) {
+				$this->_listPhotoCache[$key] = $lists;
+			}
+		}
 		$photos = $lists[$field] ?? [];
 		// filepath is a server-side detail (deletion), not for the PWA.
 		foreach ($photos as $i => $photo) {
