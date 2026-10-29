@@ -35,6 +35,13 @@ dol_include_once('/smartauth/api/tools.php');
 class RouteController
 {
 	/**
+	 * Request headers a PWA may send cross-origin when SMARTAUTH_CORS_HEADERS
+	 * is not set: the JSON body, the bearer token, the device of the user, and
+	 * the Idempotency-Key of the retried uploads and reports.
+	 */
+	public const DEFAULT_CORS_HEADERS = 'Content-Type, Authorization, X-DeviceId, Idempotency-Key';
+
+	/**
 	 * Dispatch request using cached routes (optimized)
 	 *
 	 * This is the main entry point when using route caching.
@@ -1512,7 +1519,7 @@ class RouteController
 	 * Configuration via Dolibarr constants:
 	 * - SMARTAUTH_CORS_ORIGIN: Allowed origin (default: '*')
 	 * - SMARTAUTH_CORS_METHODS: Allowed methods (default: 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
-	 * - SMARTAUTH_CORS_HEADERS: Allowed headers (default: 'Content-Type, Authorization, X-DeviceId')
+	 * - SMARTAUTH_CORS_HEADERS: Allowed headers (default: self::DEFAULT_CORS_HEADERS)
 	 *
 	 * @return void
 	 */
@@ -1529,7 +1536,7 @@ class RouteController
 		// rate-limit / credential-leak risk.
 		$configured = getDolGlobalString('SMARTAUTH_CORS_ORIGIN', '');
 		$allowedMethods = getDolGlobalString('SMARTAUTH_CORS_METHODS', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-		$allowedHeaders = getDolGlobalString('SMARTAUTH_CORS_HEADERS', 'Content-Type, Authorization, X-DeviceId');
+		$allowedHeaders = getDolGlobalString('SMARTAUTH_CORS_HEADERS', self::DEFAULT_CORS_HEADERS);
 
 		$requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
 		$resolvedOrigin = self::resolveCorsOrigin($configured, $requestOrigin);

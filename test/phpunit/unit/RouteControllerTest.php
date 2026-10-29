@@ -1361,4 +1361,18 @@ class RouteControllerTest extends TestCase
         $this->assertStringNotContainsString('->Check(', $src);
         $this->assertStringContainsString('AuthController::check()', $src);
     }
+
+    /**
+     * A cross-origin PWA retries its uploads and reports with an
+     * Idempotency-Key header (UploadController reads it): without it in the
+     * default allowed headers, the browser preflight refuses the request.
+     */
+    public function testDefaultCorsHeadersAllowTheIdempotencyKey(): void
+    {
+        $headers = array_map('trim', explode(',', RouteController::DEFAULT_CORS_HEADERS));
+
+        foreach (array('Content-Type', 'Authorization', 'X-DeviceId', 'Idempotency-Key') as $expected) {
+            $this->assertContains($expected, $headers);
+        }
+    }
 }
