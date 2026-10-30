@@ -244,6 +244,52 @@ class RouteCacheTest extends DolibarrRealTestCase
         }
     }
 
+    /**
+     * custom/ holds plain files too. Probing custom/README.md/api/LocalRoutes.php
+     * makes open_basedir warn, even one that allows everything: the path does
+     * not resolve. Seen on every demonstration instance of the service.
+     *
+     * open_basedir cannot be lifted once set, hence a PHP of its own; it
+     * boots its own Dolibarr, and leaves the run lock to this process.
+     */
+    public function testTheUndeclaredScanLeavesThePlainFilesOfAModuleRootAlone(): void
+    {
+        $script = dirname(__DIR__) . '/fixtures/undeclared-route-scan.php';
+        $command = escapeshellarg(PHP_BINARY) . ' -d open_basedir=/ ' . escapeshellarg($script);
+        $env = array_merge(getenv(), ['SMARTMAKER_TESTLOCK_DISABLE' => '1']);
+
+        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        $this->assertIsResource($process);
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $code = proc_close($process);
+
+        $this->assertSame(0, $code, 'the probe failed: ' . $stderr);
+        $lines = array_values(array_filter(explode("\n", trim($stdout))));
+        $this->assertSame([], json_decode((string) end($lines), true), 'open_basedir warned: ' . $stdout);
+    }
+
+    /**
+     * Two requests building the cache of a fresh install: the second finds
+     * the directory the first just created.
+     */
+    public function testACacheDirectoryCreatedMeanwhileIsNoFailure(): void
+    {
+        $m = new \ReflectionMethod(RouteCache::class, 'saveCache');
+        $lines = file($m->getFileName());
+        $body = implode('', array_slice($lines, $m->getStartLine() - 1, $m->getEndLine() - $m->getStartLine() + 1));
+
+        $this->assertMatchesRegularExpression('/!@mkdir\(\$cacheDir, 0755, true\) && !is_dir\(\$cacheDir\)/', $body,
+            'mkdir must be checked again with is_dir, and keep its warning quiet');
+
+        mkdir($this->testCacheDir, 0755, true);
+        RouteCache::startRegistration();
+        RouteCache::register('GET', 'raced', 'C', 'm', false);
+        $this->assertTrue(RouteCache::endRegistration());
+    }
+
     public function testLegacyScanReportsNoMigrationCandidateWhenOnlySmartauthExposesRoutes(): void
     {
         global $conf;

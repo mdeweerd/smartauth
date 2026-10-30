@@ -739,6 +739,12 @@ class RouteCache
                 if ($module === '.' || $module === '..') {
                     continue;
                 }
+                // Same guard as discoverLocalRoutesFiles(): a plain file of
+                // custom/ (README.md) would have open_basedir warn on every
+                // cache rebuild.
+                if (!is_dir($customDir . '/' . $module)) {
+                    continue;
+                }
                 if (!is_file($customDir . '/' . $module . '/api/LocalRoutes.php')) {
                     continue;
                 }
@@ -778,12 +784,11 @@ class RouteCache
 
         SmartAuthLogger::debug("RouteCache: save to dir=$cacheDir filename=$cacheFile");
 
-        // Create cache directory if needed
-        if (!is_dir($cacheDir)) {
-            if (!mkdir($cacheDir, 0755, true)) {
-                dol_syslog("[SmartAuth] RouteCache: Failed to create cache directory: $cacheDir", LOG_ERR);
-                return false;
-            }
+        // The first requests of a fresh install build the cache together: the
+        // directory another one created in between is not a failure.
+        if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0755, true) && !is_dir($cacheDir)) {
+            dol_syslog("[SmartAuth] RouteCache: Failed to create cache directory: $cacheDir", LOG_ERR);
+            return false;
         }
 
         // Build optimized route structure
