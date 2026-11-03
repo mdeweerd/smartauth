@@ -38,6 +38,8 @@ stages:
     paths:
       - .composer/
   before_script:
+    # Other modules' jobs clone smartauth next to plugin-smartauth
+    - !reference [.module-dir-cleanup, script]
     - composer install --prefer-dist --no-progress --no-interaction
     - mkdir -p .phpunit.cache
   artifacts:
