@@ -219,6 +219,22 @@ SmartAuth provides these built-in types via `InputSanitizer`:
 | `alphanumeric` | `TYPE_ALPHANUMERIC` | Letters, numbers, hyphen, underscore only |
 | `array` | `TYPE_ARRAY` | Array of items with specified item type |
 | `raw` | `TYPE_RAW` | No sanitization (use with caution) |
+| `map` | `TYPE_MAP` | Nested map whose keys are free text: keys kept as sent (control characters removed), values sanitized like the default |
+
+### Keys of a request without schema
+
+Without a schema, every key of the body, nested ones included, keeps only
+letters, digits, `_`, `-` and `.`. Anything else is removed and the change is
+logged as a warning (`request key "..." rewritten to "..."`). A field whose
+keys are free text (grid rows such as `"Fosse 20 m"`, labels used as keys)
+must be declared with type `map`, otherwise its keys no longer match what the
+controller expects:
+
+```php
+'POST:renewal/submit' => [
+    'answers' => ['type' => 'map', 'maxLen' => 1000],
+],
+```
 
 ---
 
@@ -235,7 +251,8 @@ Each field in a schema can have these options:
 | `min` | int/float | Minimum numeric value |
 | `max` | int/float | Maximum numeric value |
 | `itemType` | string | For arrays: type of array items |
-| `maxItems` | int | For arrays: maximum number of items |
+| `maxItems` | int | For arrays and maps: maximum number of items (per level for a map) |
+| `maxDepth` | int | For maps: maximum nesting depth (default: 4) |
 
 ---
 

@@ -699,6 +699,26 @@ class RouteControllerTest extends TestCase
     }
 
     /**
+     * Keys with a dot reach the controller as sent, at every level: a body
+     * keyed "member.birth" used to arrive as "memberbirth", and the
+     * controller found none of the values it was given.
+     */
+    public function testSanitizeRequestDataNoSchemaKeepsDottedKeys(): void
+    {
+        $method = $this->getPrivateMethod('sanitizeRequestData');
+
+        $data = [
+            'fields' => ['member.birth' => '1987-03-14', 'profile.license_number' => 'A-17'],
+            't.ref' => 'asc',
+        ];
+
+        $result = $method->invoke(null, $data, null);
+
+        $this->assertSame(['member.birth' => '1987-03-14', 'profile.license_number' => 'A-17'], $result['fields']);
+        $this->assertSame('asc', $result['t.ref']);
+    }
+
+    /**
      * Test handleCORS in test environment (should skip headers)
      */
     public function testHandleCORSInTestEnvironment(): void

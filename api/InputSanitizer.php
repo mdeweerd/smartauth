@@ -123,6 +123,23 @@ class InputSanitizer
 	const TYPE_RAW = 'raw'; // No sanitization (use with caution)
 
 	/**
+	 * A map whose keys are free text (labels of grid rows, of options...):
+	 * the keys are kept as sent, minus control characters, and the values are
+	 * sanitized like sanitizeAll() does. Rules: maxLen (bytes per string,
+	 * default MAX_STRING_LENGTH), maxItems (per level, default 100), maxDepth
+	 * (default 4). Declare it only on a field whose consumer checks every key
+	 * against what it expects.
+	 */
+	const TYPE_MAP = 'map';
+
+	/**
+	 * Characters removed from a request key by the default sanitizer. The dot
+	 * stays: it carries no injection, and keys such as "member.birth" or
+	 * "t.ref" lost it, so the controller found none of the values it expected.
+	 */
+	const KEY_DISALLOWED_PATTERN = '/[^a-zA-Z0-9_.\-]/';
+
+	/**
 	 * Sanitize all fields with default string sanitization
 	 * Used when no schema is provided
 	 *
@@ -135,11 +152,10 @@ class InputSanitizer
 		$sanitized = [];
 
 		foreach ($data as $key => $value) {
-			// Sanitize key
-			$cleanKey = self::sanitizeAlphanumeric($key, self::MAX_SHORT_LENGTH);
+			$cleanKey = self::sanitizeKey($key);
 			// Note: Don't use empty() here - empty("0") returns true in PHP
 			if ($cleanKey === '') {
-				continue; // Skip invalid keys
+				continue; // Skip invalid keys (logged by sanitizeKey)
 			}
 
 			// Sanitize value based on type
@@ -158,6 +174,116 @@ class InputSanitizer
 		}
 
 		return $sanitized;
+	}
+
+	/**
+	 * Clean a request key for the default sanitizer.
+	 *
+	 * Letters, digits, "_", "-" and "." are kept. A key that loses anything
+	 * else is logged: rewriting it silently made whole payloads vanish (a
+	 * renewal form keyed "member.birth" reached its controller empty and was
+	 * refused as such), with nothing in the logs to tell why.
+	 *
+	 * @param int|string $key Raw key
+	 *
+	 * @return string Clean key, '' when nothing is left
+	 */
+	public static function sanitizeKey($key): string
+	{
+		$raw = (string) $key;
+		$clean = (string) preg_replace(self::KEY_DISALLOWED_PATTERN, '', $raw);
+		if (strlen($clean) > self::MAX_SHORT_LENGTH) {
+			$clean = substr($clean, 0, self::MAX_SHORT_LENGTH);
+		}
+
+		if ($clean !== $raw) {
+			dol_syslog('[SmartAuth] InputSanitizer: request key ' . self::keyForLog($raw)
+				. ($clean === '' ? ' dropped' : ' rewritten to ' . self::keyForLog($clean))
+				. '; a field whose keys are free text needs a schema of type map', LOG_WARNING);
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Sanitize a map whose keys are free text (TYPE_MAP).
+	 *
+	 * @param mixed  $value Raw value, expected to be an array
+	 * @param array  $rules maxLen, maxItems, maxDepth
+	 * @param string $field Field name, for the log
+	 * @param int    $depth Current depth, 0 at the top
+	 *
+	 * @return array Sanitized map, empty when the value is not an array
+	 */
+	public static function sanitizeMap($value, array $rules = [], string $field = '', int $depth = 0): array
+	{
+		if (!is_array($value)) {
+			if ($value !== null && $value !== '') {
+				dol_syslog('[SmartAuth] InputSanitizer: field ' . self::keyForLog($field) . ' expects a map, got ' . gettype($value), LOG_WARNING);
+			}
+			return [];
+		}
+
+		$maxLen = (int) ($rules['maxLen'] ?? self::MAX_STRING_LENGTH);
+		$maxItems = (int) ($rules['maxItems'] ?? 100);
+		$maxDepth = (int) ($rules['maxDepth'] ?? 4);
+
+		$sanitized = [];
+		$count = 0;
+		foreach ($value as $key => $item) {
+			if ($count >= $maxItems) {
+				dol_syslog('[SmartAuth] InputSanitizer: field ' . self::keyForLog($field) . ' holds more than ' . $maxItems . ' entries, the rest is dropped', LOG_WARNING);
+				break;
+			}
+
+			if (!is_int($key)) {
+				$key = trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', (string) $key));
+				if (strlen($key) > self::MAX_STRING_LENGTH) {
+					$key = mb_strcut($key, 0, self::MAX_STRING_LENGTH, 'UTF-8');
+				}
+				if ($key === '') {
+					dol_syslog('[SmartAuth] InputSanitizer: empty key under field ' . self::keyForLog($field) . ', entry dropped', LOG_WARNING);
+					continue;
+				}
+			}
+
+			if (is_array($item)) {
+				if ($depth + 1 >= $maxDepth) {
+					dol_syslog('[SmartAuth] InputSanitizer: field ' . self::keyForLog($field) . ' nested deeper than ' . $maxDepth . ' levels, entry dropped', LOG_WARNING);
+					continue;
+				}
+				$sanitized[$key] = self::sanitizeMap($item, $rules, $field, $depth + 1);
+			} elseif (is_int($item)) {
+				$sanitized[$key] = self::sanitizeInt($item);
+			} elseif (is_float($item)) {
+				$sanitized[$key] = self::sanitizeFloat($item);
+			} elseif (is_bool($item)) {
+				$sanitized[$key] = self::sanitizeBool($item);
+			} elseif (is_string($item)) {
+				$sanitized[$key] = self::sanitizeString($item, $maxLen);
+			} else {
+				// Null values are skipped, as in sanitizeAll().
+				continue;
+			}
+			$count++;
+		}
+
+		return $sanitized;
+	}
+
+	/**
+	 * A key as it may appear in a log line: JSON-quoted, so a control
+	 * character cannot forge a line, and short.
+	 *
+	 * @param string $key Key
+	 *
+	 * @return string Loggable form
+	 */
+	private static function keyForLog(string $key): string
+	{
+		$json = json_encode(substr($key, 0, 80), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+
+		return $json === false ? '"?"' : $json;
 	}
 
 	/**
@@ -234,6 +360,9 @@ class InputSanitizer
 
 			case self::TYPE_RAW:
 				return $value;
+
+			case self::TYPE_MAP:
+				return self::sanitizeMap($value, $rules, $field);
 
 			default:
 				return self::sanitizeString($value, $maxLen);
