@@ -137,6 +137,36 @@ class ListPhotoFieldsRealTest extends DolibarrRealTestCase
     }
 
     /**
+     * An object published through a companion class has its own
+     * table_element and names the Dolibarr object its files belong to in
+     * parentElementToUseForExtraFields (SmartInterventions publishes a
+     * fichinter through Smartinter): the photos are read under the
+     * table_element of that object, not of the companion.
+     */
+    public function testMapperReadsThePhotosOfTheParentElementOfACompanion(): void
+    {
+        $project = $this->project(910005);
+        $this->addPhoto($project, 'smartlistphoto_avant', 'cccccc1');
+        $this->addPhoto($project, 'smartlistphoto_avant', 'cccccc2');
+
+        $companion = new class ($this->db) extends \Project {
+            /** @var string */
+            public $element = 'listphoto_companion';
+            /** @var string */
+            public $table_element = 'listphoto_companion';
+            /** @var string */
+            public $parentElementToUseForExtraFields = 'project';
+        };
+        $companion->id = $project->id;
+        $companion->ref = $project->ref;
+
+        $mapped = (new ListPhotoTestMapper($this->db))->exportMappedData($companion);
+
+        $this->assertSame(['cccccc1', 'cccccc2'], array_column($mapped->avant, 'uid'));
+        $this->assertSame('projet', $mapped->avant[0]['element']);
+    }
+
+    /**
      * A field without photo is an empty list, never the raw column value.
      */
     public function testFieldWithoutPhotoIsAnEmptyList(): void
