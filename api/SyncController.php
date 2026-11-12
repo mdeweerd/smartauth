@@ -202,7 +202,8 @@ class SyncController
     {
         $hasEntity = !(array_key_exists('has_entity', $config) && $config['has_entity'] === false);
         if ($hasEntity) {
-            return " AND " . $alias . ".entity IN (" . getEntity($this->syncEntityElement($config)) . ")";
+            return " AND " . $alias . ".entity IN (" . getEntity($this->syncEntityElement($config)) . ")"
+                . $this->externalScopeSql($config, $alias);
         }
 
         $mapper = $this->syncMapperInstance($object_type);
@@ -237,6 +238,11 @@ class SyncController
      */
     private function syncTenantDenies(array $config, $object_type, $id, $entityValue)
     {
+        // An external user only writes the rows of its own company.
+        if ($this->externalScopeDenies($config + ['object_type' => $object_type], (int) $id)) {
+            return true;
+        }
+
         $hasEntity = !(array_key_exists('has_entity', $config) && $config['has_entity'] === false);
 
         if ($hasEntity) {
@@ -2372,6 +2378,10 @@ class SyncController
         $extrafieldsApplied = false;
         $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
 
+        if ($this->externalWriteDenies($config, $object, true)) {
+            return ['success' => false, 'error' => 'Permission denied'];
+        }
+
         $result = $object->create($user);
         if ($result <= 0) {
             return ['success' => false, 'error' => $object->error ?: 'Create failed'];
@@ -2510,6 +2520,11 @@ class SyncController
             // The row lock taken above must not outlive this change.
             $this->db->rollback();
             throw $e;
+        }
+        // The change may move the object to another company.
+        if ($this->externalWriteDenies($config, $object, false)) {
+            $this->db->rollback();
+            return ['success' => false, 'error' => 'Object not found'];
         }
 
         // Dolibarr update() signatures differ (Societe/Product/Contact take
@@ -2924,6 +2939,9 @@ class SyncController
         $this->loadExistingExtrafields($object, $config, 'applyResolvedData');
         $extrafieldsApplied = false;
         $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
+        if ($this->externalWriteDenies($config, $object, false)) {
+            return ['success' => false, 'error' => 'Object not found'];
+        }
 
         // Dolibarr classes have different update() signatures:
         // - Societe, Product, Contact: update($id, $user, ...)
