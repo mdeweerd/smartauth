@@ -145,6 +145,39 @@ class dmHelper
 	private static $sellistCache = [];
 
 	/**
+	 * Whether a sellist descriptor may be resolved and published: no table
+	 * holding secrets (constants, OAuth and SmartAuth tokens, sessions), no
+	 * column named like a secret, and an extra WHERE that is a plain
+	 * condition (no statement separator, comment, subquery or UNION).
+	 *
+	 * @param   string  $table
+	 * @param   string  $labelCol
+	 * @param   string  $valueCol
+	 * @param   string  $extraWhere
+	 * @return  bool
+	 */
+	private static function _sellistDescriptorIsSafe($table, $labelCol, $valueCol, $extraWhere)
+	{
+		if (preg_match('/^(const|oauth_|smartauth_|user_param|session)/i', $table)) {
+			return false;
+		}
+		$secretCol = '/(pass|api_?key|token|secret|salt|otp|hash|cookie)/i';
+		if (preg_match($secretCol, $labelCol) || preg_match($secretCol, $valueCol)) {
+			return false;
+		}
+		if ($extraWhere === '') {
+			return true;
+		}
+		if (preg_match('/(;|--|#|\/\*|\*\/)/', $extraWhere)) {
+			return false;
+		}
+		if (preg_match('/\b(select|union|sleep|benchmark|into|load_file|information_schema|pg_sleep|outfile)\b/i', $extraWhere)) {
+			return false;
+		}
+		return !preg_match($secretCol, $extraWhere);
+	}
+
+	/**
 	 * Filter attribute type list of selection.
 	 *
 	 * Dolibarr declares such fields with a colon-separated descriptor:
@@ -201,6 +234,16 @@ class dmHelper
 			|| !preg_match($identRx, $valueCol)
 		) {
 			dol_syslog("[SmartAuth] _customFilterAttributeTypeSellist invalid identifier in '$str'", LOG_WARNING);
+			return ['type' => 'select', 'options' => []];
+		}
+
+		// The descriptor may come from data a module imported (a schema of a
+		// catalog), not only from an extrafield an admin declared: its options
+		// are published to the client. Never read a secret column or a table
+		// holding secrets, and never run a filter that is more than a plain
+		// condition.
+		if (!self::_sellistDescriptorIsSafe($table, $labelCol, $valueCol, $extraWhere)) {
+			dol_syslog("[SmartAuth] _customFilterAttributeTypeSellist refused descriptor '" . dol_trunc($str, 120) . "' (sensitive table or column, or unsafe filter)", LOG_WARNING);
 			return ['type' => 'select', 'options' => []];
 		}
 
