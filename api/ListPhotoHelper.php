@@ -221,9 +221,15 @@ class ListPhotoHelper
 	}
 
 	/**
-	 * Delete one photo: the file, its thumbnails, its llx_ecm_files row and
-	 * that row's extrafields (the annotations live in the
-	 * "smartmaker_annotations" extrafield of the ecmfile).
+	 * Delete one photo: its llx_ecm_files row and that row's extrafields (the
+	 * annotations live in the "smartmaker_annotations" extrafield of the
+	 * ecmfile), then the file and its thumbnails.
+	 *
+	 * The row and its annotations go first, together (EcmFiles::delete() runs
+	 * them in one transaction): when that fails nothing is changed and the
+	 * photo stays listed with its annotations, so a caller can keep what
+	 * depends on it. Once the row is gone, a file that cannot be deleted is
+	 * left alone on disk and logged: the photo itself is deleted.
 	 *
 	 * The caller must have checked that the photo belongs to the object (it
 	 * comes from listForObject() for that object).
@@ -231,7 +237,7 @@ class ListPhotoHelper
 	 * @param \DoliDB               $db    Database handler
 	 * @param \User                 $user  User performing the deletion
 	 * @param array<string, mixed>  $photo One entry of listForObject()
-	 * @return bool                        true when nothing of the photo is left
+	 * @return bool                        true when the photo is deleted, false when it is left untouched
 	 */
 	public static function delete($db, $user, array $photo): bool
 	{
@@ -254,10 +260,20 @@ class ListPhotoHelper
 		$dirAbs = DOL_DATA_ROOT . '/' . $filepath;
 		$abs = $dirAbs . '/' . $filename;
 
-		$ok = true;
+		$ecm = new \EcmFiles($db);
+		$found = $ecm->fetch($ecmId);
+		if ($found < 0) {
+			dol_syslog("[SmartAuth] ListPhotoHelper::delete - cannot read ecmfile #$ecmId, photo left untouched", LOG_ERR);
+			return false;
+		}
+		if ($found > 0 && $ecm->delete($user) < 0) {
+			$msg = is_array($ecm->errors) ? implode(' | ', $ecm->errors) : (string) $ecm->error;
+			dol_syslog("[SmartAuth] ListPhotoHelper::delete - cannot delete ecmfile #$ecmId, photo left untouched: $msg", LOG_ERR);
+			return false;
+		}
+
 		if (file_exists($abs) && !dol_delete_file($abs, 0, 0, 0, null, false, 0)) {
-			dol_syslog("[SmartAuth] ListPhotoHelper::delete - cannot delete $abs", LOG_ERR);
-			$ok = false;
+			dol_syslog("[SmartAuth] ListPhotoHelper::delete - ecmfile #$ecmId deleted but its file $abs could not be, left on disk", LOG_ERR);
 		}
 		// Thumbnails written by vignette() (_small, _mini).
 		$noext = pathinfo($filename, PATHINFO_FILENAME);
@@ -269,19 +285,6 @@ class ListPhotoHelper
 			}
 		}
 
-		$ecm = new \EcmFiles($db);
-		if ($ecm->fetch($ecmId) > 0) {
-			if ($ecm->deleteExtraFields() < 0) {
-				dol_syslog("[SmartAuth] ListPhotoHelper::delete - cannot delete extrafields (annotations) of ecmfile #$ecmId", LOG_ERR);
-				$ok = false;
-			}
-			if ($ecm->delete($user) < 0) {
-				$msg = is_array($ecm->errors) ? implode(' | ', $ecm->errors) : (string) $ecm->error;
-				dol_syslog("[SmartAuth] ListPhotoHelper::delete - cannot delete ecmfile #$ecmId: $msg", LOG_ERR);
-				$ok = false;
-			}
-		}
-
-		return $ok;
+		return true;
 	}
 }
