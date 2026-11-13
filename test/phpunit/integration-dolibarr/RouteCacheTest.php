@@ -249,16 +249,16 @@ class RouteCacheTest extends DolibarrRealTestCase
      * makes open_basedir warn, even one that allows everything: the path does
      * not resolve. Seen on every demonstration instance of the service.
      *
-     * open_basedir cannot be lifted once set, hence a PHP of its own; it
-     * boots its own Dolibarr, and leaves the run lock to this process.
+     * open_basedir cannot be lifted once set, hence a PHP of its own. It
+     * loads the unit bootstrap only: the integration one would remove the
+     * module link and restore the test database of this run when it exits.
      */
     public function testTheUndeclaredScanLeavesThePlainFilesOfAModuleRootAlone(): void
     {
         $script = dirname(__DIR__) . '/fixtures/undeclared-route-scan.php';
         $command = escapeshellarg(PHP_BINARY) . ' -d open_basedir=/ ' . escapeshellarg($script);
-        $env = array_merge(getenv(), ['SMARTMAKER_TESTLOCK_DISABLE' => '1']);
 
-        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertIsResource($process);
         $stdout = (string) stream_get_contents($pipes[1]);
         $stderr = (string) stream_get_contents($pipes[2]);
