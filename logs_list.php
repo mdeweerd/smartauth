@@ -284,7 +284,7 @@ $form = new Form($db);
 
 $now = dol_now();
 
-$title = $langs->trans("SmartAuth API Logs");
+$title = $langs->trans("SmartAuthApiLogs");
 //$help_url = "EN:Module_Logs|FR:Module_Logs_FR|ES:Módulo_Logs";
 $help_url = '';
 $morejs = array();

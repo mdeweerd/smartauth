@@ -156,7 +156,7 @@ class SmartAuth extends CommonObject
 		// bypass CommonObject::update() and never set this field, so the
 		// column was empty for ~100% of rows and only added visual noise.
 		'fk_user_modif' => array('type' => 'integer:User:user/class/user.class.php', 'label' => 'UserModif', 'enabled' => '$user->admin', 'position' => 50, 'notnull' => -1, 'visible' => 0, 'css' => 'maxwidth500 widthcentpercentminusxx', 'csslist' => 'tdoverflowmax150',),
-		'fk_device_id' => array('type' => 'integer:SmartAuthDevices:smartauth/class/smartauthdevices.class.php', 'label' => 'device', 'enabled' => '1', 'position' => 55, 'notnull' => -1, 'visible' => 1, 'index' => 1, 'css' => 'maxwidth500 widthcentpercentminusxx', 'csslist' => 'tdoverflowmax150', 'noteditable' => '1',),
+		'fk_device_id' => array('type' => 'integer:SmartAuthDevices:smartauth/class/smartauthdevices.class.php', 'label' => 'SmartAuthDevice', 'enabled' => '1', 'position' => 55, 'notnull' => -1, 'visible' => 1, 'index' => 1, 'css' => 'maxwidth500 widthcentpercentminusxx', 'csslist' => 'tdoverflowmax150', 'noteditable' => '1',),
 		'fk_authid' => array('type' => 'integer', 'label' => 'AuthElementID', 'enabled' => '1', 'position' => 60, 'notnull' => 1, 'visible' => 1, 'css' => 'maxwidth500 widthcentpercentminusxx', 'csslist' => 'tdoverflowmax150',),
 		'auth_element' => array('type' => 'varchar(128)', 'label' => 'AuthElementSource', 'enabled' => '1', 'position' => 65, 'notnull' => 1, 'visible' => 1,),
 		'family_id' => array('type' => 'integer', 'label' => 'smartAuthFamilyId', 'enabled' => '1', 'position' => 70, 'notnull' => 0, 'visible' => 1,),

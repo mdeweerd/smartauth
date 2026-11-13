@@ -222,6 +222,17 @@ class ListPagesHttpTest extends DolibarrPageTestCase
 
     // API logs (logs_list.php)
 
+    public function testLogsListShowsTranslatedTitleAndColumns(): void
+    {
+        $body = $this->listPage('logs_list.php', [])['body'];
+
+        $this->assertStringContainsString('SmartAuth API logs', $body, 'the list title is a raw string');
+        foreach (['Method', 'HTTP status', 'Bytes sent', 'Requested URL', 'User agent', 'Device'] as $label) {
+            $this->assertStringContainsString('>' . $label . '<', $body, 'column "' . $label . '" is not translated');
+        }
+        $this->assertStringNotContainsString('byes_sent', $body, 'a raw field name is shown as a column label');
+    }
+
     public function testLogsListFiltersOnRequestedUrl(): void
     {
         $token = self::seedToken(1);
