@@ -1,5 +1,19 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.68 -- 20261113
+
+Show an external user only the customers, contacts and documents of its own company
+Never show password hashes or keys in a list built from an imported schema field
+Stop flagging every synced edit as a conflict (thanks to contrib from sp)
+Keep request fields named with a dot (member.birth), the apps no longer lose their values
+Declare fields keyed by free text (grid rows, labels) with the new map schema type
+Stop the open_basedir warning about custom/README.md on every route cache rebuild
+Build the route cache cleanly when the first requests of an install arrive together
+Tell the app its device id is invalid instead of failing the login (thanks to contrib from sp)
+Add photo list fields with a maximum set in SmartAuth setup (thanks to contrib from sp)
+Show the photos of photo list fields on interventions, projects, contacts and members
+Let apps on another domain resend an interrupted upload without creating a duplicate
+
 ## 2.0.66 -- 20261022
 
 Pair a phone by QR code and open the token history on Dolibarr 24 again
