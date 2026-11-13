@@ -93,6 +93,18 @@ abstract class DolibarrPageTestCase extends TestCase
         return 2;
     }
 
+    /**
+     * Port of the built-in server: reserved window of the project
+     * (capdoc:PORTS.md), base + portOffset(). The base is the server of
+     * cap-rel/dolibarr-module-tests (REST, OAuth and page scan classes, one at
+     * a time), so this harness takes the next ones. The screenshot campaign
+     * overrides it with its own reservation.
+     */
+    protected static function serverPort(): int
+    {
+        return \CapRel\DolibarrModuleTests\Config\ModuleConfig::current()->port(static::portOffset());
+    }
+
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
@@ -104,11 +116,7 @@ abstract class DolibarrPageTestCase extends TestCase
             self::markTestSkipped('cap-rel/dolibarr-integration-sqlite is not installed');
         }
 
-        // Port: reserved window of the project (capdoc:PORTS.md), base + n.
-        // The base is the server of cap-rel/dolibarr-module-tests (REST, OAuth
-        // and page scan classes, one at a time), so this harness takes the
-        // next ones.
-        self::$serverPort = \CapRel\DolibarrModuleTests\Config\ModuleConfig::current()->port(static::portOffset());
+        self::$serverPort = static::serverPort();
         self::$baseUrl = 'http://127.0.0.1:' . self::$serverPort;
         self::$cookieJar = sys_get_temp_dir() . '/smartauth_page_test_cookies_' . self::$serverPort . '.txt';
         @unlink(self::$cookieJar);

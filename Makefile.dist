@@ -16,7 +16,7 @@ STUBS_REPO   ?= /home/groups/devs/code/caprel-stubs
 GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 
 .DEFAULT_GOAL := help
-.PHONY: help test zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews dolinews-client \
+.PHONY: help test zip check-zip deploy-doc screenshots screenshots-auto phpstan annonce annonce-check dolinews dolinews-client \
 	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitest dolitest-howto \
 	doliwiki doliwiki-go doliwiki-check publish publish-check release-tag stubs
 
@@ -84,6 +84,7 @@ help:
 	@echo '  check-zip      -  fail if the built zip carries a development dependency'
 	@echo '  deploy-doc     -  publish user documentation to doc.cap-rel.fr'
 	@echo '  screenshots    -  collect missing screenshots interactively'
+	@echo '  screenshots-auto - take the documentation screenshots on demo data (SHOTS="a b" for some)'
 	@echo ''
 	@echo 'Release:'
 	@echo '  publish-check  -  check what a release needs, the tag included'
@@ -138,6 +139,13 @@ deploy-doc:
 
 screenshots:
 	php $(MARGINALIAMD)/cli/collect-screenshots.php docs/users/
+
+# Rewrites docs/users/screenshots/*.webp from the pages of a local Dolibarr
+# filled with demonstration data (test/e2e/screenshots/serve.php), never from
+# a real instance (capdoc:USERDOC.md#Étape 2 bis). Look at every image before
+# committing it. Playwright and Chromium come from the shared release tools.
+screenshots-auto:
+	RELEASE_TOOLS="$(RELEASE_TOOLS)" SHOTS="$(SHOTS)" node test/e2e/screenshots/capture.mjs
 
 # Never fall back on .phpstan.dist.neon when the local config is missing: without
 # the Dolibarr stubs the analysis returns thousands of false positives, which is
