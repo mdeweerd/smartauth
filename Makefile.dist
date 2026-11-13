@@ -18,7 +18,7 @@ GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 .DEFAULT_GOAL := help
 .PHONY: help test zip check-zip deploy-doc screenshots phpstan annonce annonce-check dolinews dolinews-client \
 	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitest dolitest-howto \
-	publish publish-check release-tag stubs
+	doliwiki doliwiki-go doliwiki-check publish publish-check release-tag stubs
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
 # keeps using this file instead of falling back to the Makefile wrapper.
@@ -50,6 +50,9 @@ VERSION ?= $(shell php -r '$$f = glob("core/modules/mod*.class.php"); preg_match
 # the product sheet and the announcement belong to this repository
 RELEASE_TOOLS ?= /home/groups/devs/code/modules-dolibarr/00-release_tools
 SHEET_DIR     = dolistore
+# CamelCase name of the wiki titles (Module_SmartAuth, Module_SmartAuth_FR): it
+# cannot be derived from MODULE
+WIKI_NAME     ?= SmartAuth
 # Named after the DIRECTORY of the repository: upload-module.mjs derives the
 # module from basename(cwd), so renaming one without the other breaks the pair
 LISTING       = $(RELEASE_TOOLS)/listings/$(notdir $(CURDIR)).json
@@ -93,6 +96,9 @@ help:
 	@echo '  dolitest       -  drop the archive in the dolitest.fr support box'
 	@echo '  dolistore      -  fill the DoliStore sheet without submitting (dry run)'
 	@echo '  dolistore-go   -  submit the archive to the DoliStore for real'
+	@echo '  doliwiki       -  fill the Dolibarr wiki pages without saving (dry run)'
+	@echo '  doliwiki-go    -  publish the Dolibarr wiki pages, after publish and DoliNews'
+	@echo '  doliwiki-check -  check the wiki sources, links and images, writing nothing'
 	@echo ''
 
 # vendor/ is wiped then reinstalled --no-dev, because composer only removes what
@@ -297,6 +303,43 @@ dolistore-check:
 	fi
 	@echo "Archive : $(ZIPFILE)  ($(VERSION))"
 	@echo ''
+
+# Dolibarr wiki pages Module_$(WIKI_NAME) (dolistore/wiki-en.html) and
+# Module_$(WIKI_NAME)_FR (dolistore/wiki-fr.html), unversioned like the store
+# sheets. Every "File:$(WIKI_NAME) <shot>.png" is built from
+# docs/users/screenshots/<shot>.webp. Run at each release, after the doc, the
+# DoliNews announcement and the demo drop, so the release notes link answers
+# (capdoc:DOLISTORE.md#Sources et outil).
+WIKI_ARGS = --name "$(WIKI_NAME)" --module "$(MODULE)" --demo-url "$(DEMO_URL)"
+
+# Fills everything and stops BEFORE saving: sign-in, image upload forms, diff
+# of each page. Screenshots in $(RELEASE_TOOLS)/trace/$(MODULE)/wiki-*.png.
+doliwiki: doliwiki-check
+	@echo '--- Filling the wiki forms (dry run, nothing saved) ---'
+	node $(RELEASE_TOOLS)/upload-wiki.mjs --dry-run $(DOLISTORE_HEADED) $(WIKI_ARGS)
+	@echo ''
+	@echo 'Nothing was saved. Review $(RELEASE_TOOLS)/trace/$(MODULE)/wiki-*.png'
+	@echo 'then run "make doliwiki-go" to publish for real.'
+
+# The only command that writes to the wiki: never a prerequisite of another one.
+doliwiki-go: doliwiki-check
+	@echo '--- Publishing to the Dolibarr wiki ---'
+	node $(RELEASE_TOOLS)/upload-wiki.mjs $(DOLISTORE_HEADED) $(WIKI_ARGS)
+
+# Shared preconditions: both sources, the checks of the script (links,
+# templates, images, Category:CAP-REL, through the public read API) and the
+# wiki account of the person publishing, from the environment only. The wiki
+# refuses bot passwords, so writes go through a visible Chromium (unless
+# HEADLESS=1) where a two-factor code or a captcha can be typed.
+doliwiki-check:
+	@for l in en fr; do \
+		test -f "$(SHEET_DIR)/wiki-$$l.html" || { echo "Missing $(SHEET_DIR)/wiki-$$l.html"; exit 1; }; \
+	done
+	node $(RELEASE_TOOLS)/upload-wiki.mjs --check $(WIKI_ARGS)
+	@if [ -z "$$DOLIWIKI_LOGIN" ] || [ -z "$$DOLIWIKI_PASSWORD" ]; then \
+		echo "Set DOLIWIKI_LOGIN and DOLIWIKI_PASSWORD in the environment first."; \
+		exit 1; \
+	fi
 
 # Everything is checked before anything leaves the machine: the tag must point
 # at what was tested, and an existing tag would make the push a silent no-op.
