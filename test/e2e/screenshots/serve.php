@@ -134,7 +134,7 @@ final class ScreenshotStage extends \SmartAuth\Tests\Http\DolibarrPageTestCase
                 ['POST', '/upload', 201],
                 ['POST', '/sync/push', 200],
                 ['GET', '/sync/pull?object_type=intervention', 200],
-                ['POST', '/refresh', 200],
+                ['GET', '/refresh', 200],
             ],
             'pos' => [
                 ['POST', '/login', 200],
@@ -142,7 +142,7 @@ final class ScreenshotStage extends \SmartAuth\Tests\Http\DolibarrPageTestCase
                 ['GET', '/objects/thirdparty/7', 404],
                 ['POST', '/sync/push', 200],
                 ['GET', '/sync/pull?object_type=product', 200],
-                ['POST', '/refresh', 200],
+                ['GET', '/refresh', 200],
             ],
         ];
 
