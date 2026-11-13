@@ -1687,6 +1687,109 @@ class SyncControllerIntegrationTest extends DolibarrRealTestCase
     }
 
     /**
+     * Pull the tms the client snapshots as base_tms: ISO 8601, as served.
+     *
+     * @param int    $id  Societe rowid
+     * @param string $tms Raw tms forced on the row, in the future so that
+     *                    last_sync_at isolates it from the other rows
+     * @return string
+     */
+    private function pulledTms(int $id, string $tms): string
+    {
+        $pull = $this->controller->pull([
+            'user_id'      => $this->testUser->id,
+            'client_uuid'  => $this->testClientUUID,
+            'object_type'  => 'thirdparty',
+            // SQL format: SQLite compares tms as text, where an ISO value of
+            // the same day sorts after every row of that day.
+            'last_sync_at' => date('Y-m-d H:i:s', strtotime($tms) - 1),
+        ]);
+        $this->assertEquals(200, $pull[1]);
+        foreach ($pull[0]['updated'] as $item) {
+            if ((int) $item['id'] === $id) {
+                return (string) $item['tms'];
+            }
+        }
+        $this->fail('the pull must serve societe ' . $id);
+    }
+
+    /**
+     * The client sends back the tms of the pull, in ISO 8601, while the row
+     * holds the SQL format: an unchanged row is no conflict (smartcommon
+     * issue 14, every local edit came back as a conflict).
+     */
+    public function testUpdateWithThePulledTmsOfAnUnchangedRowIsApplied(): void
+    {
+        global $user;
+        $user = $this->testUser;
+
+        $deviceId = $this->createSyncTestDevice();
+        $this->registerSyncClient($deviceId);
+
+        $societe = $this->createTestSociete(['name' => 'Pulled Tms Co ' . uniqid()]);
+        $this->forceSocieteState($societe->id, 'before@example.test', '2031-03-04 05:06:07');
+        $baseTms = $this->pulledTms((int) $societe->id, '2031-03-04 05:06:07');
+        $this->assertStringContainsString('T', $baseTms, 'the pull serves tms in ISO 8601');
+
+        $push = $this->controller->push([
+            'user_id'     => $this->testUser->id,
+            'client_uuid' => $this->testClientUUID,
+            'object_type' => 'thirdparty',
+            'changes'     => [[
+                'action'   => 'update',
+                'id'       => $societe->id,
+                'base_tms' => $baseTms,
+                'data'     => ['email' => 'after@example.test'],
+            ]],
+        ]);
+
+        $this->assertEquals(200, $push[1]);
+        $this->assertEmpty($push[0]['conflicts'], 'an unchanged row must not be reported as a conflict');
+        $this->assertNotEmpty($push[0]['success'], 'the update must be applied');
+        $reloaded = new \Societe($this->db);
+        $reloaded->fetch($societe->id);
+        $this->assertEquals('after@example.test', $reloaded->email);
+    }
+
+    /**
+     * Same ISO base_tms, but the row changed on the server after the pull:
+     * still a conflict, and server_tms comes back in the format of the pull.
+     */
+    public function testUpdateWithThePulledTmsOfAChangedRowIsAConflict(): void
+    {
+        global $user;
+        $user = $this->testUser;
+
+        $deviceId = $this->createSyncTestDevice();
+        $this->registerSyncClient($deviceId);
+
+        $societe = $this->createTestSociete(['name' => 'Changed Tms Co ' . uniqid()]);
+        $this->forceSocieteState($societe->id, 'before@example.test', '2031-03-04 05:06:07');
+        $baseTms = $this->pulledTms((int) $societe->id, '2031-03-04 05:06:07');
+        $this->forceSocieteState($societe->id, 'server@example.test', '2031-03-04 06:00:00');
+
+        $push = $this->controller->push([
+            'user_id'     => $this->testUser->id,
+            'client_uuid' => $this->testClientUUID,
+            'object_type' => 'thirdparty',
+            'changes'     => [[
+                'action'   => 'update',
+                'id'       => $societe->id,
+                'base_tms' => $baseTms,
+                'data'     => ['email' => 'client@example.test'],
+            ]],
+        ]);
+
+        $this->assertEquals(200, $push[1]);
+        $this->assertCount(1, $push[0]['conflicts'], 'a row changed since the pull is a conflict');
+        $this->assertEmpty($push[0]['success']);
+        $this->assertSame(date('c', strtotime('2031-03-04 06:00:00')), $push[0]['conflicts'][0]['server_tms']);
+        $reloaded = new \Societe($this->db);
+        $reloaded->fetch($societe->id);
+        $this->assertEquals('server@example.test', $reloaded->email, 'the server value is kept');
+    }
+
+    /**
      * Module files updated, module not reactivated yet: the column added by
      * sql/update_020.sql is missing. Conflicts are still recorded (by table),
      * listed with the type of their table, and resolved.
