@@ -53,6 +53,16 @@ class ListPhotoTestMapper extends dmBase
 }
 
 /**
+ * Mapper of a companion object whose extrafields, and therefore whose photo
+ * lists, belong to the parent project: the case of a module class extending
+ * a core object with its own table (Smartinter over Fichinter).
+ */
+class ListPhotoCompanionTestMapper extends ListPhotoTestMapper
+{
+    protected $parentTableElementToUseForExtraFields = 'projet';
+}
+
+/**
  * @covers \SmartAuth\Api\ListPhotoHelper
  * @covers \SmartAuth\Api\FieldConfigHelper::deleteOrphans
  */
@@ -134,6 +144,32 @@ class ListPhotoFieldsRealTest extends DolibarrRealTestCase
         $this->assertSame(['bbbbbb1'], array_column($mapped->apres, 'uid'));
         $this->assertSame('projet', $mapped->avant[0]['element']);
         $this->assertArrayNotHasKey('filepath', $mapped->avant[0], 'filepath is a server-side detail');
+    }
+
+    /**
+     * A companion object has its own table_element, but its photos are
+     * indexed under the parent object that carries the extrafields: the
+     * mapper's parent table element wins over the object's table_element.
+     */
+    public function testMapperReadsThePhotosOfTheParentOfACompanionObject(): void
+    {
+        $project = $this->project(910006);
+        $this->addPhoto($project, 'smartlistphoto_avant', 'dddddd1');
+        $this->addPhoto($project, 'smartlistphoto_avant', 'dddddd2');
+
+        $companion = new class ($this->db) extends \Project {
+            /** @var string */
+            public $element = 'mymodule_companion';
+            /** @var string */
+            public $table_element = 'mymodule_companion';
+        };
+        $companion->id = $project->id;
+        $companion->ref = $project->ref;
+
+        $mapped = (new ListPhotoCompanionTestMapper($this->db))->exportMappedData($companion);
+
+        $this->assertSame(['dddddd1', 'dddddd2'], array_column($mapped->avant, 'uid'));
+        $this->assertSame('projet', $mapped->avant[0]['element']);
     }
 
     /**

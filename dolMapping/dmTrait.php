@@ -1530,7 +1530,13 @@ trait dmTrait
 		// llx_ecm_files.src_object_type holds the table_element (projet,
 		// socpeople...), which is what addFileIntoDatabaseIndex() writes;
 		// the element (project, contact...) differs for several objects.
-		$element = (string) (!empty($object->table_element) ? $object->table_element : ($object->element ?? ''));
+		// A mapper whose extrafields live on a parent object (Smartinter over
+		// fichinter) declares that parent table: the photos are filed under it,
+		// never under the companion table of the exported object.
+		$element = (string) ($this->parentTableElementToUseForExtraFields ?? '');
+		if ($element === '') {
+			$element = (string) (!empty($object->table_element) ? $object->table_element : ($object->element ?? ''));
+		}
 		$objectId = (int) ($object->id ?? 0);
 		$field = substr($doliside, strlen('options_'));
 		$key = $element . '|' . $objectId;
