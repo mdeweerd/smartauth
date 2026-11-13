@@ -116,7 +116,7 @@ print '<div style="font-size: 11px; margin-top: 5px; opacity: 0.9;">';
 $pct_change = $stats['tokens_change_pct'];
 $arrow = '<span class="fa fa-arrow-'.($pct_change >= 0 ? 'up' : 'down').'"></span>';
 $color = $pct_change >= 0 ? '#4ade80' : '#f87171';
-print '<span style="color: '.$color.';">'.$arrow.' '.abs($pct_change).'%</span> vs last 7 days';
+print '<span style="color: '.$color.';">'.$arrow.' '.abs($pct_change).'%</span> '.dol_escape_htmltag($langs->trans("SmartAuthVsPreviousWeek"));
 print '</div>';
 print '</div>';
 print '</div>';
@@ -130,7 +130,7 @@ print '<div class="info-box-content">';
 print '<span class="info-box-text" style="color: rgba(255,255,255,0.8); font-size: 12px; text-transform: uppercase;">'.dol_escape_htmltag($langs->trans("ConnectedUsers")).'</span>';
 print '<span class="info-box-number" style="font-size: 32px; font-weight: bold;">'.number_format($stats['unique_users'], 0, ',', ' ').'</span>';
 print '<div style="font-size: 11px; margin-top: 5px; opacity: 0.9;">';
-print 'Access: '.$stats['access_tokens'].' / Refresh: '.$stats['refresh_tokens'];
+print dol_escape_htmltag($langs->trans("SmartAuthTokenTypeSplit", $stats['access_tokens'], $stats['refresh_tokens']));
 print '</div>';
 print '</div>';
 print '</div>';
@@ -145,7 +145,7 @@ print '<div class="info-box-content">';
 print '<span class="info-box-text" style="color: rgba(255,255,255,0.8); font-size: 12px; text-transform: uppercase;">'.dol_escape_htmltag($langs->trans("RateLimitHits")).'</span>';
 print '<span class="info-box-number" style="font-size: 32px; font-weight: bold;">'.number_format($stats['rate_limit_hits_24h'], 0, ',', ' ').'</span>';
 print '<div style="font-size: 11px; margin-top: 5px; opacity: 0.9;">';
-print 'Last 24h / '.$stats['blocked_ips'].' IPs blocked';
+print dol_escape_htmltag($langs->trans("SmartAuthFailedLoginsSources", $stats['blocked_ips']));
 print '</div>';
 print '</div>';
 print '</div>';
@@ -153,14 +153,25 @@ print '</div>';
 
 // Card 4: Token Refresh Success Rate
 print '<div class="box-flex-item" style="flex: 1;">';
-$refresh_color = $stats['refresh_success_rate'] > 95 ? 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)' : 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)';
+// No rate without the request log (SMARTAUTH_COLLECT_LOGS) or without any
+// refresh: neutral card rather than a 0 % that would read as every refresh
+// failing.
+if ($stats['refresh_success_rate'] === null) {
+	$refresh_color = 'linear-gradient(135deg, #94a3b8 0%, #cbd5e1 100%)';
+} else {
+	$refresh_color = $stats['refresh_success_rate'] > 95 ? 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)' : 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)';
+}
 print '<div class="info-box info-box-sm" style="background: '.$refresh_color.'; color: white; border-radius: 8px;">';
 print '<div class="info-box-icon" style="font-size: 40px; opacity: 0.3; float: right;"><i class="fa fa-sync"></i></div>';
 print '<div class="info-box-content">';
 print '<span class="info-box-text" style="color: rgba(255,255,255,0.8); font-size: 12px; text-transform: uppercase;">'.dol_escape_htmltag($langs->trans("RefreshSuccessRate")).'</span>';
-print '<span class="info-box-number" style="font-size: 32px; font-weight: bold;">'.number_format($stats['refresh_success_rate'], 1).'%</span>';
+print '<span class="info-box-number" style="font-size: 32px; font-weight: bold;">'.($stats['refresh_success_rate'] === null ? '-' : number_format($stats['refresh_success_rate'], 1).'%').'</span>';
 print '<div style="font-size: 11px; margin-top: 5px; opacity: 0.9;">';
-print $stats['refresh_count_24h'].' refreshes in 24h';
+if (!$stats['refresh_logs_collected']) {
+	print dol_escape_htmltag($langs->trans("SmartAuthRefreshRateNeedsLogs"));
+} else {
+	print dol_escape_htmltag($langs->trans("SmartAuthRefreshCount24h", $stats['refresh_count_24h']));
+}
 print '</div>';
 print '</div>';
 print '</div>';
@@ -423,7 +434,9 @@ function getDashboardStats($db, $canSeeInstanceWide = false)
 		'rate_limit_hits_24h' => 0,
 		'blocked_ips' => 0,
 		'refresh_count_24h' => 0,
-		'refresh_success_rate' => 0,
+		// null: nothing to compute it from (log not collected, or no refresh)
+		'refresh_success_rate' => null,
+		'refresh_logs_collected' => false,
 		'tokens_change_pct' => 0
 	];
 
@@ -461,11 +474,16 @@ function getDashboardStats($db, $canSeeInstanceWide = false)
 		$stats['unique_users'] = (int)$obj->count;
 	}
 
-	// Rate limit hits last 24h
-	if ($canSeeInstanceWide && $db->type == 'mysqli') {
+	// Failed logins of the last 24 h. llx_smartauth_ratelimit mixes buckets
+	// whose success column means different things: login_ip keeps failures
+	// only (a successful login forgets its row), while refresh_ip counts every
+	// refresh at success = 0 as a load guard. Counting success = 0 across all
+	// actions reported each normal refresh as a block.
+	if ($canSeeInstanceWide) {
 		$sql = "SELECT COUNT(*) as count, COUNT(DISTINCT identifier) as blocked_ips";
 		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
 		$sql .= " WHERE attempt_time > ".(time() - 86400);
+		$sql .= " AND action = 'login_ip'";
 		$sql .= " AND success = 0";
 
 		$resql = $db->query($sql);
@@ -473,32 +491,38 @@ function getDashboardStats($db, $canSeeInstanceWide = false)
 			$obj = $db->fetch_object($resql);
 			$stats['rate_limit_hits_24h'] = (int)$obj->count;
 			$stats['blocked_ips'] = (int)$obj->blocked_ips;
+		} else {
+			dol_syslog('[SmartAuth] dashboard: failed logins query failed: '.$db->lasterror(), LOG_ERR);
 		}
 	}
 
-	// Refresh stats
-	if ($canSeeInstanceWide && $db->type == 'mysqli') {
+	// Refresh success rate of the last 24 h, from the request log: the rate
+	// limiter does not record the outcome of a refresh, the log does (path
+	// and HTTP status), when SMARTAUTH_COLLECT_LOGS is on.
+	if (getDolGlobalInt('SMARTAUTH_COLLECT_LOGS')) {
 		$sql = "SELECT COUNT(*) as total,";
-		$sql .= " SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as successful";
-		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
-		$sql .= " WHERE action = 'token_refresh'";
-		$sql .= " AND attempt_time > ".(time() - 86400);
+		$sql .= " SUM(CASE WHEN http_status < 400 THEN 1 ELSE 0 END) as successful";
+		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_logs";
+		$sql .= " WHERE (url_requested = '/refresh' OR url_requested LIKE '/refresh?%')";
+		$sql .= " AND tms > '".$db->idate(dol_now() - 86400)."'";
+		$sql .= smartauthDashboardAuthEntitySql();
 
 		$resql = $db->query($sql);
 		if ($resql) {
 			$obj = $db->fetch_object($resql);
 			$stats['refresh_count_24h'] = (int)$obj->total;
-			if ($obj->total > 0) {
-				$stats['refresh_success_rate'] = ($obj->successful / $obj->total) * 100;
-			}
+			$stats['refresh_logs_collected'] = true;
+			$stats['refresh_success_rate'] = $obj->total > 0 ? ($obj->successful / $obj->total) * 100 : null;
+		} else {
+			dol_syslog('[SmartAuth] dashboard: refresh rate query failed: '.$db->lasterror(), LOG_ERR);
 		}
 	}
 
-	// Token change percentage (vs last 7 days)
+	// Tokens created in the last 7 days, compared with the 7 days before
 	$sql = "SELECT COUNT(*) as count";
 	$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_auth";
-	$sql .= " WHERE date_creation > '".$db->idate(dol_now() - (7 * 86400))."'";
-	$sql .= " AND date_creation <= '".$db->idate(dol_now() - (14 * 86400))."'";
+	$sql .= " WHERE date_creation > '".$db->idate(dol_now() - (14 * 86400))."'";
+	$sql .= " AND date_creation <= '".$db->idate(dol_now() - (7 * 86400))."'";
 	$sql .= smartauthDashboardAuthEntitySql();
 
 	$resql = $db->query($sql);
@@ -532,6 +556,8 @@ function getDashboardStats($db, $canSeeInstanceWide = false)
  */
 function getSecurityAlerts($db, $canSeeInstanceWide = false)
 {
+	global $langs;
+
 	$alerts = [];
 
 	// Check for revoked token families (replay attacks)
@@ -547,52 +573,59 @@ function getSecurityAlerts($db, $canSeeInstanceWide = false)
 		if ($obj->count > 0) {
 			$alerts[] = [
 				'type' => 'replay_attack',
-				'title' => 'Replay Attack Detected',
-				'message' => $obj->count.' token families revoked in last 24h due to suspicious activity',
+				'title' => $langs->trans("SmartAuthAlertReplayTitle"),
+				'message' => $langs->trans("SmartAuthAlertReplayMessage", (int) $obj->count),
 				'link' => dol_buildpath('/smartauth/auth_list.php', 1).'?search_status=9'
 			];
 		}
 	}
 
-	// Check for excessive rate limiting
-	if ($canSeeInstanceWide && $db->type == 'mysqli') {
+	// One address failing many logins. login_ip only: refresh_ip counts every
+	// refresh at success = 0, so a fleet of phones behind one NAT read as an
+	// attack. HAVING repeats the aggregate, an alias there fails on PostgreSQL.
+	if ($canSeeInstanceWide) {
 		$sql = "SELECT identifier, COUNT(*) as attempts";
 		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
 		$sql .= " WHERE attempt_time > ".(time() - 3600);
+		$sql .= " AND action = 'login_ip'";
 		$sql .= " AND success = 0";
 		$sql .= " GROUP BY identifier";
-		$sql .= " HAVING attempts > 50";
+		$sql .= " HAVING COUNT(*) > 50";
 		$sql .= " ORDER BY attempts DESC LIMIT 1";
 
 		$resql = $db->query($sql);
-		if ($resql && $db->num_rows($resql) > 0) {
+		if (!$resql) {
+			dol_syslog('[SmartAuth] dashboard: repeated failures query failed: '.$db->lasterror(), LOG_ERR);
+		} elseif ($db->num_rows($resql) > 0) {
 			$obj = $db->fetch_object($resql);
 			$alerts[] = [
 				'type' => 'ddos',
-				'title' => 'Potential DDoS Attack',
-				'message' => 'IP '.$obj->identifier.' made '.$obj->attempts.' failed attempts in last hour',
+				'title' => $langs->trans("SmartAuthAlertFloodTitle"),
+				'message' => $langs->trans("SmartAuthAlertFloodMessage", $obj->identifier, (int) $obj->attempts),
 				'link' => ''
 			];
 		}
 	}
 
 	// Check for multiple failed logins on same account
-	if ($canSeeInstanceWide && $db->type == 'mysqli') {
+	if ($canSeeInstanceWide) {
 		$sql = "SELECT identifier, COUNT(*) as attempts";
 		$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
 		$sql .= " WHERE attempt_time > ".(time() - 3600);
 		$sql .= " AND action = 'login_username'";
 		$sql .= " AND success = 0";
 		$sql .= " GROUP BY identifier";
-		$sql .= " HAVING attempts > 10";
+		$sql .= " HAVING COUNT(*) > 10";
 
 		$resql = $db->query($sql);
-		if ($resql && $db->num_rows($resql) > 0) {
+		if (!$resql) {
+			dol_syslog('[SmartAuth] dashboard: failed logins per account query failed: '.$db->lasterror(), LOG_ERR);
+		} elseif ($db->num_rows($resql) > 0) {
 			$obj = $db->fetch_object($resql);
 			$alerts[] = [
 				'type' => 'brute_force',
-				'title' => 'Brute Force Attempt',
-				'message' => 'Account "'.$obj->identifier.'" has '.$obj->attempts.' failed login attempts',
+				'title' => $langs->trans("SmartAuthAlertBruteForceTitle"),
+				'message' => $langs->trans("SmartAuthAlertBruteForceMessage", $obj->identifier, (int) $obj->attempts),
 				'link' => ''
 			];
 		}
@@ -662,25 +695,26 @@ function getRecentRateLimitBlocks($db, $limit = 5)
 {
 	$blocks = [];
 
-	if ($db->type != 'mysqli') {
-		return $blocks;
-	}
-
-	$sql = "SELECT identifier as ip, action, MAX(attempt_time) as attempt_time";
+	// Failed logins only: the refresh_ip bucket holds every refresh at
+	// success = 0 and would fill the list with normal traffic.
+	$sql = "SELECT identifier as ip, action, MAX(attempt_time) as last_attempt";
 	$sql .= " FROM ".MAIN_DB_PREFIX."smartauth_ratelimit";
 	$sql .= " WHERE success = 0";
+	$sql .= " AND action IN ('login_ip', 'login_username')";
 	$sql .= " AND attempt_time > ".(time() - 3600);
 	$sql .= " GROUP BY identifier, action";
-	$sql .= " ORDER BY attempt_time DESC";
+	$sql .= " ORDER BY last_attempt DESC";
 	$sql .= " LIMIT ".(int)$limit;
 
 	$resql = $db->query($sql);
-	if ($resql) {
+	if (!$resql) {
+		dol_syslog('[SmartAuth] dashboard: recent blocks query failed: '.$db->lasterror(), LOG_ERR);
+	} else {
 		while ($obj = $db->fetch_object($resql)) {
 			$blocks[] = [
 				'ip' => $obj->ip,
 				'action' => $obj->action,
-				'attempt_time' => (int)$obj->attempt_time
+				'attempt_time' => (int)$obj->last_attempt
 			];
 		}
 	}

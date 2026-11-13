@@ -26,8 +26,8 @@ SmartauthDescription = Boîte à outils de connexion réseau des applications mo
 ModuleSmartauthName = Smartauth
 ModuleSmartauthDesc = Boîte à outils de connexion réseau des applications mobiles SmartMaker !
 
-SmartauthSetup = Smartauth setup
-SmartauthSetupPage = Smartauth setup page
+SmartauthSetup=Configuration de SmartAuth
+SmartauthSetupPage=Page de configuration de SmartAuth
 
 SmartauthAbout = About Smartauth
 
@@ -47,7 +47,7 @@ SMARTAUTH_COLLECT_LOGS = Activer la collecte des journaux (logs) webs
 SMARTAUTH_COLLECT_LOGSTooltip = Si vous activez cette option chaque requête sur l'API sera consignée dans la base de données vous pourrez ainsi consulter l'historique des actions réalisées via l'API
 SMARTAUTH_DEBUG = Activer le mode debug
 SMARTAUTH_DEBUGTooltip = Active les logs de débogage SmartAuth dans le fichier de log Dolibarr (dolibarr.log). Utile pour diagnostiquer les problèmes d'authentification, de tokens ou de PWA.
-SmartAuthHereIsYourLastKeys = Vous trouverez ci dessous vos dernières clés d'API. suivez ce lien pour consulter la <a href="%s">liste complète</a>
+SmartAuthHereIsYourLastKeys=Vous trouverez ci-dessous vos dernières clés d'API. Suivez ce lien pour consulter la <a href="%s">liste complète</a>
 SmartAuthAPILogs = Historique des connexions réalisées
 
 SMARTAUTH_CLEAN_LOGS = Nettoyage automatique des journaux (logs)
@@ -58,7 +58,7 @@ AuthElementKey = Clé SmartAuth
 SmartauthGeoIPSetupPage = Configuration du module GeoIP
 SmartAuthDashboard=Tableau de bord SmartAuth
 ConnectedUsers=Utilisateurs connectés
-RateLimitHits=Blocages rate limit
+RateLimitHits=Échecs de connexion
 RefreshSuccessRate=Taux de succès refresh
 SecurityAlertsDetected=Alertes de sécurité détectées
 TopUsers=Utilisateurs principaux
@@ -369,3 +369,29 @@ SmartauthFieldConfigHelp=Réglages des champs affichés par les applications (PW
 SmartauthFieldConfigMaxPhotos=Nombre maximal de photos
 SmartauthFieldConfigNone=Aucun champ à régler : créez un extrafield nommé smartlistphoto_xxx (liste de photos).
 SmartauthFieldConfigMaxPhotosHelp=Entre %s et %s, %s par défaut
+
+# Dashboard, token and log lists
+SmartAuthVsPreviousWeek=par rapport aux 7 jours précédents
+SmartAuthTokenTypeSplit=Accès : %s / Rafraîchissement : %s
+SmartAuthFailedLoginsSources=24 h, %s adresse(s) IP
+SmartAuthRefreshCount24h=%s rafraîchissement(s) en 24 h
+SmartAuthRefreshRateNeedsLogs=Activez la collecte des journaux pour le calculer
+SmartAuthAlertReplayTitle=Rejeu de jeton détecté
+SmartAuthAlertReplayMessage=%s famille(s) de jetons révoquée(s) ces dernières 24 h après une activité suspecte
+SmartAuthAlertFloodTitle=Échecs de connexion en série
+SmartAuthAlertFloodMessage=L'adresse IP %s a échoué %s fois à se connecter ces 60 dernières minutes
+SmartAuthAlertBruteForceTitle=Tentative de force brute
+SmartAuthAlertBruteForceMessage=Le compte "%s" compte %s échecs de connexion ces 60 dernières minutes
+SmartAuthApiLogs=Journaux de l'API SmartAuth
+SmartAuthLogElement=Élément
+SmartAuthLogMethod=Méthode
+SmartAuthLogHttpStatus=Statut HTTP
+SmartAuthLogBytesSent=Octets envoyés
+SmartAuthLogContentType=Type de contenu
+SmartAuthLogUrl=URL demandée
+SmartAuthLogUserAgent=Agent utilisateur
+SmartAuthLogReferer=Référent
+SmartAuthLogDate=Date et heure
+SmartAuthDevice=Appareil
+smartAuthFamilyId=Famille de jetons
+smartAuthTokenType=Type de jeton

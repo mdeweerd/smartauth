@@ -14,8 +14,8 @@ La page d'accueil du module affiche un tableau de bord avec quatre indicateurs c
 
 - **Jetons actifs** -- Nombre total de jetons (access + refresh) actuellement valides, avec la variation sur 7 jours
 - **Utilisateurs connectés** -- Nombre d'utilisateurs distincts ayant au moins un jeton actif
-- **Blocages rate limit** -- Nombre de tentatives bloquées dans les dernières 24 heures et nombre d'adresses IP concernées
-- **Taux de succès refresh** -- Pourcentage de rafraîchissements de jetons réussis dans les dernières 24 heures
+- **Échecs de connexion** -- Nombre de connexions des applications refusées dans les dernières 24 heures (mot de passe erroné ou limite de tentatives atteinte) et nombre d'adresses IP concernées
+- **Taux de succès refresh** -- Pourcentage de rafraîchissements de jetons réussis dans les dernières 24 heures. Il se calcule à partir des journaux : activez leur collecte (option SMARTAUTH_COLLECT_LOGS) pour qu'il s'affiche
 
 ![Tableau de bord SmartAuth avec les quatre indicateurs de sécurité](screenshots/tableau-de-bord.webp)
 
@@ -24,8 +24,8 @@ La page d'accueil du module affiche un tableau de bord avec quatre indicateurs c
 Le tableau de bord affiche automatiquement des alertes lorsqu'il détecte :
 
 - **Attaques replay** -- Des familles de jetons ont été révoquées suite à une réutilisation suspecte d'un refresh token
-- **Tentatives DDoS** -- Une adresse IP a effectué plus de 50 tentatives échouées en une heure
-- **Brute force** -- Un compte utilisateur a subi plus de 10 tentatives de connexion échouées en une heure
+- **Échecs de connexion en série** -- Une adresse IP a échoué plus de 50 fois à se connecter en une heure
+- **Tentative de force brute** -- Un compte utilisateur a subi plus de 10 tentatives de connexion échouées en une heure
 
 ### Utilisateurs principaux
 
@@ -43,7 +43,7 @@ Le tableau de bord propose des accès directs vers :
 
 La partie droite du tableau de bord affiche :
 
-- **Blocages récents** -- Les derniers blocages par rate limiting avec l'adresse IP, l'action et le délai
+- **Blocages récents** -- Les derniers échecs de connexion de la dernière heure, avec l'adresse IP ou le compte, l'action et le délai
 - **Statistiques des familles de jetons** -- Familles actives, familles révoquées, moyenne de rafraîchissements et attaques replay détectées
 
 ## Gestion des jetons
