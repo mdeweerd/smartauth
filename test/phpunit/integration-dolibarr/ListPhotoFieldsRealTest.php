@@ -53,6 +53,16 @@ class ListPhotoTestMapper extends dmBase
 }
 
 /**
+ * Mapper of a companion object whose extrafields, and therefore whose photo
+ * lists, belong to the parent project: the case of a module class extending
+ * a core object with its own table (Smartinter over Fichinter).
+ */
+class ListPhotoCompanionTestMapper extends ListPhotoTestMapper
+{
+    protected $parentTableElementToUseForExtraFields = 'projet';
+}
+
+/**
  * @covers \SmartAuth\Api\ListPhotoHelper
  * @covers \SmartAuth\Api\FieldConfigHelper::deleteOrphans
  */

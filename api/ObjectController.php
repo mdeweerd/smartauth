@@ -132,6 +132,7 @@ class ObjectController
         list($filterWhere, ) = $this->buildSqlFiltersFromCatalog($params, $mapper, $alias);
         $where = $baseWhere . $filterWhere
             . $this->isolationWhereFragment($mapper, $alias, $cfg)
+            . $this->externalScopeSql($cfg, $alias)
             . $this->visibilitySqlFragment($mapper, $alias);
 
         $countSql = "SELECT COUNT(" . $alias . "." . $pk . ") as nb" . $baseFrom . $where;
@@ -243,6 +244,7 @@ class ObjectController
         $sql = "SELECT COUNT(" . $alias . "." . $pk . ") as nb FROM " . MAIN_DB_PREFIX . $cfg['table'] . " as " . $alias;
         $sql .= $baseWhere . $filterWhere
             . $this->isolationWhereFragment($mapper, $alias, $cfg)
+            . $this->externalScopeSql($cfg, $alias)
             . $this->visibilitySqlFragment($mapper, $alias);
 
         $resql = $db->query($sql);
@@ -407,6 +409,10 @@ class ObjectController
         $o = new $classname($db);
         $mapper->applyImportedFields($o, $sanitized);
 
+        if ($this->externalWriteDenies($cfg, $o, true)) {
+            return [['error' => 'Object not found'], 404];
+        }
+
         $res = CrudInvoker::create($o, $user);
         if ($res <= 0) {
             dol_syslog("[SmartAuth] ObjectController::create failed for " . ($cfg['object_type'] ?? '?') . ": " . $o->error, LOG_ERR);
@@ -521,6 +527,11 @@ class ObjectController
         }
 
         $mapper->applyImportedFields($o, $sanitized);
+
+        // The payload may move the object to another company.
+        if ($this->externalWriteDenies($cfg, $o, false)) {
+            return [['error' => 'Object not found'], 404];
+        }
 
         $res = $hasGenericUpdate
             ? CrudInvoker::update($o, $user)

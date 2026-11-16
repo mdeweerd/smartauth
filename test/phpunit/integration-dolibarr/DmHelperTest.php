@@ -835,4 +835,47 @@ class DmHelperTest extends DolibarrRealTestCase
         $this->assertSame('select', $result['type']);
         $this->assertSame([], $result['options']);
     }
+
+    /**
+     * A descriptor may come from imported data (a schema of a catalog), and
+     * its options are published to the client: secret columns and tables
+     * holding secrets are never read.
+     *
+     * @dataProvider sensitiveSellistProvider
+     */
+    public function testSellistResolverRefusesSensitiveDescriptors(string $type): void
+    {
+        $result = $this->helper->propertiesFilter(['type' => $type], 'k', 'fk');
+
+        $this->assertSame('select', $result['type']);
+        $this->assertSame([], $result['options']);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function sensitiveSellistProvider(): array
+    {
+        return [
+            'password hash' => ['sellist:user:pass_crypted:login'],
+            'api key' => ['sellist:user:api_key:login'],
+            'constants' => ['sellist:const:value:name'],
+            'union in filter' => ['sellist:c_country:label:rowid::1=1) UNION SELECT pass_crypted, login FROM llx_user #'],
+            'subquery in filter' => ["sellist:c_country:label:rowid::rowid IN (SELECT rowid FROM llx_user)"],
+            'comment in filter' => ['sellist:c_country:label:rowid::1=1 --'],
+        ];
+    }
+
+    /**
+     * A plain filter keeps working.
+     */
+    public function testSellistResolverKeepsAPlainFilter(): void
+    {
+        $result = $this->helper->propertiesFilter(
+            ['type' => "sellist:c_country:label:rowid::code='FR'"],
+            'fk_country',
+            'fkCountry'
+        );
+
+        $this->assertSame('select', $result['type']);
+        $this->assertCount(1, $result['options']);
+    }
 }

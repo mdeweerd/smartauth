@@ -202,7 +202,8 @@ class SyncController
     {
         $hasEntity = !(array_key_exists('has_entity', $config) && $config['has_entity'] === false);
         if ($hasEntity) {
-            return " AND " . $alias . ".entity IN (" . getEntity($this->syncEntityElement($config)) . ")";
+            return " AND " . $alias . ".entity IN (" . getEntity($this->syncEntityElement($config)) . ")"
+                . $this->externalScopeSql($config, $alias);
         }
 
         $mapper = $this->syncMapperInstance($object_type);
@@ -237,6 +238,11 @@ class SyncController
      */
     private function syncTenantDenies(array $config, $object_type, $id, $entityValue)
     {
+        // An external user only writes the rows of its own company.
+        if ($this->externalScopeDenies($config + ['object_type' => $object_type], (int) $id)) {
+            return true;
+        }
+
         $hasEntity = !(array_key_exists('has_entity', $config) && $config['has_entity'] === false);
 
         if ($hasEntity) {
@@ -2372,6 +2378,10 @@ class SyncController
         $extrafieldsApplied = false;
         $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
 
+        if ($this->externalWriteDenies($config, $object, true)) {
+            return ['success' => false, 'error' => 'Permission denied'];
+        }
+
         $result = $object->create($user);
         if ($result <= 0) {
             return ['success' => false, 'error' => $object->error ?: 'Create failed'];
@@ -2467,8 +2477,20 @@ class SyncController
             return ['success' => false, 'error' => 'Object not found'];
         }
 
-        // Conflict detection: compare tms
-        if ($base_tms && $server_tms != $base_tms) {
+        // Conflict detection: compare tms as instants. The pull hands tms out
+        // in ISO 8601 while the row holds the SQL format, so a string
+        // comparison saw every update as a potential conflict.
+        $serverTs = $this->tmsInstant($server_tms);
+        $baseTs = false;
+        if ($base_tms) {
+            $baseTs = $this->tmsInstant($base_tms);
+            if ($baseTs === false) {
+                $this->db->rollback();
+                dol_syslog('[SmartAuth] SyncController::processUpdate: invalid base_tms for ' . $objectTypeForLog . ' id=' . (int) $id, LOG_WARNING);
+                return ['success' => false, 'error' => 'Invalid base_tms'];
+            }
+        }
+        if ($base_tms && $serverTs !== $baseTs) {
             // Potential conflict - compare data field by field
             $conflict = $this->detectRealConflict($data, $server_obj, $config, $object);
 
@@ -2488,7 +2510,7 @@ class SyncController
                     'conflict' => [
                         'object_id' => $id,
                         'client_tms' => $base_tms,
-                        'server_tms' => $server_tms,
+                        'server_tms' => $serverTs !== false ? date('c', $serverTs) : $server_tms,
                         'field_conflicts' => $conflict,
                     ],
                 ];
@@ -2510,6 +2532,11 @@ class SyncController
             // The row lock taken above must not outlive this change.
             $this->db->rollback();
             throw $e;
+        }
+        // The change may move the object to another company.
+        if ($this->externalWriteDenies($config, $object, false)) {
+            $this->db->rollback();
+            return ['success' => false, 'error' => 'Object not found'];
         }
 
         // Dolibarr update() signatures differ (Societe/Product/Contact take
@@ -2790,7 +2817,7 @@ class SyncController
         // Compared as instants, the pull hands tms out in ISO 8601.
         if (!empty($base_tms)) {
             $serverTms = $this->readRawTms($config, (int) $id);
-            $baseTs = is_string($base_tms) ? strtotime($base_tms) : false;
+            $baseTs = $this->tmsInstant($base_tms);
             if ($baseTs === false) {
                 dol_syslog('[SmartAuth] SyncController::processDelete: invalid base_tms for ' . $objectTypeForLog . ' id=' . (int) $id, LOG_WARNING);
                 return ['success' => false, 'error' => 'Invalid base_tms'];
@@ -2828,6 +2855,23 @@ class SyncController
         }
 
         return ['success' => false, 'error' => $object->error ?: 'Delete failed'];
+    }
+
+    /**
+     * Instant of a tms value, whatever its format: the SQL column
+     * (2026-11-09 15:12:08) or the ISO 8601 string served by the pull
+     * (2026-11-09T15:12:08+01:00), both read in the server timezone used by
+     * formatObjectForSync().
+     *
+     * @param mixed $tms tms value
+     * @return int|false Unix timestamp, false when empty or unreadable
+     */
+    private function tmsInstant($tms)
+    {
+        if (!is_string($tms) || $tms === '') {
+            return false;
+        }
+        return strtotime($tms);
     }
 
     /**
@@ -2924,6 +2968,9 @@ class SyncController
         $this->loadExistingExtrafields($object, $config, 'applyResolvedData');
         $extrafieldsApplied = false;
         $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
+        if ($this->externalWriteDenies($config, $object, false)) {
+            return ['success' => false, 'error' => 'Object not found'];
+        }
 
         // Dolibarr classes have different update() signatures:
         // - Societe, Product, Contact: update($id, $user, ...)

@@ -67,6 +67,166 @@ trait ForeignKeyGuardTrait
     private static $EXTRAFIELD_LIST_MAX_IDS = 100;
 
     /**
+     * Column holding the thirdparty of each core table linked to a company,
+     * checked on every core version supported (18 to 24). Used to bound an
+     * EXTERNAL user (llx_user.fk_soc set: customer portal, subcontractor) to
+     * its own company, the rule Dolibarr applies everywhere else
+     * (restrictedArea(), checkUserAccessToObject(), the native REST API that
+     * forces $socid = $user->socid).
+     *
+     * A registry entry may name its own column with 'thirdparty_column'
+     * (types declared by other modules). A type absent from both carries no
+     * company link (product, category, warehouse...) and stays readable on
+     * the entity rule alone, as in the core.
+     *
+     * @return array<string,string>  table (without prefix) => column
+     */
+    protected function externalThirdpartyColumns()
+    {
+        return [
+            'societe' => 'rowid',
+            'socpeople' => 'fk_soc',
+            'propal' => 'fk_soc',
+            'commande' => 'fk_soc',
+            'facture' => 'fk_soc',
+            'contrat' => 'fk_soc',
+            'fichinter' => 'fk_soc',
+            'expedition' => 'fk_soc',
+            'projet' => 'fk_soc',
+            'actioncomm' => 'fk_soc',
+            'ticket' => 'fk_soc',
+            'user' => 'fk_soc',
+            'adherent' => 'fk_soc',
+            'supplier_proposal' => 'fk_soc',
+            'commande_fournisseur' => 'fk_soc',
+            'facture_fourn' => 'fk_soc',
+            'reception' => 'fk_soc',
+        ];
+    }
+
+    /**
+     * Thirdparty id an external user is bound to, 0 for an internal user.
+     *
+     * @return int
+     */
+    protected function externalUserSocid()
+    {
+        global $user;
+
+        return is_object($user) ? max(0, (int) ($user->socid ?? 0)) : 0;
+    }
+
+    /**
+     * Thirdparty column of a registry type, or '' when the type has none.
+     *
+     * @param  array $cfg
+     * @return string
+     */
+    protected function externalThirdpartyColumn($cfg)
+    {
+        $column = '';
+        if (is_array($cfg) && isset($cfg['thirdparty_column']) && is_string($cfg['thirdparty_column'])) {
+            $column = $cfg['thirdparty_column'];
+        } elseif (is_array($cfg) && isset($cfg['table'])) {
+            $column = $this->externalThirdpartyColumns()[(string) $cfg['table']] ?? '';
+        }
+
+        return preg_match('/^[a-z_][a-z0-9_]*$/', $column) ? $column : '';
+    }
+
+    /**
+     * List/count/pull restriction of an external user to its own company.
+     *
+     * @param  array  $cfg
+     * @param  string $alias
+     * @return string  SQL fragment starting with " AND ", or ''.
+     */
+    protected function externalScopeSql($cfg, $alias)
+    {
+        $socid = $this->externalUserSocid();
+        $column = $this->externalThirdpartyColumn($cfg);
+        if ($socid === 0 || $column === '') {
+            return '';
+        }
+
+        return " AND " . preg_replace('/[^a-z0-9_]/i', '', (string) $alias) . "." . $column . " = " . $socid;
+    }
+
+    /**
+     * Row-level companion of externalScopeSql() for the single-object routes:
+     * the row is read from the database, not from the object, so a stale or
+     * unhydrated property cannot open it.
+     *
+     * @param  array $cfg
+     * @param  int   $id
+     * @return bool  true when access is DENIED.
+     */
+    protected function externalScopeDenies($cfg, $id)
+    {
+        global $db;
+
+        $socid = $this->externalUserSocid();
+        $column = $this->externalThirdpartyColumn($cfg);
+        if ($socid === 0 || $column === '') {
+            return false;
+        }
+
+        $pk = preg_replace('/[^a-z0-9_]/i', '', (string) ($cfg['pk'] ?? 'rowid'));
+        $sql = "SELECT " . $column . " as socid FROM " . MAIN_DB_PREFIX . $cfg['table'] . " WHERE " . $pk . " = " . ((int) $id);
+        $resql = $db->query($sql);
+        if (!$resql) {
+            dol_syslog("[SmartAuth] ObjectFacade: external scope probe SQL error for " . ($cfg['object_type'] ?? '?') . ": " . $db->lasterror(), LOG_ERR);
+            return true;
+        }
+        $row = $db->fetch_object($resql);
+        $db->free($resql);
+        if (!$row || (int) $row->socid !== $socid) {
+            dol_syslog("[SmartAuth] ObjectFacade: external user bound to thirdparty " . $socid . " refused " . ($cfg['object_type'] ?? '?') . " id=" . ((int) $id), LOG_WARNING);
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Write-side check of an external user: the object as it will be stored
+     * (payload applied) must belong to its company. A thirdparty is never
+     * created by an external user, who would not see it afterwards.
+     *
+     * @param  array  $cfg
+     * @param  object $object  Object with the payload applied.
+     * @param  bool   $creating
+     * @return bool   true when the write is DENIED.
+     */
+    protected function externalWriteDenies($cfg, $object, $creating)
+    {
+        $socid = $this->externalUserSocid();
+        $column = $this->externalThirdpartyColumn($cfg);
+        if ($socid === 0 || $column === '') {
+            return false;
+        }
+
+        if ($column === 'rowid') {
+            if ($creating || (int) ($object->id ?? 0) !== $socid) {
+                dol_syslog("[SmartAuth] ObjectFacade: external user bound to thirdparty " . $socid . " refused a write on " . ($cfg['object_type'] ?? '?'), LOG_WARNING);
+                return true;
+            }
+            return false;
+        }
+
+        $target = (int) ($object->socid ?? 0);
+        if ($target <= 0) {
+            $target = (int) ($object->fk_soc ?? 0);
+        }
+        if ($target !== $socid) {
+            dol_syslog("[SmartAuth] ObjectFacade: external user bound to thirdparty " . $socid . " refused a write of " . ($cfg['object_type'] ?? '?') . " for thirdparty " . $target, LOG_WARNING);
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Whether an entity value is one the current request may reach.
      *
      * Single definition of the tenant frontier, shared by inEntityScope() (the
@@ -173,6 +333,13 @@ trait ForeignKeyGuardTrait
     protected function isolationDenies($cfg, $mapper, $id)
     {
         global $db;
+
+        // An external user only reaches the rows of its own company. Checked
+        // here because every single-row route (show, update, delete, lines,
+        // payments, actions, foreign key targets) goes through this probe.
+        if ($this->externalScopeDenies($cfg, $id)) {
+            return true;
+        }
 
         if (!method_exists($mapper, 'isolationWhereSql')) {
             if (array_key_exists('has_entity', $cfg) && $cfg['has_entity'] === false) {
