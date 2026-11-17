@@ -64,7 +64,6 @@ class RegistrationServiceTest extends DolibarrRealTestCase
         $email = 'newuser_' . uniqid() . '@example.com';
         $result = $this->service->startRegistration(
             $email,
-            'SuperLong1Password',
             'Marie',
             'Dupont',
             null,
@@ -80,14 +79,14 @@ class RegistrationServiceTest extends DolibarrRealTestCase
         $this->assertGreaterThan(0, $accountId);
 
         // Portal account: inactive, login = email, site smartauth, fk_soc set,
-        // password verifiable.
+        // no password (chosen on confirmation by the holder of the address).
         $acc = $this->fetchAccountRow($accountId);
         $this->assertNotNull($acc);
         $this->assertSame(0, (int) $acc['status'], 'New account must be inactive (status=0)');
         $this->assertSame($email, strtolower((string) $acc['login']));
         $this->assertSame('smartauth', (string) $acc['site']);
         $this->assertGreaterThan(0, (int) $acc['fk_soc'], 'Account must be linked to its thirdparty');
-        $this->assertTrue(dol_verifyHash('SuperLong1Password', (string) $acc['pass_crypted']), 'Stored password must verify');
+        $this->assertSame('', (string) $acc['pass_crypted'], 'No password before confirmation');
 
         // thirdparty in prospect mode (Dolibarr encodes that as client=2)
         $thirdpartyId = (int) $acc['fk_soc'];
@@ -128,7 +127,6 @@ class RegistrationServiceTest extends DolibarrRealTestCase
         $email = 'failuser_' . uniqid() . '@example.com';
         $result = $service->startRegistration(
             $email,
-            'SuperLong1Password',
             'Bob',
             'Failed',
             null,
@@ -152,7 +150,6 @@ class RegistrationServiceTest extends DolibarrRealTestCase
 
         $result = $this->service->startRegistration(
             $email,
-            'SuperLong1Password',
             'Marie',
             'Dupont',
             null,
@@ -222,7 +219,7 @@ class RegistrationServiceTest extends DolibarrRealTestCase
         $email = 'othersite_' . uniqid() . '@example.com';
         $this->insertPortalAccount($email, 'some_other_website');
 
-        $result = $this->service->startRegistration($email, 'SuperLong1Password', 'Ann', 'Other', null, '203.0.113.8');
+        $result = $this->service->startRegistration($email, 'Ann', 'Other', null, '203.0.113.8');
 
         $this->assertArrayNotHasKey('error', $result, json_encode($result));
     }
@@ -237,7 +234,7 @@ class RegistrationServiceTest extends DolibarrRealTestCase
         $this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "smartauth_registration_claim (entity, email_key, datec)"
             . " VALUES (1, '" . $this->db->escape($email) . "', '" . $this->db->idate(dol_now()) . "')");
 
-        $result = $this->service->startRegistration($email, 'SuperLong1Password', 'Ann', 'Twice', null, '203.0.113.8');
+        $result = $this->service->startRegistration($email, 'Ann', 'Twice', null, '203.0.113.8');
 
         $this->assertSame(RegistrationService::ERR_EMAIL_TAKEN, $result['error'] ?? null);
     }
@@ -246,7 +243,7 @@ class RegistrationServiceTest extends DolibarrRealTestCase
     {
         $email = 'released_' . uniqid() . '@example.com';
 
-        $this->service->startRegistration($email, 'SuperLong1Password', 'Ann', 'Once', null, '203.0.113.8');
+        $this->service->startRegistration($email, 'Ann', 'Once', null, '203.0.113.8');
 
         $this->assertSame(0, $this->getTableCount('smartauth_registration_claim', ['email_key' => $email]));
     }

@@ -16,7 +16,8 @@ SmartAuth (<?= $issuer ?>).
 Vous venez de créer un compte sur <?= $issuer ?>.
 <?php endif; ?>
 
-Pour activer votre compte, cliquez sur le lien suivant (valable 24 heures) :
+Pour activer votre compte et choisir votre mot de passe, cliquez sur le lien suivant
+(valable 24 heures) :
 
 <?= $confirmUrl ?>
 

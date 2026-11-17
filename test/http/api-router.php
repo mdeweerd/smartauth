@@ -102,6 +102,21 @@ final class SmartAuthApiRouter extends RouterBase
             $this->json(['included' => true]);
             return true;
         }
+        if ($path === '/_test/seed-register-token') {
+            $this->seedRegisterToken();
+            return true;
+        }
+        if ($path === '/_test/account-state') {
+            $this->accountState((int) ($_GET['id'] ?? 0));
+            return true;
+        }
+        if ($path === '/register/confirm') {
+            $registrationService = new \SmartAuth\Api\Account\RegistrationService($db, function () {
+                return true;
+            });
+            (new \SmartAuth\Api\Account\RegisterController($db, $registrationService))->handleConfirm();
+            return true;
+        }
         if ($path === '/register') {
             // A no-op email sender: the tests only inspect the rendered HTML and
             // the HTTP status, never a real SMTP delivery
@@ -121,6 +136,64 @@ final class SmartAuthApiRouter extends RouterBase
         http_response_code(404);
         $this->json(['error' => 'Not found', 'path' => $path]);
         return true;
+    }
+
+    /**
+     * Seed an inactive portal account without password, as a self-service
+     * registration leaves it, plus the register token of its confirmation
+     * link. Returns the account id and the plain token.
+     */
+    private function seedRegisterToken(): void
+    {
+        global $db;
+
+        $login = 'confirm_' . bin2hex(random_bytes(4)) . '@example.com';
+        $sql = "INSERT INTO " . MAIN_DB_PREFIX . "societe_account (entity, login, pass_crypted, fk_soc, site, status, fk_user_creat, date_creation)";
+        $sql .= " VALUES (1, '" . $db->escape($login) . "', NULL, 0, 'smartauth', 0, 1, '" . $db->idate(dol_now()) . "')";
+        if (!$db->query($sql)) {
+            http_response_code(500);
+            $this->json(['error' => 'account insert failed: ' . $db->lasterror()]);
+            return;
+        }
+        $accountId = (int) $db->last_insert_id(MAIN_DB_PREFIX . 'societe_account');
+
+        $plain = \SmartAuth\Api\Account\EmailValidationToken::generatePlainToken();
+        $tokens = new \SmartAuth\Api\Account\EmailValidationToken($db);
+        $rowId = $tokens->create(
+            0,
+            \SmartAuth\Api\Account\EmailValidationToken::PURPOSE_REGISTER,
+            \SmartAuth\Api\Account\EmailValidationToken::hashToken($plain),
+            86400,
+            '127.0.0.1',
+            null,
+            1,
+            'account',
+            $accountId,
+            null
+        );
+        if ($rowId <= 0) {
+            http_response_code(500);
+            $this->json(['error' => 'token insert failed']);
+            return;
+        }
+        $this->json(['account_id' => $accountId, 'token' => $plain, 'login' => $login]);
+    }
+
+    /**
+     * Status of a portal account and whether it has a password.
+     */
+    private function accountState(int $accountId): void
+    {
+        global $db;
+
+        $resql = $db->query("SELECT status, pass_crypted FROM " . MAIN_DB_PREFIX . "societe_account WHERE rowid = " . $accountId);
+        $obj = $resql ? $db->fetch_object($resql) : null;
+        if (!$obj) {
+            http_response_code(404);
+            $this->json(['error' => 'account not found']);
+            return;
+        }
+        $this->json(['status' => (int) $obj->status, 'has_password' => (string) $obj->pass_crypted !== '']);
     }
 
     /**

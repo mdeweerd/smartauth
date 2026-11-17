@@ -2,7 +2,8 @@
 /**
  * register.tpl.php
  *
- * Public registration form for SmartAuth.
+ * Public registration form for SmartAuth. No password here: it is chosen
+ * on the page the confirmation email opens (register_password.tpl.php).
  *
  * Expected variables:
  * - $csrfToken: string CSRF token for POST /register
@@ -89,34 +90,6 @@ $h = function ($value) {
                        name="lastname"
                        autocomplete="family-name"
                        value="<?= $h($values['lastname'] ?? '') ?>">
-            </div>
-
-            <div class="form-group">
-                <label for="password">Mot de passe</label>
-                <input type="password"
-                       id="password"
-                       name="password"
-                       required
-                       autocomplete="new-password"
-                       aria-describedby="password-hint"
-                       aria-invalid="<?= isset($errors['password']) ? 'true' : 'false' ?>">
-                <span id="password-hint" class="form-hint">12 caractères minimum, majuscules, minuscules et chiffres.</span>
-                <?php if (isset($errors['password'])): ?>
-                    <span class="field-error" role="alert"><?= $h($errors['password']) ?></span>
-                <?php endif; ?>
-            </div>
-
-            <div class="form-group">
-                <label for="password_confirm">Confirmation du mot de passe</label>
-                <input type="password"
-                       id="password_confirm"
-                       name="password_confirm"
-                       required
-                       autocomplete="new-password"
-                       aria-invalid="<?= isset($errors['password_confirm']) ? 'true' : 'false' ?>">
-                <?php if (isset($errors['password_confirm'])): ?>
-                    <span class="field-error" role="alert"><?= $h($errors['password_confirm']) ?></span>
-                <?php endif; ?>
             </div>
 
             <div class="form-group form-group-checkbox">

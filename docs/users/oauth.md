@@ -85,7 +85,8 @@ SmartAuth fournit un portail web public (`htdocs/custom/smartauth/public/`) dest
 |-----|------|
 | `/` | Page d'accueil de marque avec 3 cartes (Se connecter, Créer un compte, Mon compte) |
 | `/login` | Formulaire de connexion (utilisé par les flux OAuth2 et en accès direct) |
-| `/register` | Formulaire d'inscription (si activé) |
+| `/register` | Formulaire d'inscription (si activé) : adresse e-mail et nom, sans mot de passe |
+| `/register/confirm` | Lien reçu par email : la personne choisit son mot de passe, ce qui active le compte |
 | `/account` | Page de gestion du compte utilisateur (post-connexion) |
 | `/forgot-password` | Formulaire de demande de réinitialisation du mot de passe |
 | `/reset-password` | Formulaire de nouveau mot de passe (lien reçu par email) |

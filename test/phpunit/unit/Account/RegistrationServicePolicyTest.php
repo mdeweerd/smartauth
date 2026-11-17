@@ -66,7 +66,6 @@ class RegistrationServicePolicyTest extends TestCase
 
         $result = $service->startRegistration(
             'not-an-email',
-            'SuperLong1Pass',
             'Marie',
             'Dupont',
             null,
@@ -76,23 +75,26 @@ class RegistrationServicePolicyTest extends TestCase
         $this->assertSame(['error' => RegistrationService::ERR_INVALID_EMAIL], $result);
     }
 
-    public function testStartRegistrationRejectsWeakPassword(): void
+    /**
+     * The password of a portal account is chosen on confirmation: a weak one
+     * is refused there and nothing is consumed or activated.
+     */
+    public function testConfirmRegistrationOfAPortalAccountRejectsAWeakPassword(): void
     {
         $db = new MockDatabase();
+        // findActive() -> an active 'account' register token
+        $db->setQueryResult(true, [[
+            'rowid' => 5, 'token_hash' => 'h', 'fk_user' => 0, 'subject_type' => 'account',
+            'fk_societe_account' => 9, 'fk_adherent' => null, 'purpose' => 'register',
+            'expires_at' => date('Y-m-d H:i:s', time() + 3600), 'used_at' => null,
+            'context' => null, 'entity' => 1,
+        ]]);
         $service = new RegistrationService($db, function () {
             return true;
         });
 
-        $result = $service->startRegistration(
-            'marie@example.com',
-            'too-short',
-            'Marie',
-            'Dupont',
-            null,
-            '127.0.0.1'
-        );
-
-        $this->assertSame(['error' => RegistrationService::ERR_WEAK_PASSWORD], $result);
+        $this->assertSame(['error' => RegistrationService::ERR_WEAK_PASSWORD], $service->confirmRegistration('plain', 'too-short'));
+        $this->assertCount(1, $db->getExecutedQueries(), 'only the token lookup ran: nothing consumed, nothing activated');
     }
 
     public function testStartRegistrationRejectsWhenEmailAlreadyKnown(): void
@@ -108,7 +110,6 @@ class RegistrationServicePolicyTest extends TestCase
 
         $result = $service->startRegistration(
             'marie@example.com',
-            'SuperLong1Pass',
             'Marie',
             'Dupont',
             null,

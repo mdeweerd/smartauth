@@ -42,7 +42,7 @@ $h = function ($v) {
                                 <?php endif; ?>
                             </p>
                             <p style="margin:0 0 24px 0;line-height:1.5;">
-                                Pour activer votre compte, cliquez sur le bouton ci-dessous (lien valable 24 heures).
+                                Pour activer votre compte et choisir votre mot de passe, cliquez sur le bouton ci-dessous (lien valable 24 heures).
                             </p>
                             <p style="margin:0 0 24px 0;text-align:center;">
                                 <a href="<?= $h($confirmUrl) ?>"

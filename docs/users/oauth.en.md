@@ -82,7 +82,8 @@ SmartAuth provides a public web portal (`htdocs/custom/smartauth/public/`) meant
 |-----|------|
 | `/` | Brand homepage with 3 cards (Log in, Create an account, My account) |
 | `/login` | Login form (used by the OAuth2 flows and in direct access) |
-| `/register` | Registration form (if enabled) |
+| `/register` | Registration form (if enabled): email address and name, no password |
+| `/register/confirm` | Link received by email: the person chooses their password, which activates the account |
 | `/account` | User account management page (post-login) |
 | `/forgot-password` | Password reset request form |
 | `/reset-password` | New password form (link received by email) |

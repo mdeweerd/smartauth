@@ -65,7 +65,7 @@ class RegisterHttpTest extends ApiHttpTestCase
         $this->assertHeaderContains('content-type', 'text/html', $response);
         $this->assertBodyContains('Créer un compte', $response);
         $this->assertBodyContains('name="email"', $response);
-        $this->assertBodyContains('name="password"', $response);
+        $this->assertStringNotContainsString('name="password"', $response['body'], 'the password is chosen on confirmation, not here');
         $this->assertBodyContains('name="csrf_token"', $response);
         $this->assertBodyContains('action="/register"', $response);
     }
@@ -101,8 +101,6 @@ class RegisterHttpTest extends ApiHttpTestCase
         // again with the global error message instead of creating an account.
         $response = $this->post('/register', [
             'email' => 'csrftest_' . uniqid() . '@example.com',
-            'password' => 'SuperLong1Password',
-            'password_confirm' => 'SuperLong1Password',
             'firstname' => 'Csrf',
             'lastname' => 'Test',
             'accept_cgu' => '1',
@@ -116,5 +114,73 @@ class RegisterHttpTest extends ApiHttpTestCase
         // Should NOT redirect to /register/sent equivalent (i.e. NOT show
         // the "verify your inbox" success page).
         $this->assertStringNotContainsString('Verifiez votre boite mail', $response['body']);
+    }
+
+    /**
+     * Opening the link of the confirmation mail shows the password form and
+     * changes nothing (a mail scanner opening it activates nothing); the
+     * account is activated with the password posted from that form only.
+     */
+    public function testConfirmationLinkAsksThePasswordThenActivates(): void
+    {
+        $seed = $this->get('/_test/seed-register-token');
+        $this->assertSame(200, $seed['statusCode'], substr($seed['body'], 0, 300));
+        $accountId = (int) $seed['json']['account_id'];
+        $token = (string) $seed['json']['token'];
+
+        $form = $this->get('/register/confirm?token=' . urlencode($token));
+        $this->assertStatusCode(200, $form);
+        $this->assertBodyContains('name="password"', $form);
+        $this->assertBodyContains('action="/register/confirm"', $form);
+        $this->assertSame(['status' => 0, 'has_password' => false], $this->get('/_test/account-state?id=' . $accountId)['json'], 'opening the link activates nothing');
+
+        $this->assertSame(1, preg_match('/name="csrf_token" value="([^"]+)"/', $form['body'], $m), 'CSRF token not found');
+        $cookies = [];
+        foreach ((array) ($form['headers']['set-cookie'] ?? []) as $setCookie) {
+            $cookies[] = strtok($setCookie, ';');
+        }
+        $headers = ['Content-Type' => 'application/x-www-form-urlencoded', 'Cookie' => implode('; ', $cookies)];
+
+        $weak = $this->post('/register/confirm', [
+            'token' => $token,
+            'csrf_token' => html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'),
+            'password' => 'short',
+            'password_confirm' => 'short',
+        ], $headers);
+        $this->assertStatusCode(200, $weak);
+        $this->assertBodyContains('Mot de passe trop faible', $weak);
+        $this->assertSame(0, $this->get('/_test/account-state?id=' . $accountId)['json']['status']);
+
+        $this->assertSame(1, preg_match('/name="csrf_token" value="([^"]+)"/', $weak['body'], $m2));
+        $done = $this->post('/register/confirm', [
+            'token' => $token,
+            'csrf_token' => html_entity_decode($m2[1], ENT_QUOTES, 'UTF-8'),
+            'password' => 'Chosen1Password!',
+            'password_confirm' => 'Chosen1Password!',
+        ], $headers);
+        $this->assertStatusCode(200, $done);
+        $this->assertBodyContains('Compte activé', $done);
+        $this->assertSame(['status' => 1, 'has_password' => true], $this->get('/_test/account-state?id=' . $accountId)['json']);
+    }
+
+    /**
+     * Without the token of the form (a page of another site posting it), the
+     * account is not activated.
+     */
+    public function testConfirmationPostWithoutCsrfTokenActivatesNothing(): void
+    {
+        $seed = $this->get('/_test/seed-register-token');
+        $accountId = (int) $seed['json']['account_id'];
+
+        $response = $this->post('/register/confirm', [
+            'token' => (string) $seed['json']['token'],
+            'csrf_token' => 'forged',
+            'password' => 'Chosen1Password!',
+            'password_confirm' => 'Chosen1Password!',
+        ], ['Content-Type' => 'application/x-www-form-urlencoded']);
+
+        $this->assertStatusCode(200, $response);
+        $this->assertBodyContains('Session expirée', $response);
+        $this->assertSame(['status' => 0, 'has_password' => false], $this->get('/_test/account-state?id=' . $accountId)['json']);
     }
 }

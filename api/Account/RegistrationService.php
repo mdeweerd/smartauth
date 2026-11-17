@@ -95,14 +95,19 @@ class RegistrationService
      *   2. Refuses if the email is already used (caller must NOT differentiate
      *      this from "new email" in HTTP responses to avoid enumeration; this
      *      method returns ERR_EMAIL_TAKEN to the caller for control flow).
-     *   3. Creates a thirdparty (prospect), a contact and an inactive user.
+     *   3. Creates a thirdparty (prospect), a contact and an inactive portal
+     *      account WITHOUT password.
      *   4. Generates a token and sends the validation email.
+     *
+     * The password is chosen when the link of the email is opened
+     * (confirmRegistration()), not here: a password set by whoever submits the
+     * form would let a stranger register someone else's address and own the
+     * account as soon as its holder clicks the link.
      *
      * On any failure after the thirdparty was created, the partial state is
      * rolled back via DB transaction.
      *
      * @param string      $email
-     * @param string      $password   Plain password (not stored; validated for policy and saved hashed via Dolibarr setPassword)
      * @param string|null $firstname
      * @param string|null $lastname
      * @param int|null    $clientPkContext Client OAuth2 row id that initiated the registration (optional, for branding/logging)
@@ -112,7 +117,6 @@ class RegistrationService
      */
     public function startRegistration(
         string $email,
-        string $password,
         ?string $firstname,
         ?string $lastname,
         ?int $clientPkContext,
@@ -126,11 +130,6 @@ class RegistrationService
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             dol_syslog('[SmartAuth] RegistrationService: invalid email format', LOG_INFO);
             return ['error' => self::ERR_INVALID_EMAIL];
-        }
-
-        if (!self::isPasswordStrongEnough($password)) {
-            dol_syslog('[SmartAuth] RegistrationService: password rejected by policy', LOG_INFO);
-            return ['error' => self::ERR_WEAK_PASSWORD];
         }
 
         $this->db->begin();
@@ -162,7 +161,7 @@ class RegistrationService
             return ['error' => self::ERR_CONTACT_FAILED];
         }
 
-        $accountId = $this->createInactivePortalAccount($thirdpartyId, $contactId, $email, $password);
+        $accountId = $this->createInactivePortalAccount($thirdpartyId, $contactId, $email);
         if ($accountId <= 0) {
             $this->db->rollback();
             return ['error' => self::ERR_USER_FAILED];
@@ -214,16 +213,42 @@ class RegistrationService
     }
 
     /**
-     * Confirm a registration by consuming a 'register' token.
-     *
-     * On success: marks the token used, activates the user (statut=1) and
-     * returns the user id along with the optional `continue` URL stored at
-     * registration time. On failure returns a negative error code.
+     * Subject type of an active 'register' token: 'account' (the password is
+     * chosen on confirmation), 'user' (legacy registration, password already
+     * set), or null when the token is unknown, expired or used. Reads only.
      *
      * @param string $plainToken
-     * @return array{user_id?:int, continue?:string|null, error?:int}
+     * @return string|null
      */
-    public function confirmRegistration(string $plainToken): array
+    public function registrationTokenSubject(string $plainToken): ?string
+    {
+        if ($plainToken === '') {
+            return null;
+        }
+        $row = $this->tokens->findActive(
+            EmailValidationToken::hashToken($plainToken),
+            EmailValidationToken::PURPOSE_REGISTER
+        );
+        if ($row === null) {
+            return null;
+        }
+        return (string) ($row['subject_type'] ?? 'user');
+    }
+
+    /**
+     * Confirm a registration by consuming a 'register' token.
+     *
+     * On success: marks the token used, activates the subject and returns its
+     * id along with the optional `continue` URL stored at registration time.
+     * A portal account gets the password chosen here (it has none before);
+     * a legacy 'user' registration already has one and ignores $password.
+     * On failure returns a negative error code.
+     *
+     * @param string      $plainToken
+     * @param string|null $password Password chosen on the confirmation page
+     * @return array{user_id?:int, account_id?:int, continue?:string|null, error?:int}
+     */
+    public function confirmRegistration(string $plainToken, ?string $password = null): array
     {
         if ($plainToken === '') {
             return ['error' => self::ERR_TOKEN_INVALID];
@@ -246,13 +271,20 @@ class RegistrationService
             if ($accountId <= 0) {
                 return ['error' => self::ERR_TOKEN_INVALID];
             }
+            if ($password === null || !self::isPasswordStrongEnough($password)) {
+                dol_syslog('[SmartAuth] RegistrationService: confirmRegistration - password missing or rejected by policy', LOG_INFO);
+                return ['error' => self::ERR_WEAK_PASSWORD];
+            }
 
             $this->db->begin();
             if (!$this->tokens->markUsed((int) $row['rowid'])) {
                 $this->db->rollback();
                 return ['error' => self::ERR_INTERNAL];
             }
-            $sql = "UPDATE " . MAIN_DB_PREFIX . "societe_account SET status = 1 WHERE rowid = " . ((int) $accountId);
+            $sql = "UPDATE " . MAIN_DB_PREFIX . "societe_account SET status = 1,";
+            $sql .= " pass_encoding = 'dolhash',";
+            $sql .= " pass_crypted = '" . $this->db->escape(dol_hash($password)) . "'";
+            $sql .= " WHERE rowid = " . ((int) $accountId);
             if (!$this->db->query($sql)) {
                 dol_syslog('[SmartAuth] RegistrationService: failed to activate account ' . $accountId, LOG_ERR);
                 $this->db->rollback();
@@ -992,20 +1024,19 @@ class RegistrationService
     /**
      * Create an inactive portal account (llx_societe_account) attached to the
      * thirdparty/contact. This is the self-service subject base: login = email,
-     * password hashed with dol_hash (read back by dol_verifyHash at login),
-     * site = 'smartauth', status = 0 until the email is confirmed.
+     * site = 'smartauth', status = 0 and no password until the email is
+     * confirmed (confirmRegistration() stores the dol_hash of the password
+     * chosen there, read back by dol_verifyHash at login).
      *
      * @param int    $thirdpartyId
      * @param int    $contactId
      * @param string $email
-     * @param string $password
      * @return int societe_account rowid, or <= 0 on failure
      */
     private function createInactivePortalAccount(
         int $thirdpartyId,
         int $contactId,
-        string $email,
-        string $password
+        string $email
     ): int {
         global $conf;
 
@@ -1022,17 +1053,18 @@ class RegistrationService
             dol_syslog('[SmartAuth] RegistrationService: portal login already taken: ' . $login, LOG_WARNING);
             return -1;
         }
-        $hash = dol_hash($password);
         $now = $this->db->idate(dol_now());
 
         // Note: llx_societe_account has no fk_socpeople column; the contact link
         // lives on the thirdparty side. The account carries fk_soc only.
         $sql = "INSERT INTO " . MAIN_DB_PREFIX . "societe_account";
+        // No password until the holder of the address chooses one on the
+        // confirmation page: the account cannot sign in before.
         $sql .= " (entity, login, pass_encoding, pass_crypted, fk_soc, site, status, fk_user_creat, date_creation)";
         $sql .= " VALUES (" . (int) $conf->entity . ",";
         $sql .= " '" . $this->db->escape($login) . "',";
-        $sql .= " 'dolhash',";
-        $sql .= " '" . $this->db->escape($hash) . "',";
+        $sql .= " NULL,";
+        $sql .= " NULL,";
         $sql .= " " . ((int) $thirdpartyId) . ",";
         $sql .= " 'smartauth',";
         $sql .= " 0,";

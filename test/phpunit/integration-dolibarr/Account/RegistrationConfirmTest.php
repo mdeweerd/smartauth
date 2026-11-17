@@ -49,7 +49,6 @@ class RegistrationConfirmTest extends DolibarrRealTestCase
         $email = 'tobeactivated_' . uniqid() . '@example.com';
         $start = $this->service->startRegistration(
             $email,
-            'SuperLong1Password',
             'Marie',
             'Dupont',
             null,
@@ -61,6 +60,7 @@ class RegistrationConfirmTest extends DolibarrRealTestCase
         $accountId = (int) $start['account_id'];
         $this->assertSame('account', $start['subject_type']);
         $this->assertSame(0, $this->fetchAccountStatus($accountId), 'Account must be inactive before confirmation');
+        $this->assertSame('', $this->fetchAccountHash($accountId), 'No password before confirmation: whoever filled the form chose none');
 
         // The plain token is not returned by startRegistration (it goes via
         // email). Mint a fresh account-subject token to drive confirmation.
@@ -80,9 +80,18 @@ class RegistrationConfirmTest extends DolibarrRealTestCase
         );
         $this->assertGreaterThan(0, $tokenRowId);
 
-        $confirm = $this->service->confirmRegistration($plain);
+        $this->assertSame('account', $this->service->registrationTokenSubject($plain));
+        $this->assertSame(
+            ['error' => RegistrationService::ERR_WEAK_PASSWORD],
+            $this->service->confirmRegistration($plain),
+            'A portal account cannot be activated without choosing a password'
+        );
+        $this->assertSame(0, $this->fetchAccountStatus($accountId));
+
+        $confirm = $this->service->confirmRegistration($plain, 'Chosen1Password!');
 
         $this->assertArrayNotHasKey('error', $confirm, 'Confirmation should succeed');
+        $this->assertTrue(dol_verifyHash('Chosen1Password!', $this->fetchAccountHash($accountId)), 'The password chosen on confirmation is the one stored');
         $this->assertSame($accountId, (int) $confirm['account_id']);
         $this->assertSame('https://app.example.com/cb?session=abc', $confirm['continue']);
 
@@ -96,7 +105,7 @@ class RegistrationConfirmTest extends DolibarrRealTestCase
         ]), 'Token row must be marked used');
 
         // Replaying the same token must fail (single-use)
-        $replay = $this->service->confirmRegistration($plain);
+        $replay = $this->service->confirmRegistration($plain, 'Chosen1Password!');
         $this->assertSame(['error' => RegistrationService::ERR_TOKEN_INVALID], $replay);
     }
 
@@ -127,10 +136,17 @@ class RegistrationConfirmTest extends DolibarrRealTestCase
         $sql .= " WHERE rowid = " . ((int) $rowId);
         $this->assertNotFalse($this->db->query($sql));
 
-        $result = $this->service->confirmRegistration($plain);
+        $result = $this->service->confirmRegistration($plain, 'Chosen1Password!');
 
         $this->assertSame(['error' => RegistrationService::ERR_TOKEN_INVALID], $result);
         $this->assertSame(0, $this->fetchAccountStatus($accountId), 'Expired confirmation must NOT activate the account');
+    }
+
+    private function fetchAccountHash(int $accountId): string
+    {
+        $resql = $this->db->query("SELECT pass_crypted FROM " . MAIN_DB_PREFIX . "societe_account WHERE rowid = " . ((int) $accountId));
+        $obj = $resql ? $this->db->fetch_object($resql) : null;
+        return $obj ? (string) $obj->pass_crypted : '';
     }
 
     private function fetchAccountStatus(int $accountId): int

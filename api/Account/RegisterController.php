@@ -42,6 +42,7 @@ class RegisterController
     private const SESSION_CSRF = 'smartauth_register_csrf';
     private const SESSION_CSRF_RESEND = 'smartauth_resend_csrf';
     private const SESSION_CSRF_LOOKUP = 'smartauth_lookup_csrf';
+    private const SESSION_CSRF_CONFIRM = 'smartauth_register_confirm_csrf';
     private const RATE_ACTION = 'register';
     private const RATE_ACTION_RESEND = 'register_resend';
     private const RATE_ACTION_LOOKUP = 'lookup_by_email';
@@ -82,7 +83,13 @@ class RegisterController
     }
 
     /**
-     * Handle GET /register/confirm?token=...
+     * Handle /register/confirm.
+     *
+     * GET ?token=...: a portal account chooses its password first (form,
+     * nothing consumed: a mail scanner opening the link changes nothing); a
+     * legacy 'user' registration, which already has a password, is activated
+     * right away. POST (token, password, password_confirm, csrf_token): stores
+     * the password and activates the portal account.
      *
      * @return void
      */
@@ -90,13 +97,56 @@ class RegisterController
     {
         $this->ensureSession();
 
-        $token = isset($_GET['token']) ? trim((string) $_GET['token']) : '';
-        if ($token === '') {
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        $source = $method === 'POST' ? $_POST : $_GET;
+        $token = isset($source['token']) ? trim((string) $source['token']) : '';
+        $subjectType = $token !== '' ? $this->service->registrationTokenSubject($token) : null;
+        if ($subjectType === null) {
+            dol_syslog('[SmartAuth] RegisterController: confirmation with an unknown, expired or used token', LOG_INFO);
             $this->renderInvalidConfirmation();
             return;
         }
 
-        $result = $this->service->confirmRegistration($token);
+        if ($subjectType !== 'account') {
+            $this->finishConfirmation($this->service->confirmRegistration($token));
+            return;
+        }
+
+        if ($method !== 'POST') {
+            $this->renderPasswordForm($token, []);
+            return;
+        }
+
+        $password = isset($_POST['password']) ? (string) $_POST['password'] : '';
+        $passwordConfirm = isset($_POST['password_confirm']) ? (string) $_POST['password_confirm'] : '';
+        $csrf = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
+
+        $errors = [];
+        if (!$this->validCsrfFor(self::SESSION_CSRF_CONFIRM, $csrf)) {
+            $errors['_global'] = 'Session expirée. Veuillez recharger la page et réessayer.';
+        }
+        if (!RegistrationService::isPasswordStrongEnough($password)) {
+            $errors['password'] = 'Mot de passe trop faible (12 caractères minimum, majuscules, minuscules et chiffres).';
+        }
+        if ($password !== $passwordConfirm) {
+            $errors['password_confirm'] = 'Les deux mots de passe ne correspondent pas.';
+        }
+        if (!empty($errors)) {
+            $this->renderPasswordForm($token, $errors);
+            return;
+        }
+        unset($_SESSION[self::SESSION_CSRF_CONFIRM]);
+
+        $this->finishConfirmation($this->service->confirmRegistration($token, $password));
+    }
+
+    /**
+     * Render the outcome of RegistrationService::confirmRegistration().
+     *
+     * @param array $result
+     */
+    private function finishConfirmation(array $result): void
+    {
         if (!empty($result['error'])) {
             dol_syslog('[SmartAuth] RegisterController: confirmRegistration failed code=' . $result['error'], LOG_INFO);
             $this->renderInvalidConfirmation();
@@ -113,6 +163,22 @@ class RegisterController
 
         $this->renderTemplate('register_confirmed', [
             'loginUrl' => $loginUrl,
+            'issuer' => OAuthConfig::getIssuer(),
+        ]);
+    }
+
+    /**
+     * Render the "choose your password" form of a portal account.
+     *
+     * @param string               $token  Plain register token, sent back by the form
+     * @param array<string,string> $errors Field errors keyed by field
+     */
+    private function renderPasswordForm(string $token, array $errors): void
+    {
+        $this->renderTemplate('register_password', [
+            'token' => $token,
+            'csrfToken' => $this->ensureCsrfTokenIn(self::SESSION_CSRF_CONFIRM),
+            'errors' => $errors,
             'issuer' => OAuthConfig::getIssuer(),
         ]);
     }
@@ -313,8 +379,6 @@ class RegisterController
         }
 
         $email = isset($_POST['email']) ? strtolower(trim((string) $_POST['email'])) : '';
-        $password = isset($_POST['password']) ? (string) $_POST['password'] : '';
-        $passwordConfirm = isset($_POST['password_confirm']) ? (string) $_POST['password_confirm'] : '';
         $firstname = isset($_POST['firstname']) ? trim((string) $_POST['firstname']) : '';
         $lastname = isset($_POST['lastname']) ? trim((string) $_POST['lastname']) : '';
         $acceptCgu = !empty($_POST['accept_cgu']);
@@ -327,19 +391,13 @@ class RegisterController
 
         $errors = [];
         if (!$this->validCsrf($csrf)) {
-            $errors['_global'] = 'Session expirée. Veuillez recharger la page et reessayer.';
+            $errors['_global'] = 'Session expirée. Veuillez recharger la page et réessayer.';
         }
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = 'Adresse e-mail invalide.';
         }
-        if (!RegistrationService::isPasswordStrongEnough($password)) {
-            $errors['password'] = 'Mot de passe trop faible (12 caracteres minimum, majuscules, minuscules et chiffres).';
-        }
-        if ($password !== $passwordConfirm) {
-            $errors['password_confirm'] = 'Les deux mots de passe ne correspondent pas.';
-        }
         if (!$acceptCgu) {
-            $errors['accept_cgu'] = 'Vous devez accepter les conditions generales pour creer un compte.';
+            $errors['accept_cgu'] = 'Vous devez accepter les conditions générales pour créer un compte.';
         }
 
         if (!empty($errors)) {
@@ -369,7 +427,6 @@ class RegisterController
 
         $result = $this->service->startRegistration(
             $email,
-            $password,
             $firstname !== '' ? $firstname : null,
             $lastname !== '' ? $lastname : null,
             $clientPk,
