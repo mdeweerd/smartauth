@@ -33,11 +33,18 @@
 namespace SmartAuth\Api\Account;
 
 dol_include_once('/smartauth/api/PasswordResetController.php');
+dol_include_once('/smartauth/api/OAuth2/OAuthConfig.php');
+dol_include_once('/smartauth/api/OAuth2/SecureContext.php');
 
+use SmartAuth\Api\OAuth2\OAuthConfig;
+use SmartAuth\Api\OAuth2\SecureContext;
 use SmartAuth\Api\PasswordResetController;
 
 class PasswordHtmlController
 {
+    /** Session key of the one-shot CSRF token of the /forgot-password form */
+    private const SESSION_CSRF_FORGOT = 'smartauth_forgot_csrf';
+
     /**
      * @var PasswordResetController|null Injected for testing.
      */
@@ -53,6 +60,7 @@ class PasswordHtmlController
      */
     public function handleForgotGet(array $params = []): void
     {
+        $this->ensureSession();
         $this->renderForgot([
             'email' => isset($params['email']) ? (string) $params['email'] : '',
             'sent' => false,
@@ -73,7 +81,25 @@ class PasswordHtmlController
      */
     public function handleForgotPost(array $params = []): void
     {
+        $this->ensureSession();
         $email = isset($params['email']) ? trim((string) $params['email']) : '';
+
+        // A page of another site could submit this form from the browser of
+        // a victim, sending reset mails in their name and from their address
+        // (which also spends the per-address reset quota). Without the token
+        // of the form, answer the same generic page and send nothing.
+        $csrf = isset($params['csrf_token']) ? (string) $params['csrf_token'] : '';
+        $stored = $_SESSION[self::SESSION_CSRF_FORGOT] ?? '';
+        unset($_SESSION[self::SESSION_CSRF_FORGOT]);
+        if ($csrf === '' || !is_string($stored) || $stored === '' || !hash_equals($stored, $csrf)) {
+            dol_syslog('[SmartAuth] PasswordHtmlController: /forgot-password POST without a valid CSRF token, nothing sent', LOG_WARNING);
+            $this->renderForgot([
+                'email' => '',
+                'sent' => true,
+                'error' => null,
+            ]);
+            return;
+        }
 
         // Only surface the inline error for invalid syntax. Everything
         // else (rate limit, SMTP failure, user not found) collapses to
@@ -173,6 +199,11 @@ class PasswordHtmlController
      */
     private function renderForgot(array $vars): void
     {
+        if (empty($vars['sent'])) {
+            // The form is shown again: give it a fresh one-shot token.
+            $_SESSION[self::SESSION_CSRF_FORGOT] = bin2hex(random_bytes(32));
+            $vars['csrfToken'] = $_SESSION[self::SESSION_CSRF_FORGOT];
+        }
         $vars['pageTitle'] = 'Mot de passe oublié';
         $vars['pageClass'] = 'forgot-password-page login-page';
         $this->renderTemplate('password-forgot', $vars);
@@ -206,6 +237,25 @@ class PasswordHtmlController
         }
         extract($vars, EXTR_OVERWRITE);
         include $templatePath;
+    }
+
+    /**
+     * Open the portal session holding the CSRF token, with the cookie
+     * settings of the other portal forms (RegisterController).
+     */
+    private function ensureSession(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_set_cookie_params([
+                'lifetime' => 0,
+                'path' => '/',
+                'domain' => OAuthConfig::getCookieDomain(),
+                'secure' => SecureContext::isSecure(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+            session_start();
+        }
     }
 
     private function resolveBackend(): PasswordResetController

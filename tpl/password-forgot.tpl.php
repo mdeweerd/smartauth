@@ -12,6 +12,7 @@
  * @var string      $email Pre-fill value for the email input (empty after success)
  * @var bool        $sent  True after a successful POST: show the generic confirmation
  * @var string|null $error Error code or null. Currently only 'invalid_email'.
+ * @var string      $csrfToken One-shot token of the form (set when the form is shown)
  */
 
 include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
@@ -42,6 +43,7 @@ include dol_buildpath('/smartauth/tpl/layout.tpl.php', 0);
         </p>
 
         <form method="POST" action="/forgot-password" class="login-form" novalidate data-submit-once>
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div class="form-group">
                 <label for="email">Adresse email</label>
                 <input type="email"

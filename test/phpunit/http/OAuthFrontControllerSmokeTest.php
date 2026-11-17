@@ -257,13 +257,37 @@ class OAuthFrontControllerSmokeTest extends ApiHttpTestCase
      */
     public function testForgotPasswordPostNoFatal(): void
     {
-        $response = $this->post('/forgot-password', ['email' => 'unknown_' . uniqid() . '@example.test']);
+        $form = $this->get('/forgot-password');
+        $this->assertSame(1, preg_match('/name="csrf_token" value="([^"]+)"/', $form['body'], $m), 'Forgot-password form carries no CSRF token');
+        $cookies = [];
+        foreach ((array) ($form['headers']['set-cookie'] ?? []) as $setCookie) {
+            $cookies[] = strtok($setCookie, ';');
+        }
+        $this->assertNotEmpty($cookies, 'GET /forgot-password did not open a session');
+
+        $response = $this->post('/forgot-password', [
+            'email' => 'unknown_' . uniqid() . '@example.test',
+            'csrf_token' => html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'),
+        ], ['Cookie' => implode('; ', $cookies)]);
         $this->assertNoPhpFatal($response, 'POST /forgot-password');
         $this->assertSame(200, $response['statusCode'], 'POST /forgot-password not 200. Body: ' . substr($response['body'], 0, 500));
         $this->assertHeaderContains('content-type', 'text/html', $response);
         // The page must show the generic anti-enumeration confirmation
         // ("si un compte est associe a cette adresse..."), not the form.
         $this->assertStringContainsString('lien de réinitialisation', $response['body'], 'POST /forgot-password did not show the confirmation banner');
+    }
+
+    /**
+     * A POST without the token of the form (a page of another site submitting
+     * it) gets the same generic page, so it learns nothing, and no form.
+     */
+    public function testForgotPasswordPostWithoutCsrfTokenShowsTheGenericPage(): void
+    {
+        $response = $this->post('/forgot-password', ['email' => 'victim_' . uniqid() . '@example.test']);
+        $this->assertNoPhpFatal($response, 'POST /forgot-password without token');
+        $this->assertSame(200, $response['statusCode']);
+        $this->assertStringContainsString('lien de réinitialisation', $response['body']);
+        $this->assertStringNotContainsString('<form', $response['body'], 'the generic page shows no form');
     }
 
     /**
