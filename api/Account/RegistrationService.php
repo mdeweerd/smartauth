@@ -31,6 +31,7 @@ namespace SmartAuth\Api\Account;
 
 use SmartAuth\Api\OAuth2\OAuthConfig;
 use SmartAuth\Api\OAuth2\SubjectAuthenticator;
+use SmartAuth\Api\RateLimiter;
 
 // isStrongPassword() delegates to PasswordPolicy::validate(); production has no
 // composer autoload, so wire the class explicitly to avoid a "Class
@@ -38,6 +39,7 @@ use SmartAuth\Api\OAuth2\SubjectAuthenticator;
 dol_include_once('/smartauth/api/Account/PlainTextMail.php');
 dol_include_once('/smartauth/api/OAuth2/SubjectAuthenticator.php');
 dol_include_once('/smartauth/api/PasswordPolicy.php');
+dol_include_once('/smartauth/api/RateLimiter.php');
 dol_include_once('/smartauth/class/smartauthoauthtoken.class.php');
 
 class RegistrationService
@@ -54,6 +56,11 @@ class RegistrationService
     public const ERR_TOKEN_INVALID = -10;
     public const ERR_USER_NOT_FOUND = -11;
     public const ERR_ACCOUNT_NOT_DELETABLE = -12;
+
+    /** Rate limiter buckets of the lookup mail, keyed by recipient address */
+    private const RATE_ACTION_LOOKUP_MAIL = 'register_lookup_mail';
+    private const RATE_ACTION_LOOKUP_MAIL_DAY = 'register_lookup_mail_day';
+    private const LOOKUP_MAILS_PER_DAY = 5;
 
     /**
      * @var \DoliDB
@@ -420,6 +427,10 @@ class RegistrationService
         }
         $userId = (int) $userRow['rowid'];
 
+        if (!$this->lookupMailAllowedFor($email)) {
+            return true;
+        }
+
         // Generate an email_change token so the recipient can opt to add
         // this address as an alternative for a service. The choice of which
         // service is made on the form opened by the link.
@@ -449,6 +460,33 @@ class RegistrationService
         );
 
         dol_syslog('[SmartAuth] RegistrationService: lookupByEmail issued for user_id=' . $userId, LOG_INFO);
+        return true;
+    }
+
+    /**
+     * Per-recipient throttle of the lookup mail. The route itself is only
+     * limited per source address, so without it a sender rotating addresses
+     * could flood one mailbox (and the validation table). One mail per resend
+     * cooldown and LOOKUP_MAILS_PER_DAY per day; a refusal is not counted, so
+     * the flood does not extend its own window. Silent: the caller answers
+     * the same page whatever happens.
+     *
+     * @param string $email Normalized (trimmed, lowercased) address
+     * @return bool
+     */
+    private function lookupMailAllowedFor(string $email): bool
+    {
+        $limiter = new RateLimiter($this->db);
+        $cooldown = $limiter->enforceLimit($email, self::RATE_ACTION_LOOKUP_MAIL, 1, max(1, OAuthConfig::getRegisterResendCooldown()), false);
+        if (empty($cooldown['allowed'])) {
+            dol_syslog('[SmartAuth] RegistrationService: lookup mail skipped, cooldown active for this address', LOG_NOTICE);
+            return false;
+        }
+        $daily = $limiter->enforceLimit($email, self::RATE_ACTION_LOOKUP_MAIL_DAY, self::LOOKUP_MAILS_PER_DAY, 86400, false);
+        if (empty($daily['allowed'])) {
+            dol_syslog('[SmartAuth] RegistrationService: lookup mail skipped, daily cap reached for this address', LOG_NOTICE);
+            return false;
+        }
         return true;
     }
 

@@ -28,6 +28,9 @@ class RegistrationServiceFlowTest extends TestCase
         $conf->global->SMARTAUTH_OAUTH_ISSUER = 'https://auth.example.com';
         $conf->global->SMARTAUTH_REGISTER_TOKEN_TTL = 86400;
         $conf->global->SMARTAUTH_REGISTER_RESEND_COOLDOWN = 300;
+        // The rate limiter purge already ran: its queries would otherwise
+        // consume the results queued for the per-recipient lookup buckets.
+        $conf->cache = ['smartmakers' => [\SmartAuth\Api\RateLimiter::CLEANUP_CACHE_KEY => time()]];
         $GLOBALS['conf'] = $conf;
     }
 
@@ -190,6 +193,12 @@ class RegistrationServiceFlowTest extends TestCase
             'firstname' => 'Marie',
             'lastname' => 'Dupont',
         ]]);
+        // Per-recipient throttle: cooldown bucket (INSERT, COUNT), then the
+        // daily bucket (INSERT, COUNT), both under their cap.
+        $db->setQueryResult(true);
+        $db->setQueryResult(true, [['cnt' => 1, 'last_attempt' => time()]]);
+        $db->setQueryResult(true);
+        $db->setQueryResult(true, [['cnt' => 1, 'last_attempt' => time()]]);
         // EmailValidationToken::create -> success
         $db->setQueryResult(true)->setLastInsertId(456);
 
@@ -205,5 +214,56 @@ class RegistrationServiceFlowTest extends TestCase
         $this->assertStringContainsString('marie', strtolower((string) ($captured['text'] ?? '')));
         // The "add as alternative" link must be present (token was created)
         $this->assertStringContainsString('/email-alternative/confirm', (string) ($captured['html'] ?? ''));
+    }
+
+    public function testLookupByEmailSendsNothingWhileTheRecipientCooldownRuns(): void
+    {
+        $db = new MockDatabase();
+        // fetchActiveUserByEmail -> match
+        $db->setQueryResult(true, [[
+            'rowid' => 7,
+            'login' => 'marie',
+            'firstname' => 'Marie',
+            'lastname' => 'Dupont',
+        ]]);
+        // Cooldown bucket: a mail already went to this address in the window.
+        $db->setQueryResult(true);
+        $db->setQueryResult(true, [['cnt' => 2, 'last_attempt' => time()]]);
+
+        $sent = false;
+        $service = new RegistrationService($db, function () use (&$sent) {
+            $sent = true;
+            return true;
+        });
+
+        $this->assertTrue($service->lookupByEmail('marie@example.com', '127.0.0.1'));
+        $this->assertFalse($sent, 'A second lookup inside the cooldown must not mail the same address');
+        foreach ($db->getExecutedQueries() as $sql) {
+            $this->assertStringNotContainsString('smartauth_email_validation', $sql, 'No validation token may be created while throttled');
+        }
+    }
+
+    public function testLookupByEmailSendsNothingOnceTheDailyCapIsReached(): void
+    {
+        $db = new MockDatabase();
+        $db->setQueryResult(true, [[
+            'rowid' => 7,
+            'login' => 'marie',
+            'firstname' => 'Marie',
+            'lastname' => 'Dupont',
+        ]]);
+        $db->setQueryResult(true);
+        $db->setQueryResult(true, [['cnt' => 1, 'last_attempt' => time()]]);
+        $db->setQueryResult(true);
+        $db->setQueryResult(true, [['cnt' => 6, 'last_attempt' => time()]]);
+
+        $sent = false;
+        $service = new RegistrationService($db, function () use (&$sent) {
+            $sent = true;
+            return true;
+        });
+
+        $this->assertTrue($service->lookupByEmail('marie@example.com', '127.0.0.1'));
+        $this->assertFalse($sent, 'The daily cap per address must stop the mail');
     }
 }
