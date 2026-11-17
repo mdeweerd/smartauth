@@ -920,8 +920,16 @@ class AuthController
 		if ($current_uuid == $new_uuid) {
 			if ($new_name != "") {
 				$device = new SmartAuthDevices($db);
-				if ($device->fetch(null, null, $new_uuid) > 0) {
-					$user = $payload['user'];
+				$user = $payload['user'];
+				if ($device->fetch(null, null, $new_uuid) > 0 && (int) $device->fk_user_creat !== (int) $user->id) {
+					// A browser shared by two users carries one uuid: the row
+					// belongs to whoever logged in first there, and its label
+					// is theirs. The other user must not rename it; the naming
+					// popup of the PWA still gets a 200 and closes.
+					dol_syslog("[SmartAuth] AuthController::device rename ignored, device " . ((int) $device->id) . " belongs to another user (caller " . ((int) $user->id) . ")", LOG_WARNING);
+					return [['message' => 'device belongs to another user, name unchanged'], 200];
+				}
+				if ($device->id > 0) {
 					$device->label = $new_name;
 					$result = $device->update($user);
 					$message = "update device name : success";
@@ -973,6 +981,14 @@ class AuthController
 			SmartAuthLogger::debug("smartauth::AuthController : device user choice an existing device current_uuid=$current_uuid and new_uuid=$new_uuid");
 			//user choosed an other key ... need to delete current key and make a new one
 			$user = $payload['user'];
+
+			// The picker only offers the caller's own devices: an existing
+			// uuid owned by someone else would issue tokens on their device.
+			$chosen = new SmartAuthDevices($db);
+			if ($new_uuid !== '' && $chosen->fetch(null, null, $new_uuid) > 0 && (int) $chosen->fk_user_creat !== (int) $user->id) {
+				dol_syslog("[SmartAuth] AuthController::device switch refused, device " . ((int) $chosen->id) . " belongs to another user (caller " . ((int) $user->id) . ")", LOG_WARNING);
+				return [['error' => 'device_not_owned'], 403];
+			}
 
 			//revoke temporary tokens - sorry for them
 			self::_revokeTokenFamily($decoded->family_id, 'choice an other existing device');
