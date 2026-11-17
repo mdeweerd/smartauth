@@ -279,6 +279,33 @@ class AccountServiceIntegrationTest extends DolibarrRealTestCase
         $this->assertFalse($this->registrationService->emailAlreadyKnown($email), 'The e-mail must be free for a new registration');
     }
 
+    /**
+     * A portal account (llx_societe_account) of the same prospect kept its
+     * login (the e-mail) and password: it could still sign in and kept the
+     * address known. It is disabled and anonymised, an account of another
+     * website (a payment provider customer) is left alone.
+     */
+    public function testDeleteSelfServiceAccountDisablesThePortalAccountsOfTheProspect(): void
+    {
+        $email = 'portal_' . uniqid() . '@example.com';
+        $userId = $this->createSelfServiceUser($email);
+        $thirdpartyId = (int) $this->fetchUserRow($userId)['fk_soc'];
+        $now = "'" . $this->db->idate(dol_now()) . "'";
+        $this->assertNotFalse($this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "societe_account (entity, login, pass_crypted, fk_soc, site, status, fk_user_creat, date_creation)"
+            . " VALUES (1, '" . $this->db->escape($email) . "', '" . $this->db->escape(dol_hash('PortalPass123')) . "', " . $thirdpartyId . ", 'smartauth', 1, 1, " . $now . ")"), $this->db->lasterror());
+        $portalId = (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'societe_account');
+        $this->assertNotFalse($this->db->query("INSERT INTO " . MAIN_DB_PREFIX . "societe_account (entity, login, fk_soc, site, key_account, status, fk_user_creat, date_creation)"
+            . " VALUES (1, '" . $this->db->escape($email) . "', " . $thirdpartyId . ", 'stripe', 'cus_test', 1, 1, " . $now . ")"), $this->db->lasterror());
+        $stripeId = (int) $this->db->last_insert_id(MAIN_DB_PREFIX . 'societe_account');
+
+        $this->assertSame($userId, $this->registrationService->deleteSelfServiceAccount($userId));
+
+        $this->assertSame(0, $this->getTableCount('societe_account', ['rowid' => $portalId, 'status' => 1]), 'the portal account is disabled');
+        $this->assertSame(0, $this->getTableCount('societe_account', ['rowid' => $portalId, 'login' => $email]), 'the portal account no longer carries the e-mail');
+        $this->assertSame(1, $this->getTableCount('societe_account', ['rowid' => $stripeId, 'status' => 1, 'key_account' => 'cus_test']), 'an account of another website is untouched');
+        $this->assertFalse($this->registrationService->emailAlreadyKnown($email), 'the e-mail is free for a new registration');
+    }
+
     public function testDeleteSelfServiceAccountRefusedWhenThirdpartyIsCustomer(): void
     {
         $email = 'customer_' . uniqid() . '@example.com';

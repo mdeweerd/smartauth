@@ -579,9 +579,9 @@ class AccountController
         $result = $this->registrationService->deleteSelfServiceAccount($userId);
         if ($result < 0) {
             if ($result === RegistrationService::ERR_ACCOUNT_NOT_DELETABLE) {
-                $this->setFlash('error', 'Votre compte est lie a un client actif. Contactez le support pour la suppression.');
+                $this->setFlash('error', 'Votre compte est lié à un client actif. Contactez le support pour la suppression.');
             } else {
-                $this->setFlash('error', 'Suppression impossible. Reessayez plus tard.');
+                $this->setFlash('error', 'Suppression impossible. Réessayez plus tard.');
             }
             $this->redirectToSelf();
             return;

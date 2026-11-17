@@ -740,6 +740,47 @@ class RegistrationService
             return self::ERR_INTERNAL;
         }
 
+        // The portal accounts (llx_societe_account) of the same prospect carry
+        // the e-mail as login: left as they were, they stayed usable and kept
+        // the address known. Revoke their OAuth2 tokens (subject 'account',
+        // fk_user = 0), then disable and anonymise them. Only the sites
+        // SmartAuth signs in on: an account of another website (a payment
+        // provider customer for instance) is not this identity.
+        $sites = array();
+        foreach (array_unique(array_merge(array('smartauth'), (new SubjectAuthenticator($this->db))->authSites())) as $site) {
+            $sites[] = "'" . $this->db->escape($site) . "'";
+        }
+        $sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . "societe_account";
+        $sql .= " WHERE fk_soc = " . $thirdpartyId;
+        $sql .= " AND site IN (" . implode(',', $sites) . ")";
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            dol_syslog('[SmartAuth] RegistrationService: failed to list portal accounts of thirdparty ' . $thirdpartyId . ': ' . $this->db->lasterror(), LOG_ERR);
+            $this->db->rollback();
+            return self::ERR_INTERNAL;
+        }
+        $accountIds = array();
+        while ($obj = $this->db->fetch_object($resql)) {
+            $accountIds[] = (int) $obj->rowid;
+        }
+        foreach ($accountIds as $accountId) {
+            if (\SmartAuthOAuthToken::revokeAllForSubject($this->db, 'account', $accountId, 'account_deleted') < 0) {
+                dol_syslog('[SmartAuth] RegistrationService: failed to revoke tokens of portal account ' . $accountId, LOG_ERR);
+                $this->db->rollback();
+                return self::ERR_INTERNAL;
+            }
+            $sql = "UPDATE " . MAIN_DB_PREFIX . "societe_account SET";
+            $sql .= " status = 0,";
+            $sql .= " login = '" . $this->db->escape($anonLogin . '-' . $accountId) . "',";
+            $sql .= " pass_crypted = NULL";
+            $sql .= " WHERE rowid = " . $accountId;
+            if (!$this->db->query($sql)) {
+                dol_syslog('[SmartAuth] RegistrationService: failed to anonymise portal account ' . $accountId . ': ' . $this->db->lasterror(), LOG_ERR);
+                $this->db->rollback();
+                return self::ERR_INTERNAL;
+            }
+        }
+
         $user->statut = 0;
         $user->login = $anonLogin;
         $user->email = $anonEmail;
