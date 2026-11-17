@@ -25,6 +25,7 @@
 namespace SmartAuth\Api;
 
 dol_include_once('/smartauth/api/ContentDisposition.php');
+dol_include_once('/smartauth/api/SmartFileRef.php');
 require_once DOL_DOCUMENT_ROOT . '/ecm/class/ecmfiles.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 
@@ -158,10 +159,17 @@ class SmartFileController
             return ['error' => 'Authentication required', 'status' => 401];
         }
 
-        // Fetch ECM file by share hash
+        // Fetch the ECM file: by its private SmartFileRef (what the API hands
+        // out), else by the share hash of the row (a link published on
+        // purpose in Dolibarr, or a value cached before the reference).
         /** @var \DoliDB $db */
         $ecmfile = new EcmFiles($db);
-        $result = $ecmfile->fetch(0, '', '', '', $hash);
+        if (SmartFileRef::looksLikeRef($hash)) {
+            $ecmId = SmartFileRef::parse($hash, (int) ($payload['entity'] ?? $conf->entity));
+            $result = $ecmId !== null ? $ecmfile->fetch($ecmId) : 0;
+        } else {
+            $result = $ecmfile->fetch(0, '', '', '', $hash);
+        }
 
         if ($result <= 0) {
             dol_syslog("[SmartAuth] SmartFileController - File not found for hash: $hash", LOG_WARNING);

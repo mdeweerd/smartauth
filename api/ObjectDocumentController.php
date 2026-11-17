@@ -28,6 +28,7 @@
 namespace SmartAuth\Api;
 
 dol_include_once('/smartauth/api/ContentDisposition.php');
+dol_include_once('/smartauth/api/SmartFileRef.php');
 require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 require_once DOL_DOCUMENT_ROOT . '/ecm/class/ecmfiles.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/security.lib.php';
@@ -133,6 +134,7 @@ class ObjectDocumentController
      * @apiSuccess {Number} documents.size File size in bytes
      * @apiSuccess {String} documents.updated_at Last modification date (ISO)
      * @apiSuccess {String} documents.type image|pdf|other
+     * @apiSuccess {String} documents.share Private reference for download (use with ?q= or file/{hash}); never the public share link of Dolibarr
      *
      * @apiSuccessExample {json} Success-Response:
      * HTTP/1.1 200 OK
@@ -265,7 +267,7 @@ class ObjectDocumentController
      * @apiParam {String} type Object type (product, thirdparty, project, intervention, category)
      * @apiParam {Number} id Object ID (rowid)
      * @apiParam {String} [path] Relative path to the document (URL segment, legacy mode)
-     * @apiQuery {String} [q] Share hash from ecm_files (recommended mode)
+     * @apiQuery {String} [q] Private document reference returned by the listing (documents.share); a share hash of ecm_files is still accepted
      *
      * @apiSuccess {String} filename File name
      * @apiSuccess {String} content-type MIME type
@@ -792,33 +794,16 @@ class ObjectDocumentController
     }
 
     /**
-     * Give an ecm_files row a new share hash.
-     *
-     * @param int $ecmId ecm_files rowid
-     * @return string The saved hash, '' when it could not be saved
-     */
-    private function saveShareHash($ecmId)
-    {
-        global $db;
-
-        $share = getRandomPassword(true);
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "ecm_files";
-        $sql .= " SET share = '" . $db->escape($share) . "'";
-        $sql .= " WHERE rowid = " . (int) $ecmId;
-        if (!$db->query($sql)) {
-            dol_syslog("[SmartAuth] ObjectDocumentController::saveShareHash - Failed to save share hash for ecm_files id=" . (int) $ecmId . ": " . $db->lasterror(), LOG_ERR);
-            return '';
-        }
-        return $share;
-    }
-
-    /**
      * Find or create an ecm_files entry for a document file.
      *
      * If the file already has an ecm_files record, returns its data.
-     * Otherwise creates a new record with a share hash for download, as
-     * core completeFileArrayWithDatabaseInfo() indexes the files it lists:
-     * the share hash is what the download endpoint resolves.
+     * Otherwise creates a new record, as core
+     * completeFileArrayWithDatabaseInfo() indexes the files it lists.
+     *
+     * The 'share' returned is the private SmartFileRef of the row, what the
+     * download endpoints resolve. The `share` column of ecm_files is never
+     * written: it is Dolibarr's public link (document.php?hashp= serves the
+     * file without login), filling it published every listed document.
      *
      * @param array $file File info from dol_dir_list
      * @param string $relativePath Path relative to object document directory
@@ -840,13 +825,11 @@ class ObjectDocumentController
 
         // Check if already loaded from object-based query
         if (isset($ecmIndexed[$ecmKey])) {
-            $entry = $ecmIndexed[$ecmKey];
-            // Ensure share hash exists
-            if (empty($entry['share'])) {
-                $entry['share'] = $this->saveShareHash((int) $entry['ecm_id']);
-                $ecmIndexed[$ecmKey]['share'] = $entry['share'];
-            }
-            return $entry;
+            $ecmId = (int) $ecmIndexed[$ecmKey]['ecm_id'];
+            return [
+                'ecm_id' => $ecmId,
+                'share' => SmartFileRef::forEcmId($ecmId, (int) $conf->entity),
+            ];
         }
 
         // Try to find by filepath/filename (may exist without src_object link)
@@ -864,13 +847,9 @@ class ObjectDocumentController
                     dol_syslog("[SmartAuth] ObjectDocumentController::ensureEcmEntry - Failed to link ecm_files id=" . (int) $ecmFile->id . " to its object: " . $db->lasterror(), LOG_ERR);
                 }
             }
-            // Ensure share hash exists
-            if (empty($ecmFile->share)) {
-                $ecmFile->share = $this->saveShareHash((int) $ecmFile->id);
-            }
             $entry = [
                 'ecm_id' => (int) $ecmFile->id,
-                'share' => $ecmFile->share,
+                'share' => SmartFileRef::forEcmId((int) $ecmFile->id, (int) $conf->entity),
             ];
             $ecmIndexed[$ecmKey] = $entry;
             return $entry;
@@ -885,7 +864,6 @@ class ObjectDocumentController
         $ecmFile->src_object_type = $object->table_element;
         $ecmFile->src_object_id = (int) $object->id;
         $ecmFile->gen_or_uploaded = 'uploaded';
-        $ecmFile->share = getRandomPassword(true);
         $ecmFile->date_c = dol_now();
 
         // label = md5 hash of file content
@@ -899,7 +877,7 @@ class ObjectDocumentController
             dol_syslog("[SmartAuth] ObjectDocumentController::ensureEcmEntry - Created ecm_files entry id=" . $createResult . " for " . $ecmKey);
             $entry = [
                 'ecm_id' => (int) $createResult,
-                'share' => $ecmFile->share,
+                'share' => SmartFileRef::forEcmId((int) $createResult, (int) $conf->entity),
             ];
         } else {
             dol_syslog("[SmartAuth] ObjectDocumentController::ensureEcmEntry - Failed to create ecm_files for " . $ecmKey . ": " . implode(', ', $ecmFile->errors), LOG_WARNING);
@@ -924,7 +902,11 @@ class ObjectDocumentController
      * Without these checks, knowing the 32-character share hash would be
      * enough to download any document in any tenant.
      *
-     * @param string $shareHash The share hash from ecm_files
+     * Accepts the private SmartFileRef handed out by the API, and still the
+     * `share` hash of the row (a link a Dolibarr user published on purpose,
+     * or a value cached by a client before the reference existed).
+     *
+     * @param string $shareHash SmartFileRef or share hash from ecm_files
      * @param \User $user Authenticated user (for permission checks)
      * @param int $entity Caller's entity id
      * @return array|null ['filepath' => string, 'filename' => string, 'ecm_id' => int] or null
@@ -936,7 +918,12 @@ class ObjectDocumentController
         $entity = (int) $entity;
 
         $ecmFile = new \EcmFiles($db);
-        $result = $ecmFile->fetch(0, '', '', '', $shareHash);
+        if (SmartFileRef::looksLikeRef((string) $shareHash)) {
+            $ecmId = SmartFileRef::parse((string) $shareHash, $entity);
+            $result = $ecmId !== null ? $ecmFile->fetch($ecmId) : 0;
+        } else {
+            $result = $ecmFile->fetch(0, '', '', '', $shareHash);
+        }
 
         if ($result <= 0 || empty($ecmFile->filepath) || empty($ecmFile->filename)) {
             return null;
@@ -985,20 +972,38 @@ class ObjectDocumentController
 
         $entity = (int) $entity;
 
+        // SmartFileRef values resolve by row id, other values by the
+        // `share` column (see resolveShareHash()).
         $placeholders = [];
+        $refOfId = [];
         foreach ($shares as $s) {
             $s = trim((string) $s);
-            if (!empty($s)) {
-                $placeholders[] = "'" . $db->escape($s) . "'";
+            if ($s === '') {
+                continue;
             }
+            if (SmartFileRef::looksLikeRef($s)) {
+                $ecmId = SmartFileRef::parse($s, $entity);
+                if ($ecmId !== null) {
+                    $refOfId[$ecmId] = $s;
+                }
+                continue;
+            }
+            $placeholders[] = "'" . $db->escape($s) . "'";
         }
-        if (empty($placeholders)) {
+        if (empty($placeholders) && empty($refOfId)) {
             return [];
         }
 
+        $where = array();
+        if (!empty($placeholders)) {
+            $where[] = "share IN (" . implode(',', $placeholders) . ")";
+        }
+        if (!empty($refOfId)) {
+            $where[] = "rowid IN (" . implode(',', array_map('intval', array_keys($refOfId))) . ")";
+        }
         $sql = "SELECT rowid, share, filepath, filename, src_object_type, src_object_id";
         $sql .= " FROM " . MAIN_DB_PREFIX . "ecm_files";
-        $sql .= " WHERE share IN (" . implode(',', $placeholders) . ")";
+        $sql .= " WHERE (" . implode(' OR ', $where) . ")";
         // Entity filter (CR-5 fix). Use Dolibarr's getEntity() so that
         // multicompany "shared" entities behave correctly.
         $sql .= " AND entity IN (" . getEntity('ecmfiles') . ")";
@@ -1011,13 +1016,19 @@ class ObjectDocumentController
                     continue;
                 }
 
-                $results[$obj->share] = [
+                $row = [
                     'filepath' => $obj->filepath,
                     'filename' => $obj->filename,
                     'ecm_id' => (int) $obj->rowid,
                     'src_object_type' => $obj->src_object_type ?? '',
                     'src_object_id' => (int) ($obj->src_object_id ?? 0),
                 ];
+                if (isset($refOfId[(int) $obj->rowid])) {
+                    $results[$refOfId[(int) $obj->rowid]] = $row;
+                }
+                if (!empty($obj->share) && in_array("'" . $db->escape((string) $obj->share) . "'", $placeholders, true)) {
+                    $results[$obj->share] = $row;
+                }
             }
             $db->free($resql);
         }
@@ -1184,7 +1195,7 @@ class ObjectDocumentController
      * @apiSuccess {Object[]} documents List of documents across all objects
      * @apiSuccess {Number} documents.object_id Parent object ID
      * @apiSuccess {String} documents.id Stable document ID (hash)
-     * @apiSuccess {String} documents.share ECM share hash for download
+     * @apiSuccess {String} documents.share Private reference for download (use with ?q= or file/{hash}); never the public share link of Dolibarr
      * @apiSuccess {String} documents.filename File name
      * @apiSuccess {String} documents.relative_path Path relative to object directory
      * @apiSuccess {String} documents.mime_type MIME type
@@ -1347,7 +1358,7 @@ class ObjectDocumentController
      *
      * @apiHeader {String} Authorization Bearer access_token
      *
-     * @apiBody {String[]} shares Array of ECM share hashes to include
+     * @apiBody {String[]} shares Array of private document references (documents.share) to include
      * @apiBody {Number} [max_file_size] Max individual file size in bytes (capped at server limit)
      *
      * @apiSuccess {File} ZIP archive containing manifest.json + files/{share}

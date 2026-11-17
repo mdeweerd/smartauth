@@ -28,6 +28,8 @@ use SmartAuth\Api\InputSanitizer;
 use SmartAuth\Api\AuthController;
 use SmartAuth\DolibarrMapping\MapperValidationException;
 
+dol_include_once('/smartauth/api/SmartFileRef.php');
+
 class SyncController
 {
     // Same tenant frontier as the synchronous facade: sync/push writes the same
@@ -3295,7 +3297,7 @@ class SyncController
         global $conf;
 
         $files = [];
-        $sql = "SELECT rowid, filename, filepath, date_c, gen_or_uploaded, share, description, keywords";
+        $sql = "SELECT rowid, filename, filepath, date_c, gen_or_uploaded, description, keywords";
         $sql .= " FROM " . MAIN_DB_PREFIX . "ecm_files";
         $sql .= " WHERE src_object_type = '" . $this->db->escape($element) . "'";
         $sql .= " AND src_object_id = " . (int) $objectId;
@@ -3311,7 +3313,9 @@ class SyncController
                     'path' => $fileObj->filepath,
                     'date' => $fileObj->date_c,
                     'type' => $fileObj->gen_or_uploaded,
-                    'share' => $fileObj->share ?: null,
+                    // Private reference for the download routes, never the
+                    // public share link of Dolibarr (see SmartFileRef).
+                    'share' => SmartFileRef::forEcmId((int) $fileObj->rowid, (int) $conf->entity),
                 ];
                 if (!empty($fileObj->description)) {
                     $file['description'] = $fileObj->description;

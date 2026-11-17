@@ -454,7 +454,7 @@ GET /object/{type}/{id}/documents
 | documents | `Object[]` | <p>List of documents</p> |
 | documents.id | `String` | <p>Stable hash ID (md5 of type+id+path, 8 chars)</p> |
 | documents.ecm_id | `Number` | <p>Dolibarr ECM file ID (<code>llx_ecm_files.rowid</code>)</p> |
-| documents.share | `String` | <p>Share hash for download (use with <code>?q=</code>)</p> |
+| documents.share | `String` | <p>Private reference for download (use with <code>?q=</code> or <code>file/{hash}</code>); never the public share link of Dolibarr</p> |
 | documents.object_id | `Number` | <p>Parent object ID</p> |
 | documents.filename | `String` | <p>File name</p> |
 | documents.relative_path | `String` | <p>Path relative to object directory</p> |

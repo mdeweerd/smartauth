@@ -891,7 +891,9 @@ class SyncControllerIntegrationTest extends DolibarrRealTestCase
         $this->assertIsArray($found['linked_files']);
         $this->assertCount(1, $found['linked_files']);
         $this->assertEquals('invoice.pdf', $found['linked_files'][0]['filename']);
-        $this->assertEquals('token123', $found['linked_files'][0]['share']);
+        // The private reference of the row, never its public share link.
+        $this->assertNotEquals('token123', $found['linked_files'][0]['share']);
+        $this->assertSame((int) $found['linked_files'][0]['id'], \SmartAuth\Api\SmartFileRef::parse((string) $found['linked_files'][0]['share'], 1));
         $this->assertEquals('generated', $found['linked_files'][0]['type']);
     }
 

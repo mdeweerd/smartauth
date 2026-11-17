@@ -805,29 +805,34 @@ class ObjectDocumentControllerIntegrationTest extends DolibarrRealTestCase
     }
 
     /**
-     * A share hash that could not be saved must not be handed out: the
-     * client would get a link that never resolves.
+     * Listing the documents of an object must not publish them: the `share`
+     * column of ecm_files is Dolibarr's public link (document.php?hashp=
+     * serves the file without login). The API hands out a private reference
+     * instead, which downloads through the API with the caller's rights only.
      */
-    public function testAShareHashThatCouldNotBeSavedIsNotReturned(): void
+    public function testListingDocumentsPublishesNoPublicLink(): void
     {
-        $societe = $this->createTestSociete(['name' => 'ShareUpdateFailCompany']);
+        $societe = $this->createTestSociete(['name' => 'PrivateRefCompany']);
         $this->testDocDir = DOL_DATA_ROOT . '/societe/' . dol_sanitizeFileName($societe->name);
         @mkdir($this->testDocDir, 0755, true);
-        file_put_contents($this->testDocDir . '/noshare.pdf', 'x');
+        file_put_contents($this->testDocDir . '/private.pdf', 'private content');
 
-        $first = $this->controller->index(['type' => 'thirdparty', 'id' => $societe->id, 'user' => $this->testUser]);
-        $ecmId = (int) $first[0]['documents'][0]['ecm_id'];
+        $list = $this->controller->index(['type' => 'thirdparty', 'id' => $societe->id, 'user' => $this->testUser]);
+        $this->assertSame(200, $list[1]);
+        $doc = $list[0]['documents'][0];
+        $ecmId = (int) $doc['ecm_id'];
         $this->assertGreaterThan(0, $ecmId);
-        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "ecm_files SET share = NULL WHERE rowid = " . $ecmId);
 
-        $this->db->query("CREATE TRIGGER smartauth_test_ecm_noupdate BEFORE UPDATE ON " . MAIN_DB_PREFIX . "ecm_files BEGIN SELECT RAISE(ABORT, 'blocked'); END");
-        try {
-            $result = $this->controller->index(['type' => 'thirdparty', 'id' => $societe->id, 'user' => $this->testUser]);
-        } finally {
-            $this->db->query("DROP TRIGGER IF EXISTS smartauth_test_ecm_noupdate");
-        }
+        $resql = $this->db->query("SELECT share FROM " . MAIN_DB_PREFIX . "ecm_files WHERE rowid = " . $ecmId);
+        $this->assertSame('', (string) $this->db->fetch_object($resql)->share, 'no public share link written');
+        $this->assertTrue(\SmartAuth\Api\SmartFileRef::looksLikeRef((string) $doc['share']));
 
-        $this->assertSame(200, $result[1]);
-        $this->assertSame('', $result[0]['documents'][0]['share']);
+        $download = $this->controller->download(['q' => $doc['share'], 'user' => $this->testUser, 'entity' => 1]);
+        $this->assertSame(200, $download[1], json_encode($download[0]));
+        $this->assertSame('private content', base64_decode((string) $download[0]['content']));
+
+        // A forged reference (another row id, same shape) resolves nothing.
+        $forged = 'sa' . ($ecmId + 1) . 'x' . str_repeat('0', 24);
+        $this->assertSame(404, $this->controller->download(['q' => $forged, 'user' => $this->testUser, 'entity' => 1])[1]);
     }
 }

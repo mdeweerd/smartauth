@@ -2894,7 +2894,10 @@ class DmTraitTest extends DolibarrRealTestCase
         $this->assertEquals('societe/' . $societe->id, $file['path']);
         $this->assertEquals('2025-06-15 10:30:00', $file['date']);
         $this->assertEquals('uploaded', $file['type']);
-        $this->assertEquals('abc123token', $file['share']);
+        // The public share link of Dolibarr is never handed out: 'share' is
+        // the private reference of the row, resolved by the download routes.
+        $this->assertNotEquals('abc123token', $file['share']);
+        $this->assertSame((int) $ecmId, \SmartAuth\Api\SmartFileRef::parse((string) $file['share'], 1));
         $this->assertEquals('A test invoice', $file['description']);
         $this->assertEquals('invoice,test', $file['keywords']);
     }
@@ -3024,7 +3027,7 @@ class DmTraitTest extends DolibarrRealTestCase
         $this->assertIsArray($result->linked_files);
         $this->assertCount(1, $result->linked_files);
         $this->assertEquals('invoice.pdf', $result->linked_files[0]['filename']);
-        $this->assertEquals('sharetoken123', $result->linked_files[0]['share']);
+        $this->assertTrue(\SmartAuth\Api\SmartFileRef::looksLikeRef((string) $result->linked_files[0]['share']), 'the private reference, never the public share link');
     }
 
     public function testExportMappedDataWithFilesEmptyWhenNoFiles(): void

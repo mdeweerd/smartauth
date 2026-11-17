@@ -24,6 +24,7 @@ use SmartAuth\DolibarrMapping\dmHelper;
 
 require_once DOL_DOCUMENT_ROOT . '/core/class/extrafields.class.php';
 require_once DOL_DOCUMENT_ROOT . '/ecm/class/ecmfiles.class.php';
+dol_include_once('/smartauth/api/SmartFileRef.php');
 
 trait dmTrait
 {
@@ -1683,7 +1684,7 @@ trait dmTrait
 			return [];
 		}
 
-		$sql = "SELECT rowid, filename, filepath, date_c, gen_or_uploaded, share, description, keywords";
+		$sql = "SELECT rowid, filename, filepath, date_c, gen_or_uploaded, description, keywords";
 		$sql .= " FROM " . $this->_db->prefix() . "ecm_files";
 		$sql .= " WHERE src_object_type = '" . $this->_db->escape($element) . "'";
 		$sql .= " AND src_object_id = " . (int) $objectId;
@@ -1700,7 +1701,9 @@ trait dmTrait
 					'path' => $fileObj->filepath,
 					'date' => $fileObj->date_c,
 					'type' => $fileObj->gen_or_uploaded,
-					'share' => $fileObj->share ?: null,
+					// Private reference for the download routes, never the
+					// public share link of Dolibarr (see SmartFileRef).
+					'share' => \SmartAuth\Api\SmartFileRef::forEcmId((int) $fileObj->rowid, (int) $conf->entity),
 				];
 				if (!empty($fileObj->description)) {
 					$file['description'] = $fileObj->description;

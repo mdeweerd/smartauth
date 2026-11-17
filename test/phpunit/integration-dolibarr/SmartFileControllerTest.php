@@ -178,6 +178,28 @@ class SmartFileControllerTest extends DolibarrRealTestCase
         $ecmfile->delete($this->testUser);
     }
 
+    /**
+     * The private reference handed out by the API resolves the row it was
+     * issued for in its own entity only: the same reference sent from another
+     * entity, or with a forged signature, resolves nothing.
+     */
+    public function testAPrivateReferenceResolvesOnlyInItsEntity(): void
+    {
+        $ecmfile = $this->createTestEcmFile(['entity' => 1]);
+        $ref = \SmartAuth\Api\SmartFileRef::forEcmId((int) $ecmfile->id, 1);
+
+        try {
+            $this->assertSame((int) $ecmfile->id, \SmartAuth\Api\SmartFileRef::parse($ref, 1));
+            $this->assertNull(\SmartAuth\Api\SmartFileRef::parse($ref, 2), 'issued for entity 1, refused in entity 2');
+            $this->assertEquals(404, $this->controller->download(['hash' => $ref, 'user' => $this->testUser, 'entity' => 2])[1]);
+
+            $forged = substr($ref, 0, -1) . (substr($ref, -1) === '0' ? '1' : '0');
+            $this->assertEquals(404, $this->controller->download(['hash' => $forged, 'user' => $this->testUser, 'entity' => 1])[1]);
+        } finally {
+            $ecmfile->delete($this->testUser);
+        }
+    }
+
     // ========== downloadBinary tests ========== //
 
     /**
