@@ -10,7 +10,6 @@ variables:
   DOLIBARR_VERSION_PHP80: "18 21"
   DOLIBARR_VERSION_PHP81: "18 22 23"
   DOLIBARR_VERSION_PHP82: "18 24"
-  COMPOSER_HOME: "$CI_PROJECT_DIR/.composer"
   # Both announcement jobs read it, and a job does not inherit the variables of
   # another one: declared here so the two can never drift apart.
   ANNONCE: docs/dolinews.md
@@ -27,16 +26,13 @@ stages:
 # =============================================================================
 
 # vendor/ is never cached: it holds the SQLite database of the harness, and the
-# state a suite leaves there would reach the next job.
+# state a suite leaves there would reach the next job. Composer downloads come
+# from the cache of the runner (COMPOSER_CACHE_DIR, see dolibarr-common.yml).
 .phpunit:
   extends: .php-errors-summary
   stage: test
   tags:
     - php-82
-  cache:
-    key: composer-php82
-    paths:
-      - .composer/
   before_script:
     # Other modules' jobs clone smartauth next to plugin-smartauth
     - !reference [.module-dir-cleanup, script]

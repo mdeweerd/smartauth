@@ -18,7 +18,7 @@ GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 .DEFAULT_GOAL := help
 .PHONY: help test zip check-zip deploy-doc screenshots screenshots-auto phpstan annonce annonce-check dolinews dolinews-client \
 	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitest dolitest-howto \
-	doliwiki doliwiki-go doliwiki-check publish publish-check release-tag stubs
+	doliwiki doliwiki-go doliwiki-check publish publish-check release-tag release-verify stubs
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
 # keeps using this file instead of falling back to the Makefile wrapper.
@@ -348,6 +348,15 @@ doliwiki-check:
 		echo "Set DOLIWIKI_LOGIN and DOLIWIKI_PASSWORD in the environment first."; \
 		exit 1; \
 	fi
+
+# Run after publish, dolistore-go and doliwiki-go: git tag pushed, DoliStore,
+# NextCloud mirror, DoliNews announcement, capTests report, wiki pages, demo
+# and documentation. Read only. Exit 0: everything is online; 1: something was
+# forgotten, the line names the command that fixes it; 3: nothing forgotten
+# but a third party has not finished yet (DoliStore moderation...).
+release-verify: ## Check that every destination serves the version of the descriptor
+	node $(RELEASE_TOOLS)/verify-release.mjs --module "$(MODULE)" --version "$(VERSION)" \
+		--demo-url "$(DEMO_URL)" --demo-drop "$(DEMO_DROP)" --wiki-name "$(WIKI_NAME)"
 
 # Everything is checked before anything leaves the machine: the tag must point
 # at what was tested, and an existing tag would make the push a silent no-op.

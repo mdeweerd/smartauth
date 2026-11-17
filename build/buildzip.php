@@ -49,7 +49,11 @@ $list = [
 	'tpl',
 	'vendor',
 	'dolMapping',
-	'*.md',
+	// Named one by one: '*.md' also took the notes git ignores (audits,
+	// reviews, TODO), which describe open weaknesses.
+	'ChangeLog.md',
+	'README.md',
+	'README-fr.md',
 	'*.json',
 	'*.lock',
 	'*.php',
@@ -64,9 +68,9 @@ $list = [
 $exclude_list = [
 	'/^.git$/',
 	'/.*js.map/',
-	// Internal notes. The list above ships *.md to carry README.md, README-fr.md
-	// and ChangeLog.md, so DEV.md and its variants (DEV-fix.md...) would
-	// otherwise be read by the customer: '/DEV.md/' matched "DEV" plus one
+	// Internal notes, a second guard behind the named Markdown files of the
+	// list above (a directory of the list may hold its own notes): DEV.md and
+	// its variants (DEV-fix.md...). '/DEV.md/' matched "DEV" plus one
 	// character plus "md", never "DEV-fix.md". is_excluded() is called with a
 	// bare file name inside directories, hence the anchors.
 	'/^DEV(-[^\/]*)?\.md$/',
@@ -240,6 +244,11 @@ function rcopy($src, $dst)
 		while ($file = readdir($dir)) {
 			if (($file != '.') && ($file != '..')) {
 				if (is_dir($src . '/' . $file)) {
+					// An excluded directory (.git, node_modules) is skipped
+					// before descending into it, not file by file.
+					if (is_excluded($file)) {
+						continue;
+					}
 					// Recursively calling custom copy function
 					// for sub directory
 					if (!rcopy($src . '/' . $file, $dst . '/' . $file)) {
