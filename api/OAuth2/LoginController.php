@@ -213,7 +213,10 @@ class LoginController
         // Get client IP for rate limiting
         $clientIp = $this->getClientIp();
 
-        if ($this->isThrottled($clientIp, $username)) {
+        // The attempt is counted BEFORE the password check: concurrent
+        // requests cannot all pass under the ceiling.
+        $attemptIds = $this->reserveLoginAttempt($clientIp, $username);
+        if ($attemptIds === null) {
             $this->redirectWithError($errorRedirectBase, 'rate_limited');
             return;
         }
@@ -222,10 +225,14 @@ class LoginController
         $subject = $this->subjectAuthenticator->authenticate($username, $password);
         $success = ($subject !== null);
 
-        $this->recordLoginAttempt($clientIp, $username, $success);
+        if ($success) {
+            foreach ($attemptIds as $attemptId) {
+                $this->rateLimiter->markSucceeded($attemptId);
+            }
+        }
 
         if (!$success) {
-            dol_syslog('[SmartAuth] LoginController: Authentication failed for ' . $username, LOG_INFO);
+            dol_syslog('[SmartAuth] LoginController: Authentication failed for ' . self::loggableLogin($username), LOG_INFO);
             $this->redirectWithError($errorRedirectBase, 'invalid_credentials');
             return;
         }
@@ -286,40 +293,44 @@ class LoginController
     }
 
     /**
-     * Is a login attempt from this address on this login refused?
+     * Count a login attempt in three buckets, or refuse it.
      *
-     * Three buckets: the address, the (address, login) pair, and a loose
-     * login-wide ceiling.
+     * Buckets: the address, the (address, login) pair, and a loose login-wide
+     * ceiling. Each bucket records the attempt and counts in one transaction
+     * (RateLimiter::enforceLimit). A refused attempt is not counted: the rows
+     * already taken in the previous buckets are released.
      *
-     * @return bool
+     * @return int[]|null Rate limiter row ids, null when the attempt is refused
      */
-    private function isThrottled(string $ip, string $username): bool
+    private function reserveLoginAttempt(string $ip, string $username): ?array
     {
         $buckets = [
             [$ip, self::RATE_LIMIT_IP_MAX, self::RATE_LIMIT_IP_WINDOW, 'IP ' . $ip],
-            [$this->pairLockKey($ip, $username), self::RATE_LIMIT_USER_MAX, self::RATE_LIMIT_USER_WINDOW, 'login ' . $username . ' from ' . $ip],
-            ['user:' . strtolower($username), self::RATE_LIMIT_LOGIN_MAX, self::RATE_LIMIT_USER_WINDOW, 'login ' . $username . ' (all addresses)'],
+            [$this->pairLockKey($ip, $username), self::RATE_LIMIT_USER_MAX, self::RATE_LIMIT_USER_WINDOW, 'login ' . self::loggableLogin($username) . ' from ' . $ip],
+            ['user:' . strtolower($username), self::RATE_LIMIT_LOGIN_MAX, self::RATE_LIMIT_USER_WINDOW, 'login ' . self::loggableLogin($username) . ' (all addresses)'],
         ];
+        $attemptIds = [];
         foreach ($buckets as $bucket) {
-            $check = $this->rateLimiter->checkLimit($bucket[0], self::RATE_LIMIT_ACTION, $bucket[1], $bucket[2]);
+            $check = $this->rateLimiter->enforceLimit($bucket[0], self::RATE_LIMIT_ACTION, $bucket[1], $bucket[2], false);
             if (empty($check['allowed'])) {
+                foreach ($attemptIds as $attemptId) {
+                    $this->rateLimiter->forgetAttempt($attemptId);
+                }
                 dol_syslog('[SmartAuth] LoginController: Rate limited ' . $bucket[3], LOG_WARNING);
-                return true;
+                return null;
             }
+            $attemptIds[] = (int) $check['attempt_id'];
         }
-        return false;
+        return $attemptIds;
     }
 
     /**
-     * Count one login attempt in the three buckets of isThrottled().
-     *
-     * @return void
+     * A submitted login as it may appear in a log line: control characters
+     * removed (no forged line break), length bounded.
      */
-    private function recordLoginAttempt(string $ip, string $username, bool $success): void
+    private static function loggableLogin(string $username): string
     {
-        $this->rateLimiter->recordAttempt($ip, self::RATE_LIMIT_ACTION, $success);
-        $this->rateLimiter->recordAttempt($this->pairLockKey($ip, $username), self::RATE_LIMIT_ACTION, $success);
-        $this->rateLimiter->recordAttempt('user:' . strtolower($username), self::RATE_LIMIT_ACTION, $success);
+        return substr((string) preg_replace('/[\x00-\x1F\x7F]/', '', $username), 0, 128);
     }
 
     /**

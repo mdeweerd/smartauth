@@ -125,20 +125,21 @@ class TokenController
 
         if ($rateLimiter !== null) {
             $clientIp = \SmartAuth\Api\RouteController::get_client_ip();
-            $ipLimit = $rateLimiter->checkLimit(
+            // Recorded before authentication on purpose, in the same
+            // transaction as the count: this is the bucket that bounds
+            // secret-guessing, and it can only hurt the caller.
+            $ipLimit = $rateLimiter->enforceLimit(
                 $clientIp,
                 'oauth_token_ip',
                 getDolGlobalInt('SMARTAUTH_OAUTH_TOKEN_RATELIMIT_IP_MAX', 60),
-                $window
+                $window,
+                false
             );
             if (empty($ipLimit['allowed'])) {
                 dol_syslog('[SmartAuth] TokenController: /oauth/token IP rate-limit hit for ' . \SmartAuth\Api\RateLimiter::maskIdentifier($clientIp), LOG_WARNING);
                 $this->sendError('temporarily_unavailable', 'Too many requests', 429);
                 return;
             }
-            // Recorded before authentication on purpose: this is the bucket
-            // that bounds secret-guessing, and it can only hurt the caller.
-            $rateLimiter->recordAttempt($clientIp, 'oauth_token_ip');
         }
 
         // Authenticate client
@@ -157,18 +158,18 @@ class TokenController
         // only someone holding the secret can fill it.
         if ($rateLimiter !== null) {
             $clientKey = (string) $this->client->client_id;
-            $clientLimit = $rateLimiter->checkLimit(
+            $clientLimit = $rateLimiter->enforceLimit(
                 $clientKey,
                 'oauth_token',
                 getDolGlobalInt('SMARTAUTH_OAUTH_TOKEN_RATELIMIT_MAX', 30),
-                $window
+                $window,
+                false
             );
             if (empty($clientLimit['allowed'])) {
                 dol_syslog('[SmartAuth] TokenController: /oauth/token rate-limit hit for client ' . \SmartAuth\Api\RateLimiter::maskIdentifier($clientKey), LOG_WARNING);
                 $this->sendError('temporarily_unavailable', 'Too many requests', 429);
                 return;
             }
-            $rateLimiter->recordAttempt($clientKey, 'oauth_token');
         }
 
         // Check client is enabled

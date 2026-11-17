@@ -134,17 +134,17 @@ class RegisterController
 
         $ip = $this->getClientIp();
         $rateLimit = new RateLimiter($this->db);
-        $rateLimitResult = $rateLimit->checkLimit(
+        $rateLimitResult = $rateLimit->enforceLimit(
             $ip,
             self::RATE_ACTION_RESEND,
             max(1, OAuthConfig::getRegisterRateLimit() * 5),
-            self::RATE_WINDOW_SECONDS
+            self::RATE_WINDOW_SECONDS,
+            false
         );
         if (empty($rateLimitResult['allowed'])) {
             $this->renderTooManyRequests((int) ($rateLimitResult['retry_after'] ?? 60));
             return;
         }
-        $rateLimit->recordAttempt($ip, self::RATE_ACTION_RESEND, false);
 
         $email = isset($_POST['email']) ? strtolower(trim((string) $_POST['email'])) : '';
         $csrf = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
@@ -189,17 +189,17 @@ class RegisterController
 
         $ip = $this->getClientIp();
         $rateLimit = new RateLimiter($this->db);
-        $rateLimitResult = $rateLimit->checkLimit(
+        $rateLimitResult = $rateLimit->enforceLimit(
             $ip,
             self::RATE_ACTION_LOOKUP,
             max(1, OAuthConfig::getRegisterRateLimit() * 5),
-            self::RATE_WINDOW_SECONDS
+            self::RATE_WINDOW_SECONDS,
+            false
         );
         if (empty($rateLimitResult['allowed'])) {
             $this->renderTooManyRequests((int) ($rateLimitResult['retry_after'] ?? 60));
             return;
         }
-        $rateLimit->recordAttempt($ip, self::RATE_ACTION_LOOKUP, false);
 
         $email = isset($_POST['email']) ? strtolower(trim((string) $_POST['email'])) : '';
         $csrf = isset($_POST['csrf_token']) ? (string) $_POST['csrf_token'] : '';
@@ -300,17 +300,17 @@ class RegisterController
 
         $ip = $this->getClientIp();
         $rateLimit = new RateLimiter($this->db);
-        $rateLimitResult = $rateLimit->checkLimit(
+        $rateLimitResult = $rateLimit->enforceLimit(
             $ip,
             self::RATE_ACTION,
             OAuthConfig::getRegisterRateLimit(),
-            self::RATE_WINDOW_SECONDS
+            self::RATE_WINDOW_SECONDS,
+            false
         );
         if (empty($rateLimitResult['allowed'])) {
             $this->renderTooManyRequests((int) ($rateLimitResult['retry_after'] ?? 60));
             return;
         }
-        $rateLimit->recordAttempt($ip, self::RATE_ACTION, false);
 
         $email = isset($_POST['email']) ? strtolower(trim((string) $_POST['email'])) : '';
         $password = isset($_POST['password']) ? (string) $_POST['password'] : '';

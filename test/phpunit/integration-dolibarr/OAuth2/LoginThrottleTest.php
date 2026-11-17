@@ -39,20 +39,33 @@ class LoginThrottleTest extends DolibarrRealTestCase
         parent::tearDown();
     }
 
+    /**
+     * @return int[]|null
+     */
+    private function reserve(string $ip, string $login): ?array
+    {
+        $m = new \ReflectionMethod(LoginController::class, 'reserveLoginAttempt');
+        $m->setAccessible(true);
+        return $m->invoke($this->controller, $ip, $login);
+    }
+
     private function recordFailures(string $ip, string $login, int $times): void
     {
-        $m = new \ReflectionMethod(LoginController::class, 'recordLoginAttempt');
-        $m->setAccessible(true);
         for ($i = 0; $i < $times; $i++) {
-            $m->invoke($this->controller, $ip, $login, false);
+            $this->assertNotNull($this->reserve($ip, $login), 'attempt ' . ($i + 1) . ' is under the ceiling');
         }
     }
 
     private function throttled(string $ip, string $login): bool
     {
-        $m = new \ReflectionMethod(LoginController::class, 'isThrottled');
-        $m->setAccessible(true);
-        return $m->invoke($this->controller, $ip, $login);
+        return $this->reserve($ip, $login) === null;
+    }
+
+    private function countAttemptRows(string $identifier): int
+    {
+        $resql = $this->db->query("SELECT COUNT(*) AS nb FROM " . MAIN_DB_PREFIX . "smartauth_ratelimit WHERE identifier = '" . $this->db->escape($identifier) . "'");
+        $obj = $resql ? $this->db->fetch_object($resql) : null;
+        return $obj ? (int) $obj->nb : -1;
     }
 
     public function testFailuresFromOneAddressDoNotLockTheLoginElsewhere(): void
@@ -69,11 +82,27 @@ class LoginThrottleTest extends DolibarrRealTestCase
     public function testALoginWideCeilingBoundsDistributedGuessing(): void
     {
         $perIp = LoginController::RATE_LIMIT_USER_MAX - 1;
-        $ips = (int) ceil(LoginController::RATE_LIMIT_LOGIN_MAX / $perIp);
-        for ($i = 0; $i < $ips; $i++) {
-            $this->recordFailures('192.0.2.' . ($i + 1), 'target@example.test', $perIp);
+        $left = LoginController::RATE_LIMIT_LOGIN_MAX;
+        for ($i = 0; $left > 0; $i++) {
+            $times = min($perIp, $left);
+            $this->recordFailures('192.0.2.' . ($i + 1), 'target@example.test', $times);
+            $left -= $times;
         }
 
         $this->assertTrue($this->throttled('198.51.100.99', 'target@example.test'));
+    }
+
+    /**
+     * The attempt is counted before the password check, and a refused one is
+     * not counted at all: the address bucket gets back the row it took when
+     * a later bucket refuses.
+     */
+    public function testARefusedAttemptIsNotCountedInAnyBucket(): void
+    {
+        $this->recordFailures('203.0.113.30', 'locked@example.test', LoginController::RATE_LIMIT_USER_MAX);
+        $this->assertSame(LoginController::RATE_LIMIT_USER_MAX, $this->countAttemptRows('203.0.113.30'));
+
+        $this->assertTrue($this->throttled('203.0.113.30', 'locked@example.test'));
+        $this->assertSame(LoginController::RATE_LIMIT_USER_MAX, $this->countAttemptRows('203.0.113.30'), 'the refused attempt left no row in the address bucket');
     }
 }

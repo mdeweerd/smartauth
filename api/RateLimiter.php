@@ -105,8 +105,12 @@ class RateLimiter
      * Atomically record an attempt and check whether the bucket is full.
      *
      * Combines recordAttempt() and checkLimit() inside a single SQL
-     * transaction so two concurrent requests cannot both observe count
-     * < $max_attempts and both proceed.
+     * transaction: the attempt is written before it is counted, so a burst
+     * of concurrent requests no longer all read the count of before the
+     * burst. Under MVCC an uncommitted row of a concurrent transaction is
+     * still invisible to the count, so a few requests landing inside the
+     * same commit window can pass together: the overshoot is bounded by the
+     * concurrency of that window, not by the size of the burst.
      *
      * Returns the same shape as checkLimit() with the additional contract
      * that, on the success path, the caller does NOT need to call
@@ -126,6 +130,9 @@ class RateLimiter
         $actEscaped = $this->db->escape($action);
         $now = time();
         $windowStart = $now - $window_seconds;
+
+        // Same periodic purge as checkLimit(), which most callers no longer use.
+        $this->maybeCleanup();
 
         $this->db->begin();
         $inTx = true;
