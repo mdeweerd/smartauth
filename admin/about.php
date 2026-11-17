@@ -73,6 +73,8 @@ $backtopage = GETPOST('backtopage', 'alpha');
  */
 
 if ($action == 'send_feedback') {
+	// Not a prefix main.inc.php checks the CSRF token for.
+	smartauthRequireCsrfToken($action);
 	$rating = (int) GETPOST('rating', 'int');
 	$feedback = GETPOST('feedback', 'restricthtml');
 	$email = GETPOST('email', 'email');
@@ -223,7 +225,7 @@ print '</div>';
 
 // Email
 print '<div class="form-group">';
-print '<label for="email">'.$langs->trans('SmartauthYourEmail').' ('.$langs->trans('Optional').'):</label><br>';
+print '<label for="email">'.$langs->trans('SmartauthYourEmail').' ('.$langs->trans('SmartauthOptional').'):</label><br>';
 print '<input type="email" name="email" id="email" class="flat minwidth300" value="'.dol_escape_htmltag($user->email).'" placeholder="your-email@example.com">';
 print '</div>';
 

@@ -87,6 +87,12 @@ if ($resql && $db->num_rows($resql) > 0) {
  * Actions
  */
 
+// These action names match none of the prefixes main.inc.php checks the CSRF
+// token for, so the page checks it itself.
+if (in_array($action, array('create_dolibarr_client', 'test_connection'), true)) {
+	smartauthRequireCsrfToken($action);
+}
+
 if ($action == 'create_dolibarr_client') {
 	// Create the Dolibarr OAuth client
 	if ($dolibarrClientExists) {
