@@ -99,6 +99,34 @@ class PushController
     }
 
     /**
+     * Whether a llx_smartauth_devices row of the current entity belongs to the
+     * subject. Devices are created for internal users only (fk_user_creat), so
+     * an external subject never owns one.
+     *
+     * @param int   $deviceId
+     * @param array $subject Output of resolveSubject()
+     * @return bool
+     */
+    private function deviceOwnedBySubject($deviceId, $subject)
+    {
+        global $db;
+
+        if ($subject['subject_type'] !== 'user' || (int) $subject['fk_user'] <= 0) {
+            return false;
+        }
+        $sql = "SELECT rowid FROM ".MAIN_DB_PREFIX."smartauth_devices";
+        $sql .= " WHERE rowid = ".((int) $deviceId);
+        $sql .= " AND fk_user_creat = ".((int) $subject['fk_user']);
+        $sql .= " AND entity IN (".getEntity('smartauthdevices').")";
+        $resql = $db->query($sql);
+        if (!$resql) {
+            dol_syslog('[SmartAuth] PushController::deviceOwnedBySubject query failed: '.$db->lasterror(), LOG_ERR);
+            return false;
+        }
+        return $db->num_rows($resql) > 0;
+    }
+
+    /**
      * Register (or re-bind) a push subscription for the authenticated subject.
      *
      * @param array|null $arr
@@ -155,6 +183,14 @@ class PushController
         $userAgent = isset($_SERVER['HTTP_USER_AGENT']) ? substr($_SERVER['HTTP_USER_AGENT'], 0, 255) : null;
 
         $subject = $this->resolveSubject();
+
+        // device_id comes from the client: bind the subscription to it only if
+        // the device belongs to the caller, otherwise a sender targeting that
+        // device would also reach the caller's endpoint.
+        if ($deviceId && !$this->deviceOwnedBySubject($deviceId, $subject)) {
+            dol_syslog('[SmartAuth] PushController::subscribe device_id '.$deviceId.' not owned by user '.((int) $user->id).', subscription stored without device', LOG_WARNING);
+            $deviceId = null;
+        }
 
         // UPSERT semantics: an endpoint is globally unique (one push channel per
         // browser install). If it already exists, re-bind it to the CURRENT

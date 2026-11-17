@@ -152,7 +152,14 @@ class PushSender
         if (!empty($target['subscription_id'])) {
             $sql .= " AND rowid = ".(int) $target['subscription_id'];
         } elseif (!empty($target['device_id'])) {
+            // Only the subscriptions whose subject owns the device: a
+            // subscription bound to someone else's device must not receive
+            // what is meant for that device.
             $sql .= " AND fk_device = ".(int) $target['device_id'];
+            $sql .= " AND subject_type = 'user'";
+            $sql .= " AND EXISTS (SELECT 1 FROM ".MAIN_DB_PREFIX."smartauth_devices AS d";
+            $sql .= " WHERE d.rowid = ".MAIN_DB_PREFIX."smartauth_push_subscriptions.fk_device";
+            $sql .= " AND d.fk_user_creat = ".MAIN_DB_PREFIX."smartauth_push_subscriptions.fk_user)";
         } elseif (!empty($target['subject_id'])) {
             $type = !empty($target['subject_type']) ? $target['subject_type'] : 'user';
             $sql .= " AND subject_type = '".$this->db->escape($type)."'";

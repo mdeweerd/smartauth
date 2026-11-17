@@ -264,6 +264,11 @@ if ($object->ismultientitymanaged == 1) {
 } else {
 	$sql .= " WHERE 1 = 1";
 }
+// A non-admin only sees the notifications sent to them, as logs_list.php
+// does with its tokens: titles and bodies are personal content.
+if (empty($user->admin)) {
+	$sql .= " AND t.subject_type = 'user' AND t.fk_user = " . ((int) $user->id);
+}
 foreach ($search as $key => $val) {
 	if (array_key_exists($key, $object->fields)) {
 		$mode_search = (($object->isInt($object->fields[$key]) || $object->isFloat($object->fields[$key])) ? 1 : 0);
