@@ -346,6 +346,10 @@ class ObjectDocumentController
 
         dol_syslog("[SmartAuth] ObjectDocumentController::downloadBinary - Streaming: $filename ($filesize bytes)");
 
+        // The exit below skips the request log written by the router after
+        // a JSON answer: write it now, while the database is still open.
+        \SmartAuth\Api\RouteController::insertLogs($payload['jwt_token_id'] ?? null, 200, (string) $filename, (int) ($payload['entity'] ?? 0));
+
         // Close database connection before streaming
         if (is_object($db)) {
             $db->close();

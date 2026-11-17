@@ -99,6 +99,10 @@ class SmartFileController
 
         dol_syslog("[SmartAuth] SmartFileController::downloadBinary - Streaming: {$fileInfo['filename']} ({$fileInfo['filesize']} bytes) for user {$fileInfo['user_id']}");
 
+        // The exit below skips the request log written by the router after
+        // a JSON answer: write it now, while the database is still open.
+        \SmartAuth\Api\RouteController::insertLogs($payload['jwt_token_id'] ?? null, 200, (string) $fileInfo['filename'], (int) ($payload['entity'] ?? 0));
+
         // Close database connection before streaming
         if (is_object($db)) {
             $db->close();
