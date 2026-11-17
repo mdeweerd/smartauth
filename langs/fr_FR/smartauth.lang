@@ -211,6 +211,7 @@ SmartauthFeedbackIntro=Vos retours aident à améliorer nos modules. Partagez vo
 SmartauthYourRating=Votre note
 SmartauthYourFeedback=Votre avis
 SmartauthYourEmail=Votre email
+SmartauthOptional=facultatif
 SmartauthFeedbackPlaceholder=Dites-nous ce que vous aimez, ce qui pourrait être amélioré...
 SmartauthSendFeedback=Envoyer mon avis
 SmartauthFeedbackSent=Merci pour votre retour !

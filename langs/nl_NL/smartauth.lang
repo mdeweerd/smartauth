@@ -97,7 +97,7 @@ SmartAuthHours=uren
 Expired=Verlopen
 SetupGeoIPForSmartAuth=GeoIP downloaden en initialiseren
 SmartAuthDevicesMenu=Apparaten
-SetupGeoIPForSmartAuthFileIsPresent=Het bestand %s is geinstalleerd
+SetupGeoIPForSmartAuthFileIsPresent=Het bestand %s is geïnstalleerd
 
 # QR pair (cross-device pairing)
 QrPairWaitingScan=Wachten op scan...
@@ -331,6 +331,7 @@ SmartauthVapidPublicKey=Publieke VAPID-sleutel
 SmartauthVapidRegenerate=Sleutels opnieuw genereren
 SmartauthVapidRegenerateConfirm=Het opnieuw genereren van de VAPID-sleutels maakt alle bestaande push-abonnementen ongeldig. Gebruikers moeten zich opnieuw abonneren. Doorgaan?
 SmartauthYourEmail=Uw e-mailadres
+SmartauthOptional=optioneel
 SmartauthYourFeedback=Uw feedback
 SmartauthYourRating=Uw beoordeling
 TokensMassDeleted=%s token(s) verwijderd

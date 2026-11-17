@@ -234,6 +234,7 @@ SmartauthFeedbackIntro=Your feedback helps improve our modules. Share your exper
 SmartauthYourRating=Your rating
 SmartauthYourFeedback=Your feedback
 SmartauthYourEmail=Your email
+SmartauthOptional=optional
 SmartauthFeedbackPlaceholder=Tell us what you like, what could be improved...
 SmartauthSendFeedback=Send my feedback
 SmartauthFeedbackSent=Thank you for your feedback!

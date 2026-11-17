@@ -19,16 +19,16 @@
 SmartAuthMainMenu=SmartAuth
 SmartAuthLogsMenu=Protokolle (Logs)
 SmartAuthTokensMenu=Token
-SmartauthDescription=Werkzeuge fuer die Netzwerkverbindung mobiler Anwendungen
+SmartauthDescription=Werkzeuge für die Netzwerkverbindung mobiler Anwendungen
 
 # Module label 'ModuleSmartauthName'
 ModuleSmartauthName=Smartauth
-ModuleSmartauthDesc=Werkzeuge fuer die Netzwerkverbindung mobiler SmartMaker-Anwendungen
+ModuleSmartauthDesc=Werkzeuge für die Netzwerkverbindung mobiler SmartMaker-Anwendungen
 
 SmartauthSetup=Smartauth-Einrichtung
 SmartauthSetupPage=Smartauth-Einrichtungsseite
 
-SmartauthAbout=Ueber Smartauth
+SmartauthAbout=Über Smartauth
 
 
 smartAuthAppuid=Anwendung
@@ -36,21 +36,21 @@ smartAuthSalt=Salt
 Datecreation=Erstellungsdatum
 Datelastused=Letzte Verbindung
 Dateeol=Ablaufdatum
-SMARTAUTH_TOKEN_EOL_DAYS=Zeit (in Tagen) nach der ein Token ablaeuft
+SMARTAUTH_TOKEN_EOL_DAYS=Zeit (in Tagen) nach der ein Token abläuft
 smartAuthLastIP=Von IP
-AuthElementID=Verknuepft mit
-AuthElementSource=Verknuepfungstyp
-SMARTAUTH_DEFAULT_USER=Standard-Benutzer fuer anonyme Aktionen
+AuthElementID=Verknüpft mit
+AuthElementSource=Verknüpfungstyp
+SMARTAUTH_DEFAULT_USER=Standard-Benutzer für anonyme Aktionen
 SMARTAUTH_COLLECT_LOGS=Web-Protokollierung aktivieren
 SMARTAUTH_COLLECT_LOGSTooltip=Wenn Sie diese Option aktivieren, wird jede API-Anfrage in der Datenbank protokolliert, um den Aktionsverlauf einzusehen
-SmartAuthHereIsYourLastKeys=Unten finden Sie Ihre letzten API-Schluessel. Folgen Sie diesem Link fuer die <a href="%s">vollstaendige Liste</a>
+SmartAuthHereIsYourLastKeys=Unten finden Sie Ihre letzten API-Schlüssel. Folgen Sie diesem Link für die <a href="%s">vollständige Liste</a>
 SmartAuthAPILogs=Verbindungsverlauf
 
 SMARTAUTH_CLEAN_LOGS=Automatische Protokollbereinigung
 SMARTAUTH_LAST_LOGS=Aufbewahrungsdauer der Protokolle bei aktiver automatischer Bereinigung
-SMARTAUTH_TRUSTED_PROXIES=Vertrauenswuerdige Proxy-IPs
-SMARTAUTH_TRUSTED_PROXIESTooltip=Kommagetrennte Liste der IP-Adressen Ihrer vertrauenswuerdigen Proxies (z.B.: 10.0.0.1,172.17.0.1). Wenn eine Anfrage von einer dieser IPs kommt, wird der X-Forwarded-For-Header verwendet, um die echte Client-IP zu ermitteln. Private IPs (127.x, 10.x, 172.16-31.x, 192.168.x) sind automatisch vertrauenswuerdig. Leer lassen, wenn Sie keinen Reverse-Proxy mit oeffentlicher IP verwenden.
-AuthElementKey=SmartAuth-Schluessel
+SMARTAUTH_TRUSTED_PROXIES=Vertrauenswürdige Proxy-IPs
+SMARTAUTH_TRUSTED_PROXIESTooltip=Kommagetrennte Liste der IP-Adressen Ihrer vertrauenswürdigen Proxies (z.B.: 10.0.0.1,172.17.0.1). Wenn eine Anfrage von einer dieser IPs kommt, wird der X-Forwarded-For-Header verwendet, um die echte Client-IP zu ermitteln. Private IPs (127.x, 10.x, 172.16-31.x, 192.168.x) sind automatisch vertrauenswürdig. Leer lassen, wenn Sie keinen Reverse-Proxy mit öffentlicher IP verwenden.
+AuthElementKey=SmartAuth-Schlüssel
 SmartauthGeoIPSetupPage=GeoIP-Modul Konfiguration
 SmartAuthDashboard=SmartAuth-Dashboard
 ActiveTokens=Aktive Token
@@ -59,7 +59,7 @@ RateLimitHits=Fehlgeschlagene Anmeldungen
 RefreshSuccessRate=Refresh-Erfolgsrate
 SecurityAlertsDetected=Erkannte Sicherheitswarnungen
 TopUsers=Hauptbenutzer
-RecentRateLimitBlocks=Kuerzliche Blockierungen
+RecentRateLimitBlocks=Kürzliche Blockierungen
 TokenFamiliesStats=Token-Familien-Statistiken
 ActiveFamilies=Aktive Familien
 RevokedFamilies=Widerrufene Familien
@@ -68,66 +68,66 @@ ReplayAttacksDetected=Erkannte Replay-Angriffe
 QuickLinks=Schnelllinks
 ViewLogs=Protokolle anzeigen
 ActiveNow=Jetzt aktiv
-NoRecentBlocks=Keine kuerzlichen Blockierungen
+NoRecentBlocks=Keine kürzlichen Blockierungen
 JustNow=Gerade eben
 ViewDetails=Details anzeigen
-LastActivity=Letzte Aktivitaet
+LastActivity=Letzte Aktivität
 TokenRevoked=Token erfolgreich widerrufen
 ErrorRevokingToken=Fehler beim Widerrufen des Tokens
 TokenNotFound=Token nicht gefunden
-SmartAuthTokenDeleted=Token erfolgreich geloescht
-ErrorDeletingToken=Fehler beim Loeschen des Tokens
-DeleteToken=Token loeschen
-ConfirmDeleteToken=Sind Sie sicher, dass Sie dieses Token endgueltig loeschen moechten? Diese Aktion kann nicht rueckgaengig gemacht werden.
-DeviceRenamed=Geraet erfolgreich umbenannt
-RenameDevice=Geraet umbenennen
+SmartAuthTokenDeleted=Token erfolgreich gelöscht
+ErrorDeletingToken=Fehler beim Löschen des Tokens
+DeleteToken=Token löschen
+ConfirmDeleteToken=Sind Sie sicher, dass Sie dieses Token endgültig löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.
+DeviceRenamed=Gerät erfolgreich umbenannt
+RenameDevice=Gerät umbenennen
 ViewHistory=Verlauf anzeigen
 RevokeToken=Token widerrufen
-ConfirmRevokeToken=Sind Sie sicher, dass Sie dieses Token widerrufen moechten? Das Geraet wird getrennt.
-EnterDeviceName=Geraetename eingeben:
-TokenActivityHistory=Token-Aktivitaetsverlauf
+ConfirmRevokeToken=Sind Sie sicher, dass Sie dieses Token widerrufen möchten? Das Gerät wird getrennt.
+EnterDeviceName=Gerätename eingeben:
+TokenActivityHistory=Token-Aktivitätsverlauf
 SmartAuthLoading=Laden
 SmartAuthCloseDialog=Schließen
 SmartAuthTime=Zeit
 Endpoint=Endpunkt
-NoHistory=Kein Verlauf verfuegbar
+NoHistory=Kein Verlauf verfügbar
 ErrorLoadingHistory=Fehler beim Laden des Verlaufs
 SmartAuthMinutes=Minuten
 SmartAuthHours=Stunden
 Expired=Abgelaufen
 SetupGeoIPForSmartAuth=GeoIP herunterladen und initialisieren
-SmartAuthDevicesMenu=Geraete
+SmartAuthDevicesMenu=Geräte
 SetupGeoIPForSmartAuthFileIsPresent=Die Datei %s ist installiert
 
 # QR pair (cross-device pairing)
 QrPairWaitingScan=Warte auf Scan...
-QrPairWaitingConfirm=Mobilgerat erkannt. Bitte prufen und bestatigen.
-QrPairConfirm=Mobilgerat autorisieren
+QrPairWaitingConfirm=Mobilgerät erkannt. Bitte prüfen und bestätigen.
+QrPairConfirm=Mobilgerät autorisieren
 QrPairCancel=Abbrechen / Ablehnen
-QrPairConfirmed=Gerat autorisiert. Sie konnen die Seite schliessen.
+QrPairConfirmed=Gerät autorisiert. Sie können die Seite schließen.
 QrPairExpired=Der QR-Code ist abgelaufen. Seite neu laden.
 QrPairCancelled=Anfrage abgebrochen.
-QrPairConsumed=Gerat bereits gekoppelt.
-QrPairDeviceLabel=Gerat
+QrPairConsumed=Gerät bereits gekoppelt.
+QrPairDeviceLabel=Gerät
 QrPairClaimIp=Mobil-IP
 QrPairUserAgent=User-Agent
-QrPairCardTitle=Mobilgerat koppeln
-QrPairCardLegend=Scannen Sie diesen QR-Code mit einer SmartMaker-App, um das Gerat zu authentifizieren.
+QrPairCardTitle=Mobilgerät koppeln
+QrPairCardLegend=Scannen Sie diesen QR-Code mit einer SmartMaker-App, um das Gerät zu authentifizieren.
 QrPairRegenerate=Neuen QR-Code erzeugen
 QrPairToggle=Karte einklappen / ausklappen
 Anonymous=anonym
-SmartAuthHereIsYourLastLogs=Ihre letzten API-Verbindungen. Folgen Sie diesem Link, um die <a href="%s">vollstandige Liste</a> zu sehen
+SmartAuthHereIsYourLastLogs=Ihre letzten API-Verbindungen. Folgen Sie diesem Link, um die <a href="%s">vollständige Liste</a> zu sehen
 
 # New-login alert
 SMARTAUTH_NEW_LOGIN_NOTIFY=Bei neuer Anmeldung benachrichtigen
-SMARTAUTH_NEW_LOGIN_NOTIFYTooltip=Wenn aktiviert, erhalt der Benutzer eine E-Mail, sobald ein Token von einer kurzlich nicht gesehenen IP oder einem unbekannten Gerat ausgestellt wird.
-SMARTAUTH_NEW_LOGIN_NOTIFY_LOOKBACK_DAYS=Zeitfenster (Tage) fur bekannte IPs
+SMARTAUTH_NEW_LOGIN_NOTIFYTooltip=Wenn aktiviert, erhält der Benutzer eine E-Mail, sobald ein Token von einer kürzlich nicht gesehenen IP oder einem unbekannten Gerät ausgestellt wird.
+SMARTAUTH_NEW_LOGIN_NOTIFY_LOOKBACK_DAYS=Zeitfenster (Tage) für bekannte IPs
 SMARTAUTH_NEW_LOGIN_NOTIFY_LOOKBACK_DAYSTooltip=Eine IP gilt als bekannt, wenn sie in den letzten N Tagen verwendet wurde.
 NewLoginEmailSubject=SmartAuth-Alarm: neue Anmeldung erkannt
-NewLoginUnknownDevice=unbekanntes Gerat
-NewLoginReasonNewIp=Neue IP-Adresse fur die Anmeldung
-NewLoginReasonNewDevice=Neues Gerat fur die Anmeldung
-NewLoginReasonNewBoth=Neue IP-Adresse und neues Gerat
+NewLoginUnknownDevice=unbekanntes Gerät
+NewLoginReasonNewIp=Neue IP-Adresse für die Anmeldung
+NewLoginReasonNewDevice=Neues Gerät für die Anmeldung
+NewLoginReasonNewBoth=Neue IP-Adresse und neues Gerät
 SmartAuthNewVersionAvailable = SmartAuth: Eine neuere Version ist verfügbar (installiert %s, verfügbar %s). Bitte denken Sie an ein Update.
 SmartAuthPleaseWait = Bitte warten...
 NoData = Keine Daten
@@ -331,6 +331,7 @@ SmartauthVapidPublicKey=Öffentlicher VAPID-Schlüssel
 SmartauthVapidRegenerate=Schlüssel neu generieren
 SmartauthVapidRegenerateConfirm=Das Neugenerieren der VAPID-Schlüssel macht alle bestehenden Push-Abonnements ungültig. Die Benutzer müssen sich erneut anmelden. Fortfahren?
 SmartauthYourEmail=Ihre E-Mail
+SmartauthOptional=optional
 SmartauthYourFeedback=Ihr Feedback
 SmartauthYourRating=Ihre Bewertung
 TokensMassDeleted=%s Token gelöscht
