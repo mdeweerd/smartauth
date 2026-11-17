@@ -11,8 +11,9 @@ This document describes the security mechanisms implemented in the SmartAuth mod
 5. [Rate Limiting](#rate-limiting)
 6. [Input Sanitization](#input-sanitization)
 7. [Logging and Audit](#logging-and-audit)
-8. [Known Dependency Advisories](#known-dependency-advisories)
-9. [Deployment Checklist](#deployment-checklist)
+8. [Accepted Risks](#accepted-risks)
+9. [Known Dependency Advisories](#known-dependency-advisories)
+10. [Deployment Checklist](#deployment-checklist)
 
 ---
 
@@ -189,18 +190,47 @@ The following values are explicitly rejected to prevent client-side bugs from cr
 
 ### How it works
 
-1. Before authentication, both limits are checked
-2. If either limit is exceeded, request is rejected with HTTP 429
-3. Failed attempts are recorded after each check
-4. Successful login does NOT reset the counters (to prevent timing attacks)
+1. Before authentication, the attempt is written and counted in the same
+   transaction (`RateLimiter::enforceLimit()`): a burst of parallel requests no
+   longer reads the count of before the burst and passes all at once
+2. If a limit is exceeded, the request is rejected with HTTP 429 and the
+   refused attempt is not counted, so a flood does not extend its own window
+3. A successful attempt is flagged afterwards (`markSucceeded()`) or released
+   (`forgetAttempt()`), depending on the bucket
+4. Under MVCC an uncommitted attempt of a concurrent transaction stays
+   invisible to the count: requests landing in the same commit window can
+   still pass together, the overshoot is bounded by that concurrency
 
 ### Configuration
 
 Rate limiting parameters are defined in `RateLimiter.php` and can be adjusted:
 
 ```php
-$rateLimiter->checkLimit($identifier, $action, $max_attempts, $window_seconds);
+$rateLimiter->enforceLimit($identifier, $action, $max_attempts, $window_seconds, $countDenied);
 ```
+
+`checkLimit()` followed by `recordAttempt()` is the non-atomic form: do not use
+it on a new endpoint.
+
+### Mail sending endpoints
+
+Every public endpoint that sends a mail is limited per source address AND per
+recipient address, so a sender rotating its addresses cannot flood one
+mailbox: password reset (`password_reset` bucket, 3 per 15 minutes), resend of
+the registration confirmation (cooldown `SMARTAUTH_REGISTER_RESEND_COOLDOWN`
+per account), lookup by email (one mail per cooldown and 5 per day per
+address). These limits are silent: the page answered is the same, so they
+reveal nothing about the address.
+
+### Client address behind a reverse proxy
+
+The address used by the rate limiter comes from `RouteController::get_client_ip()`.
+Without `SMARTAUTH_TRUSTED_PROXIES`, any peer of a loopback or RFC 1918 range
+is trusted to set `X-Real-IP` / `X-Forwarded-For`: a client reaching SmartAuth
+from the same private network can then choose the address it is counted
+under. In production, set `SMARTAUTH_TRUSTED_PROXIES` to the addresses of the
+reverse proxies (comma separated), or `SMARTAUTH_TRUST_PROXY_HEADERS=0` when
+SmartAuth is exposed directly.
 
 ---
 
@@ -218,6 +248,34 @@ All user input is sanitized using the `InputSanitizer` class which provides:
 | `sanitizeIP()` | IP address validation |
 | `sanitizeInt()` | Integer casting with bounds |
 | `sanitizeBool()` | Boolean normalization |
+
+### Route path parameters
+
+The request body and query string go through `RouteController::sanitizeRequestData()`
+(validation schema of the route, or `InputSanitizer::sanitizeAll()`). The
+parameters captured in the route path (`{id}`, `{hash}`, `{path}`...) do not:
+they are merged into the payload afterwards, raw, and take precedence over the
+body. A sanitizer would change legitimate values there (a file name carrying
+`&` for instance). Every controller, SmartAuth or a consumer module, must
+therefore validate its path parameters itself: `(int)` cast for an id,
+`InputSanitizer::sanitizeUUID()` for a UUID, an explicit pattern for a hash or
+a file name, never a direct use in SQL or in a file path.
+
+### Document references
+
+The document listings of the API (`object/{type}/{id}/documents`, the batch
+listing, the `linked_files` of the mappers and of the sync) return in
+`share` a private reference built by `SmartFileRef` (`sa<ecm id>x<HMAC>`,
+signed with `SMARTAUTH_JWT_KEY` and the entity). The download routes
+(`?q=`, `file/{hash}`, the bundle) resolve it and then check the caller's
+rights as for any download.
+
+The `share` column of `llx_ecm_files` is never written by the API: in
+Dolibarr it is the public link of a file, `document.php?hashp=<share>` serves
+it without login. Older versions filled it for every listed document; those
+values stay public until a Dolibarr user removes the share of the file. The
+download routes still accept such a value, for the links published on
+purpose and the values cached by the clients.
 
 ### SQL Injection Protection
 
@@ -262,6 +320,30 @@ Sensitive data is masked before logging:
 All sensitive data is sanitized before logging using `LogSanitizer` to prevent credential leakage in log files.
 
 ---
+
+## Accepted Risks
+
+Weaknesses that were reviewed and kept, with the reason. Revisit them when the
+reason stops being true.
+
+- **Password reset quota spent by a third party.** The per-address bucket
+  (3 requests per 15 minutes) counts every request, so someone sending three
+  requests for an address delays the next link of its owner. Kept because
+  each of these requests still mails a valid link to the owner, and the
+  per-address limit is what stops the address from being flooded.
+- **Response time reveals whether an account exists.** Reset and registration
+  answer the same page in every case, but the SMTP send only happens when the
+  account exists and takes longer. Closing it needs asynchronous mail sending.
+  `/lookup-by-email` mails existing accounts by design, so the existence of an
+  address is partly public anyway.
+- **Scheduled purges run across entities.** `SmartAuth::doScheduledJob()`
+  deletes or cancels expired rows of every entity: one cron job serves the
+  whole instance, and a per-entity filter would leave the other entities
+  unpurged. Only rows already past their expiry are touched.
+- **Sync deletions visible by id.** A pull returns the tombstones of the
+  caller's entity without the per-user visibility filter: a deleted object can
+  no longer be loaded to check who could see it. Only the id and the deletion
+  date of the row are returned, never its data.
 
 ## Known Dependency Advisories
 
@@ -310,6 +392,17 @@ and the condition that would change it are recorded here.
 - [ ] **HTTPS** is enforced (HTTP redirects to HTTPS)
 - [ ] **Debug logging** is disabled (`LOG_DEBUG` statements removed or level raised)
 - [ ] **Database** has the `llx_smartauth_jti_used` table (run `update_009.sql`)
+- [ ] **SMARTAUTH_TRUSTED_PROXIES** lists the reverse proxies (see "Client address behind a reverse proxy")
+
+### Disabling the module is not a revocation
+
+Disabling SmartAuth (`remove()`) revokes nothing: Dolibarr also calls it when a
+module is reloaded or upgraded, and revoking there would sign every user out
+at each upgrade. The mobile JWTs stop working with the module (the API answers
+503), but the OAuth2 access tokens already handed out stay valid at the
+resource servers until they expire, and `/oauth/revoked-jti` disappears with
+the module. After a compromise, revoke first (token list, or rotate the JWT
+and RSA keys), then disable.
 
 ### Server Configuration
 
