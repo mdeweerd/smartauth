@@ -250,6 +250,14 @@ if ($action == 'delete_token' && $permtoedit) {
 // Handle token mass actions: revoke (status=STATUS_REVOKED) or really DELETE
 // every selected token row. Ownership is enforced per row inside the helper.
 if (in_array($action, array('masstokenrevoke', 'masstokendelete'), true) && $permtoedit) {
+	// The action names match none of the prefixes main.inc.php checks, and
+	// GETPOST() also reads the query string: refuse anything but a POST
+	// carrying the session CSRF token, as the device mass actions do.
+	$csrfToken = (string) GETPOST('token', 'alpha');
+	if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || $csrfToken === '' || !hash_equals((string) currentToken(), $csrfToken)) {
+		dol_syslog('[SmartAuth] user_tab.php: action ' . $action . ' refused, not a POST or missing/invalid CSRF token (user ' . ((int) $user->id) . ')', LOG_WARNING);
+		accessforbidden('Bad value for CSRF token');
+	}
 	$tokenAdmin = new SmartAuthUserTokenAdmin($db);
 	$tokIds = GETPOST('toselect', 'array');
 	if ($action === 'masstokendelete') {
@@ -404,7 +412,7 @@ if ($action === 'viewhistory') {
 	$histSql .= " INNER JOIN " . MAIN_DB_PREFIX . "smartauth_auth AS a ON a.rowid = l.fk_key";
 	$histSql .= " WHERE l.fk_key = " . $histTokenId;
 	$histSql .= " AND a.fk_authid = " . $targetUserId;
-	$histSql .= " AND a.entity IN (" . getEntity('smartauth') . ")";
+	$histSql .= " AND a.entity IN (" . getEntity('auth') . ")";
 	$histSql .= " ORDER BY l.tms DESC";
 	$histSql .= $db->plimit(50, 0);
 
@@ -517,8 +525,16 @@ if (in_array($userDeviceAction, array('userdevicerevoke', 'userdevicerename', 'u
 					$udDone++;
 				}
 			} else {
+				// revoke() answers the number of sessions cut, 0 as well for a
+				// device that is not the caller's or already revoked: count the
+				// devices that were really revocable.
+				$udRow = $udRepo->findById($udOne, $udEntity);
+				$udRevocable = $udRow !== null && (int) $udRow['fk_user'] === (int) $user->id
+					&& (int) $udRow['status'] !== SmartAuthUserDevice::STATUS_REVOKED;
 				$udRepo->revoke($udOne, (int) $user->id, $udEntity);
-				$udDone++;
+				if ($udRevocable) {
+					$udDone++;
+				}
 			}
 		}
 		setEventMessages($langs->trans($userDeviceAction === 'userdevicemassdelete' ? 'SmartAuthUserDeviceMassDeleted' : 'SmartAuthUserDeviceMassRevoked', $udDone), null, 'mesgs');
@@ -924,7 +940,7 @@ if ($object->id) {
 	// to $id (so an admin got "TokenNotFound" when revoking what he was shown).
 	// Who may open the card at all is settled above by restrictedArea().
 	$sql .= " AND t.fk_authid = " . $targetUserId;
-	$sql .= " AND t.entity IN (" . getEntity('smartauth') . ")";
+	$sql .= " AND t.entity IN (" . getEntity('auth') . ")";
 
 	// Add where from hooks
 	$parameters = array();
@@ -1343,7 +1359,7 @@ if ($object->id) {
 	// the column was systematically filled would disappear from the list).
 	$sql .= " AND t.fk_key IN (SELECT rowid FROM " . MAIN_DB_PREFIX . "smartauth_auth";
 	$sql .= " WHERE fk_authid = " . $targetUserId;
-	$sql .= " AND entity IN (" . getEntity('smartauth') . "))";
+	$sql .= " AND entity IN (" . getEntity('auth') . "))";
 
 	// Add where from hooks
 	$parameters = array();
