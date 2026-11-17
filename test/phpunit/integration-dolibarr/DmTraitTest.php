@@ -2264,6 +2264,40 @@ class DmTraitTest extends DolibarrRealTestCase
     }
 
     /**
+     * The descriptor is interpolated in the label lookup: a descriptor reading
+     * a secret column is refused and the raw value comes back.
+     */
+    public function testExportExtrafieldDataRefusesASellistOnASecretColumn(): void
+    {
+        $result = $this->exportWithExtrafield('sellist', 'user:pass_crypted:rowid::', 1);
+
+        $this->assertSame(1, (int) $result, 'the password hash of user 1 must not come back as a label');
+    }
+
+    /**
+     * A filter that is more than a condition (UNION, comment) is refused.
+     */
+    public function testExportExtrafieldDataRefusesASellistFilterWithAUnion(): void
+    {
+        $result = $this->exportWithExtrafield('sellist', "c_country:label:rowid::1=1 UNION SELECT value FROM " . MAIN_DB_PREFIX . "const", 1);
+
+        $this->assertSame(1, (int) $result);
+    }
+
+    /**
+     * Dolibarr's $SEL$ subquery keeps working on a table without secrets, and
+     * is refused on a table holding them.
+     */
+    public function testExportExtrafieldDataAcceptsASelSubqueryOnlyOnAPlainTable(): void
+    {
+        $plain = $this->exportWithExtrafield('sellist', "c_country:label:rowid::rowid IN (\$SEL\$ rowid FROM " . MAIN_DB_PREFIX . "c_country WHERE code='FR')", 1);
+        $this->assertSame('France', $plain, 'a $SEL$ filter on a dictionary still resolves the label');
+
+        $secret = $this->exportWithExtrafield('sellist', "c_country:label:rowid::rowid IN (\$SEL\$ rowid FROM " . MAIN_DB_PREFIX . "const)", 1);
+        $this->assertSame(1, (int) $secret, 'a $SEL$ filter reading llx_const is refused');
+    }
+
+    /**
      * Category sellists resolve their label through Form::select_all_categories:
      * the Form object used to be an undefined variable (fatal).
      */

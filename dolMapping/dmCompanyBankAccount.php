@@ -63,6 +63,12 @@ class dmCompanyBankAccount extends dmBase
 		'datem'           => 'datem',
 	];
 
+	// socid is writable: the target company must belong to the caller's
+	// tenant, as for dmContact.
+	protected $foreignKeyGuards = [
+		'socid' => 'thirdparty',
+	];
+
 	// Allowlist for importMappedData() (Dolibarr field names).
 	// 'datec' / 'datem' are audit columns, never writable from the API.
 	protected $writableFields = [

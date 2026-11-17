@@ -1814,6 +1814,13 @@ class SmartAuthClassTest extends DolibarrRealTestCase
         $records = $auth->fetchAll('', '', 0, 0, ['appuid' => 300]);
         $this->assertIsArray($records);
         $this->assertGreaterThanOrEqual(3, count($records));
+
+        // A numeric filter only lets numbers into its IN list.
+        $this->assertSame(-1, $auth->fetchAll('', '', 0, 0, ['fk_authid' => '0) OR (1=1']), 'a condition in a numeric filter is refused');
+        $own = $auth->fetchAll('', '', 0, 0, ['appuid' => 300, 'fk_authid' => (int) $this->testUser->id]);
+        $mixed = $auth->fetchAll('', '', 0, 0, ['appuid' => 300, 'fk_authid' => ((int) $this->testUser->id) . ', 1=1']);
+        $this->assertIsArray($mixed);
+        $this->assertSame(array_keys($own), array_keys($mixed), 'only the number of a mixed list is kept');
     }
 
     /**

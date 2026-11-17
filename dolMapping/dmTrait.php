@@ -939,6 +939,32 @@ trait dmTrait
 					return $this->_castInputValue($objectid, array('type' => $type));
 				}
 
+				// The descriptor (llx_extrafields.param) is interpolated into
+				// the query below: identifiers must be plain names, and the
+				// filter must pass the same check as the options published by
+				// dmHelper (no secret table or column, no separator, comment
+				// or UNION; a subquery only through Dolibarr's $SEL$).
+				$identRx = '/^[A-Za-z0-9_]+$/';
+				$descriptorOk = (bool) preg_match($identRx, (string) $tableName)
+					&& (empty($keyFieldName) || preg_match($identRx, (string) $keyFieldName));
+				foreach (explode('|', (string) $labelFieldName) as $labelPart) {
+					$descriptorOk = $descriptorOk && preg_match($identRx, trim($labelPart));
+				}
+				if (!empty($keyFieldParent)) {
+					$parentParts = explode('|', (string) $keyFieldParent);
+					$descriptorOk = $descriptorOk && isset($parentParts[1]) && preg_match($identRx, $parentParts[1]);
+				}
+				if (!$descriptorOk || !dmHelper::sellistDescriptorIsSafe(
+					(string) $tableName,
+					(string) $labelFieldName,
+					empty($keyFieldName) ? 'rowid' : (string) $keyFieldName,
+					trim((string) $whereFieldOrExtra),
+					true
+				)) {
+					dol_syslog("[SmartAuth] exportExtrafieldData: sellist param of name=$name refused (invalid identifier, sensitive table or column, or unsafe filter), returning raw value", LOG_WARNING);
+					return $this->_castInputValue($objectid, array('type' => $type));
+				}
+
 				$keyList = (empty($keyFieldName) ? 'rowid' : $keyFieldName . ' as rowid');
 
 

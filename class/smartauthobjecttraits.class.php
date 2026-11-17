@@ -59,7 +59,21 @@ trait SmartAuthFetchAllTrait
 			} elseif ($field === 'rowid') {
 				$sqlwhere[] = $column . " = " . ((int) $value);
 			} elseif (preg_match('/^(integer|int|smallint|tinyint|bigint|double|real|price)/', $type)) {
-				$sqlwhere[] = $column . " IN (" . $this->db->sanitize((string) $value) . ")";
+				// Numeric column: only numbers reach the IN list, whatever
+				// the caller passed (a single value or a comma separated list).
+				$numbers = array();
+				foreach (explode(',', (string) $value) as $part) {
+					$part = trim($part);
+					if (is_numeric($part)) {
+						$numbers[] = (string) (0 + $part);
+					}
+				}
+				if (empty($numbers)) {
+					$this->errors[] = 'Bad filter value';
+					dol_syslog("[SmartAuth] " . get_class($this) . "::fetchAll - refused non numeric filter on " . $field, LOG_WARNING);
+					return -1;
+				}
+				$sqlwhere[] = $column . " IN (" . implode(',', $numbers) . ")";
 			} elseif (strpos((string) $value, '%') === false) {
 				$sqlwhere[] = $column . " = '" . $this->db->escape((string) $value) . "'";
 			} else {

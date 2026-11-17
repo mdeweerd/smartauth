@@ -150,15 +150,22 @@ class dmHelper
 	 * column named like a secret, and an extra WHERE that is a plain
 	 * condition (no statement separator, comment, subquery or UNION).
 	 *
+	 * Dolibarr lets a filter hold a subquery written with the $SEL$
+	 * placeholder. With $allowSelPlaceholder, such a subquery is accepted
+	 * (still without separator, comment, UNION or a table holding secrets);
+	 * a SELECT written literally never is.
+	 *
 	 * @param   string  $table
 	 * @param   string  $labelCol
 	 * @param   string  $valueCol
 	 * @param   string  $extraWhere
+	 * @param   bool    $allowSelPlaceholder
 	 * @return  bool
 	 */
-	private static function _sellistDescriptorIsSafe($table, $labelCol, $valueCol, $extraWhere)
+	public static function sellistDescriptorIsSafe($table, $labelCol, $valueCol, $extraWhere, $allowSelPlaceholder = false)
 	{
-		if (preg_match('/^(const|oauth_|smartauth_|user_param|session)/i', $table)) {
+		$secretTable = '/^(const|oauth_|smartauth_|user_param|session)/i';
+		if (preg_match($secretTable, $table)) {
 			return false;
 		}
 		$secretCol = '/(pass|api_?key|token|secret|salt|otp|hash|cookie)/i';
@@ -167,6 +174,13 @@ class dmHelper
 		}
 		if ($extraWhere === '') {
 			return true;
+		}
+		if ($allowSelPlaceholder) {
+			// A subquery may only read a table that holds no secret.
+			if (preg_match('/\b(\w*_)?(const|user_param|session)\b|oauth_|smartauth_/i', $extraWhere)) {
+				return false;
+			}
+			$extraWhere = str_replace('$SEL$', '', $extraWhere);
 		}
 		if (preg_match('/(;|--|#|\/\*|\*\/)/', $extraWhere)) {
 			return false;
@@ -242,7 +256,7 @@ class dmHelper
 		// are published to the client. Never read a secret column or a table
 		// holding secrets, and never run a filter that is more than a plain
 		// condition.
-		if (!self::_sellistDescriptorIsSafe($table, $labelCol, $valueCol, $extraWhere)) {
+		if (!self::sellistDescriptorIsSafe($table, $labelCol, $valueCol, $extraWhere)) {
 			dol_syslog("[SmartAuth] _customFilterAttributeTypeSellist refused descriptor '" . dol_trunc($str, 120) . "' (sensitive table or column, or unsafe filter)", LOG_WARNING);
 			return ['type' => 'select', 'options' => []];
 		}
