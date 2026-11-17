@@ -233,7 +233,7 @@ if (!empty($top_users)) {
 			$tmpuser = new User($db);
 			$tmpuser->fetch($user_stat['user_id']);
 			print $tmpuser->getNomUrl(1, '', 0, 0, 24, 0, 'login');
-			print ' <span class="opacitymedium">('.$tmpuser->email.')</span>';
+			print ' <span class="opacitymedium">('.dol_escape_htmltag($tmpuser->email).')</span>';
 		} else {
 			print '<span class="opacitymedium">'.$langs->trans("Unknown").'</span>';
 		}
