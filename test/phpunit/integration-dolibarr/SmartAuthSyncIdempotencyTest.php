@@ -107,6 +107,53 @@ class SmartAuthSyncIdempotencyTest extends DolibarrRealTestCase
     }
 
     /**
+     * The key is reserved before the create: a second push of the same change
+     * cannot reserve it, sees it pending (0), then the created id once the
+     * first one completes.
+     */
+    public function testAReservedKeyIsHeldUntilCompleted(): void
+    {
+        $this->assertTrue($this->cache->reserve('client-a', 'tmp-r', 'thirdparty', 7, 1));
+        $this->assertFalse($this->cache->reserve('client-a', 'tmp-r', 'thirdparty', 7, 1), 'the second reservation of a key is refused');
+        $this->assertSame(0, $this->cache->findServerId('client-a', 'tmp-r', 'thirdparty', 1), 'pending while the create runs');
+
+        $this->assertTrue($this->cache->complete('client-a', 'tmp-r', 'thirdparty', 555, 1));
+        $this->assertSame(555, $this->cache->findServerId('client-a', 'tmp-r', 'thirdparty', 1));
+        $resql = $this->db->query("SELECT COUNT(*) AS nb FROM " . $this->table . " WHERE temp_id = 'tmp-r'");
+        $this->assertSame(1, (int) $this->db->fetch_object($resql)->nb, 'a single row per key');
+    }
+
+    /**
+     * A failed create gives the key back, so the retry can create.
+     */
+    public function testAReleasedKeyCanBeReservedAgain(): void
+    {
+        $this->assertTrue($this->cache->reserve('client-a', 'tmp-f', 'thirdparty', 7, 1));
+        $this->assertTrue($this->cache->release('client-a', 'tmp-f', 'thirdparty', 1));
+        $this->assertNull($this->cache->findServerId('client-a', 'tmp-f', 'thirdparty', 1));
+        $this->assertTrue($this->cache->reserve('client-a', 'tmp-f', 'thirdparty', 7, 1));
+    }
+
+    /**
+     * A reservation left by a killed process is dropped once stale, a fresh
+     * one is not; a completed row is never dropped.
+     */
+    public function testOnlyAStaleReservationIsDropped(): void
+    {
+        $this->assertTrue($this->cache->reserve('client-a', 'tmp-fresh', 'thirdparty', 7, 1));
+        $this->assertFalse($this->cache->dropStalePending('client-a', 'tmp-fresh', 'thirdparty', 1));
+
+        $sql = "INSERT INTO " . $this->table . " (client_uuid, temp_id, object_type, server_id, fk_user, created_at, entity)";
+        $sql .= " VALUES ('client-a', 'tmp-stale', 'thirdparty', 0, 7, '" . $this->db->idate(dol_now() - \SmartAuthSyncIdempotency::PENDING_STALE_SECONDS - 60) . "', 1)";
+        $this->assertNotFalse($this->db->query($sql), $this->db->lasterror());
+        $this->assertTrue($this->cache->dropStalePending('client-a', 'tmp-stale', 'thirdparty', 1));
+        $this->assertNull($this->cache->findServerId('client-a', 'tmp-stale', 'thirdparty', 1));
+
+        $this->insertAged('tmp-done', \SmartAuthSyncIdempotency::PENDING_STALE_SECONDS + 60);
+        $this->assertFalse($this->cache->dropStalePending('client-a', 'tmp-done', 'thirdparty', 1));
+    }
+
+    /**
      * deleteOld() drops rows older than the given age, keeps the recent
      * ones and returns how many it removed.
      */

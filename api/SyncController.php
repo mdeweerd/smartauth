@@ -860,6 +860,7 @@ class SyncController
      * @apiSuccess {Object[]} conflicts Changes that resulted in conflicts
      * @apiSuccess {Object[]} errors Changes that failed
      * @apiSuccess {Object} id_mapping Mapping of temp_id to server_id for creates
+     * @apiSuccess {Object[]} [ignored_fields] Applied changes written without some of their keys (refused by the field allowlist, the denylist or the cross-tenant link guard): {temp_id?, id, fields[]}. Present only when not empty.
      * @apiSuccess {String} server_time Current server timestamp
      * @param array $payload Request payload
      */
@@ -954,11 +955,38 @@ class SyncController
                         // lost on the wire) returns the original server_id
                         // instead of duplicating the object. Keyed on
                         // (client_uuid, temp_id, object_type); needs a temp_id.
+                        // The key is reserved before the create, so two
+                        // concurrent pushes of the same change cannot both
+                        // create the object.
                         $idem = null;
                         if (!empty($temp_id)) {
                             dol_include_once('/smartauth/class/smartauthsyncidempotency.class.php');
                             $idem = new \SmartAuthSyncIdempotency($this->db);
-                            $replayId = $idem->findServerId($client_uuid, (string) $temp_id, $object_type, (int) $conf->entity);
+                            $idemEntity = (int) $conf->entity;
+                            $replayId = $idem->findServerId($client_uuid, (string) $temp_id, $object_type, $idemEntity);
+                            if ($replayId === 0 && $idem->dropStalePending($client_uuid, (string) $temp_id, $object_type, $idemEntity)) {
+                                dol_syslog("[SmartAuth] SyncController::push - abandoned create reservation dropped for temp_id=" . $temp_id, LOG_WARNING);
+                                $replayId = null;
+                            }
+                            if ($replayId === null && !$idem->reserve($client_uuid, (string) $temp_id, $object_type, (int) $user->id, $idemEntity)) {
+                                $replayId = $idem->findServerId($client_uuid, (string) $temp_id, $object_type, $idemEntity);
+                                if ($replayId === null) {
+                                    dol_syslog("[SmartAuth] SyncController::push - create reservation failed for temp_id=" . $temp_id, LOG_ERR);
+                                    $result['errors'][] = [
+                                        'temp_id' => $temp_id,
+                                        'error' => 'Create failed',
+                                    ];
+                                    break;
+                                }
+                            }
+                            if ($replayId === 0) {
+                                dol_syslog("[SmartAuth] SyncController::push - create of temp_id=" . $temp_id . " already running, retry later", LOG_INFO);
+                                $result['errors'][] = [
+                                    'temp_id' => $temp_id,
+                                    'error' => 'Create already in progress',
+                                ];
+                                break;
+                            }
                             if ($replayId !== null) {
                                 dol_syslog("[SmartAuth] SyncController::push - idempotent create replay temp_id=" . $temp_id . " -> " . $replayId);
                                 $result['success'][] = $replayId;
@@ -968,13 +996,26 @@ class SyncController
                         }
 
                         $createResult = $this->processCreate($config, $data, $user);
-                        if ($createResult['success']) {
-                            if ($idem !== null) {
-                                $idem->record($client_uuid, (string) $temp_id, $object_type, (int) $createResult['id'], (int) $user->id, (int) $conf->entity);
+                        if ($idem !== null) {
+                            if ($createResult['success']) {
+                                $idem->complete($client_uuid, (string) $temp_id, $object_type, (int) $createResult['id'], $idemEntity);
+                            } else {
+                                $idem->release($client_uuid, (string) $temp_id, $object_type, $idemEntity);
                             }
+                        }
+                        if ($createResult['success']) {
                             $result['success'][] = $createResult['id'];
                             if ($temp_id) {
                                 $result['id_mapping'][$temp_id] = $createResult['id'];
+                            }
+                            if (!empty($createResult['ignored_fields'])) {
+                                // Written without these keys: the client must
+                                // not believe it stored them.
+                                $result['ignored_fields'][] = [
+                                    'temp_id' => $temp_id,
+                                    'id' => $createResult['id'],
+                                    'fields' => array_values($createResult['ignored_fields']),
+                                ];
                             }
                         } else {
                             $result['errors'][] = [
@@ -995,6 +1036,12 @@ class SyncController
                         $updateResult = $this->processUpdate($config, $id, $data, $base_tms, $client->rowid, $user);
                         if ($updateResult['success']) {
                             $result['success'][] = $id;
+                            if (!empty($updateResult['ignored_fields'])) {
+                                $result['ignored_fields'][] = [
+                                    'id' => $id,
+                                    'fields' => array_values($updateResult['ignored_fields']),
+                                ];
+                            }
                         } elseif (!empty($updateResult['conflict'])) {
                             // Guarded: every refusal path (permission, tenant,
                             // missing row) returns success=false with no
@@ -2374,9 +2421,10 @@ class SyncController
             return ['success' => false, 'error' => 'Permission denied'];
         }
 
-        // Map data to object properties (whitelist + denylist gated, CR-6 fix)
+        // Map data to object properties (whitelist + denylist gated, CR-6 fix).
+        // The refused keys are reported back with the result.
         $extrafieldsApplied = false;
-        $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
+        $ignoredFields = $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
 
         if ($this->externalWriteDenies($config, $object, true)) {
             return ['success' => false, 'error' => 'Permission denied'];
@@ -2399,7 +2447,7 @@ class SyncController
             ];
         }
 
-        return ['success' => true, 'id' => $result];
+        return ['success' => true, 'id' => $result, 'ignored_fields' => $ignoredFields];
     }
 
     /**
@@ -2527,7 +2575,7 @@ class SyncController
         $this->loadExistingExtrafields($object, $config, 'processUpdate');
         $extrafieldsApplied = false;
         try {
-            $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
+            $ignoredFields = $this->applyDataToObject($object, $data, $config, $extrafieldsApplied);
         } catch (\Exception $e) {
             // The row lock taken above must not outlive this change.
             $this->db->rollback();
@@ -2557,7 +2605,7 @@ class SyncController
         }
 
         $this->db->commit();
-        return ['success' => true];
+        return ['success' => true, 'ignored_fields' => $ignoredFields];
     }
 
     /**
@@ -2814,15 +2862,21 @@ class SyncController
 
         // Optimistic concurrency, as documented for every non-create change:
         // an object edited since the client saw it is not deleted blindly.
-        // Compared as instants, the pull hands tms out in ISO 8601.
+        // Compared as instants, the pull hands tms out in ISO 8601. The row
+        // is locked from the tms read to the delete, as processUpdate does,
+        // so an update landing in between is not wiped out unseen.
+        $inTx = false;
         if (!empty($base_tms)) {
-            $serverTms = $this->readRawTms($config, (int) $id);
             $baseTs = $this->tmsInstant($base_tms);
             if ($baseTs === false) {
                 dol_syslog('[SmartAuth] SyncController::processDelete: invalid base_tms for ' . $objectTypeForLog . ' id=' . (int) $id, LOG_WARNING);
                 return ['success' => false, 'error' => 'Invalid base_tms'];
             }
+            $this->db->begin();
+            $inTx = true;
+            $serverTms = $this->readRawTms($config, (int) $id, true);
             if ($serverTms !== null && strtotime($serverTms) !== $baseTs) {
+                $this->db->rollback();
                 dol_syslog('[SmartAuth] SyncController::processDelete: ' . $objectTypeForLog . ' id=' . (int) $id . ' changed since base_tms, delete refused', LOG_INFO);
                 return [
                     'success' => false,
@@ -2851,9 +2905,16 @@ class SyncController
             // The row's own entity is recorded so a client of another tenant
             // is not told about this deletion.
             $this->createTombstone($config['table'], $id, $user->id, $object->entity ?? null);
+            if ($inTx) {
+                $this->db->commit();
+            }
             return ['success' => true];
         }
 
+        if ($inTx) {
+            $this->db->rollback();
+        }
+        dol_syslog('[SmartAuth] SyncController::processDelete: delete of ' . $objectTypeForLog . ' id=' . (int) $id . ' failed: ' . ($object->error ?: 'unknown error'), LOG_WARNING);
         return ['success' => false, 'error' => $object->error ?: 'Delete failed'];
     }
 
@@ -2877,14 +2938,18 @@ class SyncController
     /**
      * Read the raw tms column of a row, null when the table has none.
      *
-     * @param array $config Sync type config
-     * @param int   $id     Row primary key
+     * @param array $config    Sync type config
+     * @param int   $id        Row primary key
+     * @param bool  $forUpdate Lock the row until the end of the open transaction
      * @return string|null
      */
-    private function readRawTms($config, $id)
+    private function readRawTms($config, $id, $forUpdate = false)
     {
         $sql = "SELECT * FROM " . MAIN_DB_PREFIX . $config['table'];
         $sql .= " WHERE " . $this->syncPk($config) . " = " . (int) $id;
+        if ($forUpdate) {
+            $sql .= " FOR UPDATE";
+        }
         $resql = $this->db->query($sql);
         if (!$resql) {
             dol_syslog('[SmartAuth] SyncController::readRawTms: query failed: ' . $this->db->lasterror(), LOG_ERR);

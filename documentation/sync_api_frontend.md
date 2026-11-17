@@ -1,6 +1,6 @@
 # Sync API - Documentation Frontend
 
-Documentation technique pour l'implementation du client de synchronisation offline.
+Documentation technique pour l'implémentation du client de synchronisation offline.
 
 ## Vue d'ensemble
 
@@ -17,17 +17,17 @@ L'API Sync permet aux applications mobiles/web de fonctionner en mode offline av
 
 ### Flux de synchronisation
 
-1. **Enregistrement** : Le client s'enregistre aupres du serveur
-2. **Pull initial** : Recuperation de toutes les donnees (premier sync)
-3. **Travail offline** : Modifications stockees localement
+1. **Enregistrement** : Le client s'enregistre auprès du serveur
+2. **Pull initial** : Récupération de toutes les données (premier sync)
+3. **Travail offline** : Modifications stockées localement
 4. **Push** : Envoi des modifications au serveur
-5. **Resolution des conflits** : Gestion manuelle si necessaire
+5. **Résolution des conflits** : Gestion manuelle si nécessaire
 
 ---
 
 ## Authentification
 
-Toutes les requetes necessitent un token JWT valide.
+Toutes les requêtes nécessitent un token JWT valide.
 
 ```http
 Authorization: Bearer <access_token>
@@ -55,9 +55,9 @@ Enregistre un nouveau client de synchronisation.
 
 | Champ | Type | Requis | Description |
 |-------|------|--------|-------------|
-| `client_uuid` | string | Oui | UUID unique du client (genere cote client) |
+| `client_uuid` | string | Oui | UUID unique du client (généré côté client) |
 | `app_version` | string | Non | Version de l'application |
-| `sync_scope` | string[] | Non | Types d'objets a synchroniser (defaut: tous) |
+| `sync_scope` | string[] | Non | Types d'objets à synchroniser (défaut: tous) |
 
 **Response (200):**
 
@@ -78,7 +78,7 @@ Enregistre un nouveau client de synchronisation.
 
 ### GET /sync/pull
 
-Recupere les modifications depuis le serveur.
+Récupère les modifications depuis le serveur.
 
 **Query Parameters:**
 
@@ -122,7 +122,7 @@ GET /sync/pull?client_uuid=550e8400-e29b-41d4-a716-446655440000&object_type=thir
 }
 ```
 
-> **Important:** Le champ `tms` est le timestamp de derniere modification serveur. Il doit etre conserve pour la detection des conflits lors du push.
+> **Important:** Le champ `tms` est le timestamp de dernière modification serveur. Il doit être conservé pour la détection des conflits lors du push.
 
 ---
 
@@ -169,8 +169,8 @@ Envoie les modifications locales vers le serveur.
 | `action` | string | Oui | `create`, `update`, ou `delete` |
 | `id` | number | Oui* | ID serveur de l'objet (*sauf pour create) |
 | `temp_id` | string | Non | ID temporaire local (pour create) |
-| `base_tms` | string | Oui* | Timestamp de base pour detection conflit (*sauf create) |
-| `data` | object | Oui* | Donnees de l'objet (*sauf delete) |
+| `base_tms` | string | Oui* | Timestamp de base pour détection conflit (*sauf create) |
+| `data` | object | Oui* | Données de l'objet (*sauf delete) |
 
 **Response (200):**
 
@@ -205,10 +205,16 @@ Envoie les modifications locales vers le serveur.
 
 | Champ | Description |
 |-------|-------------|
-| `success` | IDs des objets synchronises avec succes |
-| `conflicts` | Liste des conflits detectes (resolution manuelle requise) |
+| `success` | IDs des objets synchronisés avec succès |
+| `conflicts` | Liste des conflits détectés (résolution manuelle requise) |
 | `errors` | Liste des erreurs (validation, permissions, etc.) |
-| `id_mapping` | Mapping temp_id -> server_id pour les creations |
+| `id_mapping` | Mapping temp_id -> server_id pour les créations |
+| `ignored_fields` | Présent seulement s'il n'est pas vide. Une entrée `{temp_id?, id, fields}` par création ou modification appliquée sans certaines de ses clés (champ non autorisé en écriture, lien vers un objet d'une autre entité). Le client doit recharger l'objet : ces valeurs ne sont pas enregistrées |
+
+Une création rejouée alors que la première est encore en cours (même `temp_id`,
+deux envois simultanés) revient dans `errors` avec `"Create already in
+progress"` : l'objet n'est créé qu'une fois, le client renvoie la création
+plus tard et reçoit alors l'identifiant d'origine.
 
 Une suppression accompagnée d'un `base_tms` antérieur à la dernière modification
 de l'objet n'est pas appliquée : elle revient dans `conflicts` avec
@@ -303,7 +309,7 @@ GET /sync/conflicts?client_uuid=550e8400-e29b-41d4-a716-446655440000
 
 ### POST /sync/conflicts/{id}/resolve
 
-Resout un conflit de synchronisation.
+Résout un conflit de synchronisation.
 
 **Request:**
 
@@ -320,15 +326,15 @@ Resout un conflit de synchronisation.
 | Champ | Type | Requis | Description |
 |-------|------|--------|-------------|
 | `resolution` | string | Oui | `client`, `server`, ou `merged` |
-| `data` | object | Non* | Donnees finales (*requis si resolution=merged) |
+| `data` | object | Non* | Données finales (*requis si resolution=merged) |
 
-**Strategies de resolution:**
+**Stratégies de résolution:**
 
 | Strategy | Description |
 |----------|-------------|
-| `client` | Garder la version client (ecrase le serveur) |
+| `client` | Garder la version client (écrase le serveur) |
 | `server` | Garder la version serveur (abandonne les modifications client) |
-| `merged` | Fusion manuelle (necessite le champ `data`) |
+| `merged` | Fusion manuelle (nécessite le champ `data`) |
 
 **Response (200):**
 
@@ -351,23 +357,23 @@ Resout un conflit de synchronisation.
 | `contact` | `llx_socpeople` | Contacts |
 | `product` | `llx_product` | Produits et services |
 
-### Priorite de synchronisation
+### Priorité de synchronisation
 
-Les objets ont une priorite de sync qui determine l'ordre de traitement:
+Les objets ont une priorité de sync qui détermine l'ordre de traitement:
 
-- **high**: thirdparty, contact (synchronises en premier)
+- **high**: thirdparty, contact (synchronisés en premier)
 - **medium**: product
 - **low**: dictionnaires (readonly)
 
 ---
 
-## Schema IndexedDB recommande
+## Schéma IndexedDB recommandé
 
 ```javascript
 const dbSchema = {
     version: 1,
     stores: {
-        // Stockage des objets synchronises
+        // Stockage des objets synchronisés
         thirdparties: {
             keyPath: 'id',
             indexes: {
@@ -402,7 +408,7 @@ const dbSchema = {
             }
         },
 
-        // Metadonnees de synchronisation
+        // Métadonnées de synchronisation
         sync_meta: {
             keyPath: 'key'
         }
@@ -439,7 +445,7 @@ const dbSchema = {
 
 ---
 
-## Implementation du client
+## Implémentation du client
 
 ### Classe SyncManager (exemple)
 
@@ -456,7 +462,7 @@ class SyncManager {
         // Ouvrir IndexedDB
         this.db = await this.openDatabase();
 
-        // Recuperer ou generer client_uuid
+        // Récupérer ou générer client_uuid
         let meta = await this.db.get('sync_meta', 'client_uuid');
         if (!meta) {
             this.clientUUID = crypto.randomUUID();
@@ -478,7 +484,7 @@ class SyncManager {
     }
 
     async pull(objectType) {
-        // Recuperer le dernier timestamp de sync
+        // Récupérer le dernier timestamp de sync
         const lastSyncKey = `last_sync_${objectType}`;
         const meta = await this.db.get('sync_meta', lastSyncKey);
         const lastSyncAt = meta?.value || null;
@@ -489,7 +495,7 @@ class SyncManager {
             last_sync_at: lastSyncAt
         });
 
-        // Appliquer les mises a jour
+        // Appliquer les mises à jour
         for (const item of response.updated) {
             await this.db.put(this.getStoreName(objectType), {
                 ...item,
@@ -497,12 +503,12 @@ class SyncManager {
             });
         }
 
-        // Supprimer les objets marques comme supprimes
+        // Supprimer les objets marqués comme supprimés
         for (const deleted of response.deleted) {
             await this.db.delete(this.getStoreName(objectType), deleted.id);
         }
 
-        // Mettre a jour le timestamp
+        // Mettre à jour le timestamp
         await this.db.put('sync_meta', {
             key: lastSyncKey,
             value: response.server_time
@@ -512,7 +518,7 @@ class SyncManager {
     }
 
     async push(objectType) {
-        // Recuperer les modifications en attente
+        // Récupérer les modifications en attente
         const queue = await this.db.getAllFromIndex(
             'sync_queue',
             'object_type',
@@ -521,7 +527,7 @@ class SyncManager {
 
         if (queue.length === 0) return { success: [] };
 
-        // Preparer les changements
+        // Préparer les changements
         const changes = queue.map(item => ({
             action: item.action,
             id: item.object_id,
@@ -536,7 +542,7 @@ class SyncManager {
             changes: changes
         });
 
-        // Traiter les succes
+        // Traiter les succès
         for (const localItem of queue) {
             const isSuccess = response.success.includes(localItem.object_id) ||
                 (localItem.temp_id && response.id_mapping[localItem.temp_id]);
@@ -545,7 +551,7 @@ class SyncManager {
                 // Supprimer de la queue
                 await this.db.delete('sync_queue', localItem.local_id);
 
-                // Mettre a jour l'ID si creation
+                // Mettre à jour l'ID si création
                 if (localItem.temp_id && response.id_mapping[localItem.temp_id]) {
                     const newId = response.id_mapping[localItem.temp_id];
                     const storeName = this.getStoreName(objectType);
@@ -563,7 +569,7 @@ class SyncManager {
         return response;
     }
 
-    // Ajouter une modification a la queue
+    // Ajouter une modification à la queue
     async queueChange(objectType, action, objectId, data, baseTms = null) {
         const tempId = action === 'create' ? `local-${Date.now()}` : null;
 
@@ -594,7 +600,7 @@ class SyncManager {
         return this.apiCall('POST', `/sync/conflicts/${conflictId}/resolve`, body);
     }
 
-    // Synchronisation complete
+    // Synchronisation complète
     async fullSync() {
         const objectTypes = ['thirdparty', 'contact', 'product'];
         const results = { pulls: {}, pushes: {}, errors: [] };
@@ -651,7 +657,7 @@ class SyncManager {
     }
 
     async openDatabase() {
-        // Implementation avec idb ou IndexedDB natif
+        // Implémentation avec idb ou IndexedDB natif
         // ...
     }
 }
@@ -661,11 +667,11 @@ class SyncManager {
 
 ## Gestion des conflits (UI)
 
-### Ecran de resolution recommande
+### Écran de résolution recommandé
 
 ```
 +--------------------------------------------------+
-|  Conflit detecte sur: Entreprise ABC             |
+|  Conflit détecté sur: Entreprise ABC             |
 |  Object: thirdparty #123                         |
 +--------------------------------------------------+
 |                                                  |
@@ -685,10 +691,10 @@ class SyncManager {
 +--------------------------------------------------+
 ```
 
-### Flux de resolution
+### Flux de résolution
 
 1. Afficher les conflits en attente (`GET /sync/conflicts`)
-2. Presenter les differences champ par champ
+2. Présenter les différences champ par champ
 3. Laisser l'utilisateur choisir pour chaque champ
 4. Envoyer la resolution (`POST /sync/conflicts/{id}/resolve`)
 
@@ -698,12 +704,12 @@ class SyncManager {
 
 | Code HTTP | Description |
 |-----------|-------------|
-| 400 | Requete invalide (parametre manquant ou invalide) |
-| 401 | Token JWT invalide ou expire |
-| 404 | Client non enregistre ou conflit non trouve |
+| 400 | Requête invalide (paramètre manquant ou invalide) |
+| 401 | Token JWT invalide ou expiré |
+| 404 | Client non enregistré ou conflit non trouvé |
 | 500 | Erreur serveur interne |
 
-**Exemple de reponse d'erreur:**
+**Exemple de réponse d'erreur:**
 
 ```json
 {
@@ -715,24 +721,24 @@ class SyncManager {
 
 ## Bonnes pratiques
 
-### 1. Synchronisation incrementale
+### 1. Synchronisation incrémentale
 
-Toujours utiliser `last_sync_at` pour ne recuperer que les modifications depuis le dernier sync.
+Toujours utiliser `last_sync_at` pour ne récupérer que les modifications depuis le dernier sync.
 
-### 2. Ordre des operations
+### 2. Ordre des opérations
 
 1. **Push** les modifications locales d'abord
-2. **Pull** les nouvelles donnees ensuite
+2. **Pull** les nouvelles données ensuite
 3. Cela minimise les conflits
 
 ### 3. Gestion du mode offline
 
 ```javascript
-// Detecter l'etat de connexion
+// Détecter l'état de connexion
 window.addEventListener('online', () => syncManager.fullSync());
 window.addEventListener('offline', () => showOfflineIndicator());
 
-// Verifier avant chaque operation
+// Vérifier avant chaque opération
 if (navigator.onLine) {
     await syncManager.fullSync();
 }
@@ -755,17 +761,17 @@ async function syncWithRetry(maxRetries = 3) {
 
 ### 5. Stockage du tms
 
-Toujours conserver le `tms` des objets lors du pull. Ce timestamp est essentiel pour la detection des conflits lors du push.
+Toujours conserver le `tms` des objets lors du pull. Ce timestamp est essentiel pour la détection des conflits lors du push.
 
 ### 6. IDs temporaires
 
-Pour les creations, utiliser des IDs temporaires (ex: `local-{timestamp}`) et les remplacer par les vrais IDs serveur apres le push via `id_mapping`.
+Pour les créations, utiliser des IDs temporaires (ex: `local-{timestamp}`) et les remplacer par les vrais IDs serveur après le push via `id_mapping`.
 
 ---
 
 ## Changelog
 
-- **v1.0.0** (2025-01): Implementation initiale Phase 1 (MVP)
-  - Types supportes: thirdparty, contact, product
-  - Detection de conflits basee sur tms
-  - Resolution manuelle des conflits
+- **v1.0.0** (2025-01): Implémentation initiale Phase 1 (MVP)
+  - Types supportés: thirdparty, contact, product
+  - Détection de conflits basée sur tms
+  - Résolution manuelle des conflits
