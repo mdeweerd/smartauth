@@ -163,6 +163,37 @@ function smartauthPrintListFieldTitles($object, $arrayfields, $param, $sortfield
 }
 
 /**
+ * Print the search filter of a list column built on $object->fields.
+ *
+ * A field linked to a SmartAuth class (type 'integer:SmartAuthDevices:smartauth/...')
+ * cannot go through showInputField() on Dolibarr 19 to 21: those versions resolve
+ * the link from "<element>@<module>:<field>", and the element of our classes
+ * ('auth', 'logs') does not match any class file, so selectForForms() falls back to
+ * the bare class name, has no path to include and prints
+ * "selectForForms: Error bad setup of field". Handing selectForForms() the full
+ * "Class:path" description takes the path that works from Dolibarr 18 to develop.
+ * Links to core classes keep showInputField(), which enables the ajax search mode
+ * on Dolibarr 22 and later.
+ *
+ * @param Form         $form    Form helper of the page
+ * @param CommonObject $object  Object whose fields describe the columns
+ * @param array<string,mixed> $val Field definition
+ * @param string       $key     Field name
+ * @param mixed        $value   Current search value
+ * @param string       $morecss CSS classes of the input
+ * @return string HTML of the filter
+ */
+function smartauthShowSearchInputField($form, $object, $val, $key, $value, $morecss)
+{
+	$reg = array();
+	if (preg_match('/^integer:([^:]+):(smartauth\/[^:]+)/', (string) $val['type'], $reg)) {
+		return $form->selectForForms($reg[1].':'.$reg[2], 'search_'.$key, (int) $value, '1', '', '', $morecss);
+	}
+
+	return $object->showInputField($val, $key, $value, '', '', 'search_', $morecss, 1);
+}
+
+/**
  * Refuse the request unless it carries the CSRF token of the session.
  *
  * For state-changing actions triggered by a GET link: main.inc.php only

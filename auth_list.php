@@ -83,6 +83,7 @@ require_once DOL_DOCUMENT_ROOT . '/core/lib/company.lib.php';
 
 // load module libraries
 dol_include_once('/smartauth/class/smartauth.class.php');
+dol_include_once('/smartauth/lib/smartauth.lib.php');
 
 // for other modules
 //dol_include_once('/othermodule/class/otherobject.class.php');
@@ -615,7 +616,7 @@ foreach ($object->fields as $key => $val) {
 		if (!empty($val['arrayofkeyval']) && is_array($val['arrayofkeyval'])) {
 			print $form->selectarray('search_' . $key, $val['arrayofkeyval'], (isset($search[$key]) ? $search[$key] : ''), $val['notnull'], 0, 0, '', 1, 0, 0, '', 'maxwidth100' . ($key == 'status' ? ' search_status width100 onrightofpage' : ''), 1);
 		} elseif ((strpos($val['type'], 'integer:') === 0) || (strpos($val['type'], 'sellist:') === 0)) {
-			print $object->showInputField($val, $key, (isset($search[$key]) ? $search[$key] : ''), '', '', 'search_', $cssforfield . ' maxwidth250', 1);
+			print smartauthShowSearchInputField($form, $object, $val, $key, (isset($search[$key]) ? $search[$key] : ''), $cssforfield . ' maxwidth250');
 		} elseif (preg_match('/^(date|timestamp|datetime)/', $val['type'])) {
 			print '<div class="nowrap">';
 			print $form->selectDate($search[$key . '_dtstart'] ? $search[$key . '_dtstart'] : '', "search_" . $key . "_dtstart", 0, 0, 1, '', 1, 0, 0, '', '', '', '', 1, '', $langs->trans('From'));
