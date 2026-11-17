@@ -175,7 +175,11 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         $this->assertSame(0, $this->countResetTokens('user', (int) $testUser->id));
     }
 
-    public function testRequestResetMatchesViaContactEmail(): void
+    /**
+     * The address of the linked contact (often a shared mailbox) does not
+     * reach the account: only the user's own address does.
+     */
+    public function testRequestResetIgnoresTheContactEmail(): void
     {
         $contactEmail = 'contactonly_' . uniqid() . '@example.com';
 
@@ -188,8 +192,8 @@ class PasswordResetControllerTest extends DolibarrRealTestCase
         $result = $this->controller->requestReset(['email' => $contactEmail]);
         $this->assertEquals(200, $result[1]);
 
-        // Token stored for the user subject even though user.email is empty.
-        $this->assertSame(1, $this->countResetTokens('user', (int) $testUser->id));
+        // Same generic answer, but no reset link for the account.
+        $this->assertSame(0, $this->countResetTokens('user', (int) $testUser->id));
     }
 
     public function testRequestResetWithPortalAccountStoresAccountToken(): void

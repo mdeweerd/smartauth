@@ -199,17 +199,13 @@ class PasswordResetController
     }
 
     /**
-     * Resolve the active llx_user account that owns the given email.
+     * Resolve the active llx_user account whose own address (llx_user.email)
+     * is the given email. Only active accounts (statut = 1) of the current
+     * entity are considered.
      *
-     * The email is matched, in priority order, against:
-     *   1. llx_user.email (the account's own address)
-     *   2. the linked thirdparty llx_societe.email (via user.fk_soc)
-     *   3. the linked contact llx_socpeople.email (via user.fk_socpeople)
-     *
-     * This covers self-service portal accounts (external users linked to a
-     * contact/thirdparty) whose llx_user.email is empty or differs from the
-     * address the visitor knows. Only active accounts (statut = 1) in the
-     * current entity are considered.
+     * The address of the linked thirdparty or contact is NOT used: it is
+     * often a shared mailbox (contact@company), and whoever reads it would
+     * receive the reset link of the account.
      *
      * @param string $email Validated, trimmed email.
      * @return \stdClass|null Row with rowid, pass_temp, user_email, or null.
@@ -222,16 +218,9 @@ class PasswordResetController
 
         $sql = "SELECT u.rowid, u.pass_temp, u.email AS user_email";
         $sql .= " FROM " . MAIN_DB_PREFIX . "user u";
-        $sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "socpeople sp ON sp.rowid = u.fk_socpeople";
-        $sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "societe s ON s.rowid = u.fk_soc";
         $sql .= " WHERE u.statut = 1";
         $sql .= " AND u.entity IN (" . getEntity('user') . ")";
-        $sql .= " AND (LOWER(u.email) = '" . $e . "' OR LOWER(sp.email) = '" . $e . "' OR LOWER(s.email) = '" . $e . "')";
-        // Prefer an exact user.email match, then the thirdparty, then the contact.
-        $sql .= " ORDER BY CASE";
-        $sql .= " WHEN LOWER(u.email) = '" . $e . "' THEN 0";
-        $sql .= " WHEN LOWER(s.email) = '" . $e . "' THEN 1";
-        $sql .= " ELSE 2 END";
+        $sql .= " AND LOWER(u.email) = '" . $e . "'";
         $sql .= " LIMIT 1";
 
         $resql = $db->query($sql);
