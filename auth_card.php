@@ -102,6 +102,19 @@ if (!empty($backtopagejsfields)) {
 	$dol_openinpopup = $tmpbacktopagejsfields[0];
 }
 
+// backtopage and backtopageforcancel must stay on this site: the cancel
+// branch of core/actions_addupdatedelete.inc.php redirects to them before any
+// permission check, so a crafted absolute URL made an open redirect.
+dol_include_once('/smartauth/api/OAuth2/RedirectTarget.php');
+if ($backtopage !== '' && !\SmartAuth\Api\OAuth2\RedirectTarget::isLocalPath($backtopage)) {
+	dol_syslog('[SmartAuth] auth card: backtopage outside the site ignored', LOG_WARNING);
+	$backtopage = '';
+}
+if ($backtopageforcancel !== '' && !\SmartAuth\Api\OAuth2\RedirectTarget::isLocalPath($backtopageforcancel)) {
+	dol_syslog('[SmartAuth] auth card: backtopageforcancel outside the site ignored', LOG_WARNING);
+	$backtopageforcancel = '';
+}
+
 // Initialize technical objects
 $object = new SmartAuth($db);
 $extrafields = new ExtraFields($db);
