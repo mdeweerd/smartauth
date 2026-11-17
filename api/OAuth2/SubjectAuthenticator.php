@@ -284,11 +284,19 @@ final class SubjectAuthenticator
     {
         require_once DOL_DOCUMENT_ROOT . '/user/class/user.class.php';
 
+        global $conf;
+
         $user = new \User($this->db);
 
-        $result = $user->fetch('', $username);
+        // Scoped to the entity of the portal, as authenticateAccount() and
+        // authenticateAdherent() are. With entity -1, User::fetch() only
+        // filters when a Dolibarr user is logged in, which is never the case
+        // here: a login of another entity would sign in. Multicompany in
+        // transverse mode (users shared by every entity) still searches all.
+        $entity = (int) ($conf->entity ?? 1);
+        $result = $user->fetch('', $username, '', 0, $entity);
         if ($result <= 0) {
-            $result = $user->fetch('', '', '', 0, -1, $username);
+            $result = $user->fetch('', '', '', 0, $entity, $username);
         }
 
         if ($result <= 0) {

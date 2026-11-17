@@ -123,6 +123,28 @@ class SubjectAuthenticatorTest extends DolibarrRealTestCase
     }
 
     /**
+     * The portal has no logged-in Dolibarr user, so User::fetch() with entity
+     * -1 searched every entity: a login of entity 2 signed in on the portal
+     * of entity 1.
+     */
+    public function testUserOfAnotherEntityCannotSignInOnThisPortal(): void
+    {
+        global $user;
+        $login = 'otherent_' . uniqid();
+        $other = $this->createTestUser(['login' => $login, 'pass' => 'OtherPass123', 'statut' => 1]);
+        $this->assertNotFalse($this->db->query("UPDATE " . MAIN_DB_PREFIX . "user SET entity = 2 WHERE rowid = " . ((int) $other->id)));
+
+        $savedUser = $user;
+        $user = new \User($this->db);
+        try {
+            $this->assertNull($this->auth->authenticate($login, 'OtherPass123'), 'login of entity 2 refused on entity 1');
+            $this->assertNull($this->auth->authenticate($login . '@example.invalid', 'OtherPass123'));
+        } finally {
+            $user = $savedUser;
+        }
+    }
+
+    /**
      * llx_user hashes go through dol_verifyHash(), as for the core login:
      * an account still stored as sha1(md5()) (pre password_hash Dolibarr)
      * must log in, and only with its own password.
