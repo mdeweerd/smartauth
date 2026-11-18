@@ -1864,15 +1864,15 @@ document.addEventListener('keydown', function(e) {
 	}
 
 	function postQrAction(action) {
-		var fd = new FormData();
-		fd.append('action', action);
-		fd.append('id', String(userId));
-		fd.append('pairing_id', pairingId);
-		fd.append('token', csrfToken);
 		return fetch(window.location.pathname, {
 			method: 'POST',
 			credentials: 'same-origin',
-			body: fd,
+			body: new URLSearchParams({
+				action: action,
+				id: String(userId),
+				pairing_id: pairingId,
+				token: csrfToken
+			}),
 			headers: { 'Accept': 'application/json' }
 		}).then(function (r) { return r.json(); });
 	}
