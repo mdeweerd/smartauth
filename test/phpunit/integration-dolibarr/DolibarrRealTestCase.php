@@ -45,6 +45,17 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
     private $staticSnapshot = [];
 
     /**
+     * Properties of the global $mysoc before the test. The constructor of
+     * every core PDF and ODT model writes the default language country
+     * ("US" for en_US) into an empty $mysoc->country_code, through the
+     * $this->emetteur reference: a test that validates a document would
+     * otherwise change the country seen by the next classes.
+     *
+     * @var array<string, mixed>|null
+     */
+    private $mysocSnapshot;
+
+    /**
      * Identifier of the account running the suite, used to keep the temp
      * directories of two users on the same machine apart.
      */
@@ -65,6 +76,7 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
         global $db, $conf, $user, $langs;
 
         $this->serverSnapshot = $_SERVER;
+        $this->mysocSnapshot = is_object($GLOBALS['mysoc'] ?? null) ? get_object_vars($GLOBALS['mysoc']) : null;
         $this->staticSnapshot = [];
         foreach (self::STATIC_STATE_CLASSES as $class) {
             foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_STATIC) as $prop) {
@@ -138,6 +150,20 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
             }
         }
         $this->staticSnapshot = [];
+        // Same object, its properties put back: other objects keep a
+        // reference to it (emetteur of the PDF models, $this->mysoc...).
+        if ($this->mysocSnapshot !== null && is_object($GLOBALS['mysoc'] ?? null)) {
+            $mysoc = $GLOBALS['mysoc'];
+            foreach (array_keys(get_object_vars($mysoc)) as $name) {
+                if (!array_key_exists($name, $this->mysocSnapshot)) {
+                    unset($mysoc->$name);
+                }
+            }
+            foreach ($this->mysocSnapshot as $name => $value) {
+                $mysoc->$name = $value;
+            }
+        }
+        $this->mysocSnapshot = null;
 
         parent::tearDown();
     }
