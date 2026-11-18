@@ -131,11 +131,11 @@
         },
         {
             "name": "cap-rel/dolibarr-module-tests",
-            "version": "v1.0.2",
+            "version": "v1.1.5",
             "source": {
                 "type": "git",
                 "url": "https://inligit.fr/cap-rel/dolibarr/dolibarr-module-tests",
-                "reference": "05705035e89e2733df206cdf81d0dce05a4455e2"
+                "reference": "cca1c48a3c40c53129922b85fcd57477bf83496d"
             },
             "require": {
                 "ext-curl": "*",
@@ -156,6 +156,7 @@
                 "ext-sqlite3": "Required by the SQLite driver of the Dolibarr the HTTP and integration harness run on, checked when they start"
             },
             "bin": [
+                "bin/dolibarr-module-tests",
                 "bin/link-local-sqlite-driver"
             ],
             "type": "library",
@@ -176,7 +177,7 @@
                 "sqlite",
                 "testing"
             ],
-            "time": "2026-10-16T14:39:52+00:00"
+            "time": "2026-10-28T20:50:53+00:00"
         },
         {
             "name": "doctrine/instantiator",
