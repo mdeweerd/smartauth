@@ -133,11 +133,21 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
     }
 
     /**
-     * Put $_SERVER and the static state of STATIC_STATE_CLASSES back as they
-     * were before the test, whatever the test set or removed.
+     * Close a transaction the test left open, then put $_SERVER, $mysoc and
+     * the static state of STATIC_STATE_CLASSES back as they were before it.
+     *
+     * A transaction left open turns the rollback() of every later test into
+     * a mere decrement of the nesting level: their failures would point at
+     * the wrong test. A test that passed while leaving one open fails here;
+     * after a failed test it is only closed, the leak being a consequence
+     * (an error raised between begin() and commit() in the core).
      */
     protected function tearDown(): void
     {
+        $leakedLevel = (int) ($this->db->transaction_opened ?? 0);
+        while ((int) ($this->db->transaction_opened ?? 0) > 0) {
+            $this->db->rollback();
+        }
         if ($this->serverSnapshot !== null) {
             $_SERVER = $this->serverSnapshot;
             $this->serverSnapshot = null;
@@ -166,6 +176,10 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
         $this->mysocSnapshot = null;
 
         parent::tearDown();
+
+        if ($leakedLevel > 0 && !$this->hasFailed()) {
+            $this->fail('The test left ' . $leakedLevel . ' database transaction(s) open, rolled back in tearDown(): every begin() needs its commit() or rollback()');
+        }
     }
 
     /**
