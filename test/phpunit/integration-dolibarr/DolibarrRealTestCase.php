@@ -29,6 +29,22 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
     private $serverSnapshot;
 
     /**
+     * Classes whose static state is put back by tearDown(): a test that
+     * calls RouteCache::init('testmodule') must not leave the next classes
+     * without the module name the bootstrap set.
+     *
+     * @var string[]
+     */
+    private const STATIC_STATE_CLASSES = [\SmartAuth\Api\RouteCache::class];
+
+    /**
+     * Static properties of STATIC_STATE_CLASSES before the test.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private $staticSnapshot = [];
+
+    /**
      * Identifier of the account running the suite, used to keep the temp
      * directories of two users on the same machine apart.
      */
@@ -49,6 +65,13 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
         global $db, $conf, $user, $langs;
 
         $this->serverSnapshot = $_SERVER;
+        $this->staticSnapshot = [];
+        foreach (self::STATIC_STATE_CLASSES as $class) {
+            foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_STATIC) as $prop) {
+                $prop->setAccessible(true);
+                $this->staticSnapshot[$class][$prop->getName()] = $prop->getValue();
+            }
+        }
 
         // Put back the real Dolibarr globals before anything else. The unit
         // tests share this process and some of them leave $db holding a
@@ -98,8 +121,8 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
     }
 
     /**
-     * Put $_SERVER back as it was before the test, whatever the test set or
-     * removed (request method, content type, authorization headers...).
+     * Put $_SERVER and the static state of STATIC_STATE_CLASSES back as they
+     * were before the test, whatever the test set or removed.
      */
     protected function tearDown(): void
     {
@@ -107,6 +130,14 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
             $_SERVER = $this->serverSnapshot;
             $this->serverSnapshot = null;
         }
+        foreach ($this->staticSnapshot as $class => $values) {
+            foreach ($values as $name => $value) {
+                $prop = new \ReflectionProperty($class, $name);
+                $prop->setAccessible(true);
+                $prop->setValue(null, $value);
+            }
+        }
+        $this->staticSnapshot = [];
 
         parent::tearDown();
     }
