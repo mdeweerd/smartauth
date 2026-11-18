@@ -121,6 +121,13 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
         // modules and grant the admin the rights those paths check, mirroring a
         // real instance where these modules are active. Keep in sync with the
         // 'rights' keys of SyncController::$syncableObjects.
+        //
+        // A module flagged enabled must have its tables, as on a real
+        // instance: with the ticket flag on, Categorie::delete() deletes from
+        // llx_categorie_ticket, absent from the SQLite baseline until modTicket
+        // is activated. Without this, a test passed only when an earlier class
+        // had activated the module. No-op once the table exists.
+        $this->activateCoreModule('modTicket', 'categorie_ticket');
         $this->grantBusinessModuleRights($user);
 
         $this->testUser = $user;
