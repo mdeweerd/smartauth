@@ -238,22 +238,25 @@ class dmThirdparty extends dmBase
 	 * 2.2.0 and the goal is to delete it as a single hunk.
 	 *
 	 * @param   object  $societe  Dolibarr Societe
-	 * @return  string            data: URI base64-encoded
+	 * @return  string|null       data: URI base64-encoded, or null when the
+	 *                            thumbnail of the logo cannot be read
 	 */
 	private function _legacyLogoBase64($societe)
 	{
 		global $conf;
-		$dir     = $conf->societe->multidir_output[$societe->entity] . "/" . $societe->id . "/logos/thumbs";
-		$logo = $dir . '/' . $this->_miniLogoFileName($societe->logo);
-		$logoBase64 = "";
-		if (file_exists($logo)) {
-			$type = pathinfo($logo, PATHINFO_EXTENSION);
-		} else {
-			$logo = dol_buildpath("/smartlivraisons/img/logo.png", 0);
-			$type = pathinfo($logo, PATHINFO_EXTENSION);
+		$entity = (int) $societe->entity;
+		if (empty($conf->societe->multidir_output[$entity])) {
+			dol_syslog("[SmartAuth] dmThirdparty::_legacyLogoBase64 - no thirdparty document dir for entity " . $entity . ", logo of thirdparty " . (int) $societe->id . " not sent", LOG_WARNING);
+			return null;
 		}
-		$logoBase64 = 'data:image/' . $type . ';base64,' . base64_encode(file_get_contents($logo));
-		return $logoBase64;
+		$dir  = $conf->societe->multidir_output[$entity] . "/" . (int) $societe->id . "/logos/thumbs";
+		$logo = $dir . '/' . $this->_miniLogoFileName($societe->logo);
+		$content = is_readable($logo) ? file_get_contents($logo) : false;
+		if ($content === false) {
+			dol_syslog("[SmartAuth] dmThirdparty::_legacyLogoBase64 - thumbnail " . $logo . " of thirdparty " . (int) $societe->id . " not readable, logo not sent", LOG_WARNING);
+			return null;
+		}
+		return 'data:image/' . pathinfo($logo, PATHINFO_EXTENSION) . ';base64,' . base64_encode($content);
 	}
 
 	/**

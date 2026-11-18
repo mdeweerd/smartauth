@@ -737,6 +737,31 @@ class ThirdpartyMediaTest extends DolibarrRealTestCase
 		}
 	}
 
+	public function testDmThirdpartyLogoDataUrlIsNullWhenTheThumbnailIsMissing(): void
+	{
+		$soc = $this->createTestSociete();
+		// Full logo only: the legacy transport reads the thumbnail, absent here.
+		$logo = $this->createLogoOnDisk($soc, 'png', false);
+
+		$obj = new \stdClass();
+		$obj->id = $soc->id;
+		$obj->entity = 1;
+		$obj->logo = $logo['filename'];
+
+		$this->assertNull((new dmThirdparty())->fieldFilterValueLogoDataUrl($obj));
+	}
+
+	public function testDmThirdpartyLogoDataUrlIsNullWithoutDocumentDirForTheEntity(): void
+	{
+		$obj = new \stdClass();
+		$obj->id = 1;
+		// setUp() configures the document dir of entities 0 and 1 only.
+		$obj->entity = 5;
+		$obj->logo = 'company_logo.png';
+
+		$this->assertNull((new dmThirdparty())->fieldFilterValueLogoDataUrl($obj));
+	}
+
 	public function testDmThirdpartyDerivedFieldsExportedViaMapper(): void
 	{
 		// Use a real fetched Societe + the real mapper so this exercises
