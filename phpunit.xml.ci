@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="test/phpunit/bootstrap.php"
+         colors="true"
+         verbose="true"
+         stopOnFailure="false"
+         stopOnDefect="false"
+         cacheResult="true"
+         executionOrder="defects"
+         cacheResultFile=".phpunit.cache/test-results.xml">
+
+    <testsuites>
+        <testsuite name="unit">
+            <directory>test/phpunit/unit</directory>
+        </testsuite>
+        <!-- Integration (real Dolibarr on SQLite) and HTTP tests have their own
+             configs: phpunit-integration-dolibarr.xml, phpunit-http.xml. -->
+    </testsuites>
+
+    <!-- Coverage is OFF here on purpose: a <coverage> block scans every included
+         directory and writes the reports on every run, even a filtered one (this
+         suite: 0.076s without, 3.2s with). Use phpunit-coverage.xml instead:
+         php -d pcov.enabled=1 -d pcov.directory=. vendor/bin/phpunit -c phpunit-coverage.xml -->
+
+    <php>
+        <ini name="error_reporting" value="E_ALL"/>
+        <ini name="display_errors" value="stderr"/>
+        <ini name="display_startup_errors" value="true"/>
+    </php>
+</phpunit>

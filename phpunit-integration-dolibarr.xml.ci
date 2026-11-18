@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="test/phpunit/integration-dolibarr/bootstrap.php"
+         colors="true"
+         verbose="true"
+         stopOnFailure="false"
+         stopOnDefect="false"
+         cacheResult="true"
+         executionOrder="defects"
+         cacheResultFile=".phpunit.cache/integration-dolibarr-test-results.xml">
+
+    <testsuites>
+        <testsuite name="integration-dolibarr">
+            <directory>test/phpunit/integration-dolibarr</directory>
+        </testsuite>
+    </testsuites>
+
+    <!-- No <coverage> block: see phpunit-coverage.xml, which runs this suite
+         plus the unit one under the same bootstrap, with the reports turned on
+         for the dedicated CI job. The unit suite has its own job on
+         phpunit.xml, so it is not repeated here. -->
+
+    <groups>
+        <exclude>
+            <group>unit-only</group>
+        </exclude>
+    </groups>
+
+    <php>
+        <ini name="error_reporting" value="-1"/>
+        <ini name="display_errors" value="stderr"/>
+    </php>
+</phpunit>

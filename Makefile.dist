@@ -16,7 +16,7 @@ STUBS_REPO   ?= /home/groups/devs/code/caprel-stubs
 GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 
 .DEFAULT_GOAL := help
-.PHONY: help test zip check-zip deploy-doc screenshots screenshots-auto phpstan annonce annonce-check dolinews dolinews-client \
+.PHONY: help test captests-report zip check-zip deploy-doc screenshots screenshots-auto phpstan annonce annonce-check dolinews dolinews-client \
 	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitry dolitry-howto \
 	doliwiki doliwiki-go doliwiki-check publish publish-check release-tag release-verify stubs
 
@@ -79,6 +79,7 @@ help:
 	@echo 'Usage: make <target>'
 	@echo ''
 	@echo '  test           -  run the unit, Dolibarr integration and HTTP suites'
+	@echo '  captests-report - run every suite and report the coverage to capTests (CAPTESTS_VERSION=x.y.z)'
 	@echo '  phpstan        -  run static analysis with PHPStan'
 	@echo '  zip            -  create distributable zip archive'
 	@echo '  check-zip      -  fail if the built zip carries a development dependency'
@@ -133,6 +134,12 @@ test:
 	vendor/bin/phpunit
 	vendor/bin/phpunit -c phpunit-integration-dolibarr.xml
 	vendor/bin/phpunit -c phpunit-http.xml
+
+# Runs the three suites without stopping at the first failure and reports the
+# results of the tests tagged @group SMA-nnn to capTests, for the version of the
+# descriptor unless CAPTESTS_VERSION says otherwise (test/captests/README.md).
+captests-report:
+	CAPTESTS_VERSION=$(or $(CAPTESTS_VERSION),$(VERSION)) test/captests/report.sh
 
 deploy-doc:
 	@test -n "$(MODULE)" || { echo "ERROR: MODULE is empty"; exit 1; }
