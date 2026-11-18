@@ -20,6 +20,15 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
     protected $testDevice;
 
     /**
+     * $_SERVER as it was before the test, put back by tearDown(): the
+     * controller tests simulate requests through it, and the suite runs in a
+     * single process (capdoc:TESTING.md#4. Nettoyage entre les tests).
+     *
+     * @var array<string, mixed>|null
+     */
+    private $serverSnapshot;
+
+    /**
      * Identifier of the account running the suite, used to keep the temp
      * directories of two users on the same machine apart.
      */
@@ -38,6 +47,8 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
     protected function setUp(): void
     {
         global $db, $conf, $user, $langs;
+
+        $this->serverSnapshot = $_SERVER;
 
         // Put back the real Dolibarr globals before anything else. The unit
         // tests share this process and some of them leave $db holding a
@@ -84,6 +95,20 @@ abstract class DolibarrRealTestCase extends \CapRel\DolibarrModuleTests\Integrat
 
         // Create a default test device for FK constraints (fk_device_id is NOT NULL in many tables)
         $this->testDevice = $this->createTestDevice();
+    }
+
+    /**
+     * Put $_SERVER back as it was before the test, whatever the test set or
+     * removed (request method, content type, authorization headers...).
+     */
+    protected function tearDown(): void
+    {
+        if ($this->serverSnapshot !== null) {
+            $_SERVER = $this->serverSnapshot;
+            $this->serverSnapshot = null;
+        }
+
+        parent::tearDown();
     }
 
     /**

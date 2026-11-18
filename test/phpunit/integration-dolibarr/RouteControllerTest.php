@@ -1117,44 +1117,78 @@ class RouteControllerTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test get method registers GET route
+     * Run a route registration under the given request method, then restore
+     * $_SERVER: the result must not depend on what an earlier test left there.
+     *
+     * @param string   $requestMethod method of the simulated request
+     * @param callable $register      registration to run
+     * @return string output produced by the registration
+     */
+    private function registerUnderMethod(string $requestMethod, callable $register): string
+    {
+        $hadMethod = array_key_exists('REQUEST_METHOD', $_SERVER);
+        $originalMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+        $_SERVER['REQUEST_METHOD'] = $requestMethod;
+        ob_start();
+        try {
+            $register();
+        } finally {
+            $output = (string) ob_get_clean();
+            if ($hadMethod) {
+                $_SERVER['REQUEST_METHOD'] = $originalMethod;
+            } else {
+                unset($_SERVER['REQUEST_METHOD']);
+            }
+        }
+        return $output;
+    }
+
+    /**
+     * Test get method registers GET route: another request method returns early
      */
     public function testGetMethodRegistersRoute(): void
     {
-        // This test just verifies the method doesn't throw an error
-        RouteController::get('/test', 'TestClass', 'testMethod', false);
+        $output = $this->registerUnderMethod('POST', function () {
+            RouteController::get('/test', 'TestClass', 'testMethod', false);
+        });
 
-        $this->assertTrue(true);
+        $this->assertSame('', $output);
     }
 
     /**
-     * Test post method registers POST route
+     * Test post method registers POST route: another request method returns early
      */
     public function testPostMethodRegistersRoute(): void
     {
-        RouteController::post('/test', 'TestClass', 'testMethod', false);
+        $output = $this->registerUnderMethod('GET', function () {
+            RouteController::post('/test', 'TestClass', 'testMethod', false);
+        });
 
-        $this->assertTrue(true);
+        $this->assertSame('', $output);
     }
 
     /**
-     * Test put method registers PUT route
+     * Test put method registers PUT route: another request method returns early
      */
     public function testPutMethodRegistersRoute(): void
     {
-        RouteController::put('/test', 'TestClass', 'testMethod', false);
+        $output = $this->registerUnderMethod('GET', function () {
+            RouteController::put('/test', 'TestClass', 'testMethod', false);
+        });
 
-        $this->assertTrue(true);
+        $this->assertSame('', $output);
     }
 
     /**
-     * Test delete method registers DELETE route
+     * Test delete method registers DELETE route: another request method returns early
      */
     public function testDeleteMethodRegistersRoute(): void
     {
-        RouteController::delete('/test', 'TestClass', 'testMethod', false);
+        $output = $this->registerUnderMethod('GET', function () {
+            RouteController::delete('/test', 'TestClass', 'testMethod', false);
+        });
 
-        $this->assertTrue(true);
+        $this->assertSame('', $output);
     }
 
     // ============================================================================
