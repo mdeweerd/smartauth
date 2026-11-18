@@ -1,5 +1,40 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.70 -- 20261118
+
+Filter tokens and API logs by device on Dolibarr 19 to 21, the filter showed an error
+Count failed logins on the dashboard instead of every token refresh, on PostgreSQL too
+Show the weekly change of active tokens on the dashboard, it always read 0 %
+Read the refresh success rate from the request log instead of a constant 0.0 %
+Translate the dashboard, the API logs list and the setup page title in every language
+Stop a user email from injecting code into the SmartAuth dashboard
+Refuse forged links that could revoke or delete every token of a user from the SmartAuth tab
+Count only the devices really revoked by the SmartAuth tab mass action
+Stop the cancel button of the token and device cards from sending to another site
+Send at most one "you already have an account" mail per address per cooldown, 5 a day
+Stop a push sent to a device from reaching the subscription of another user
+Show a non-admin only their own notifications in the push log
+Check the CSRF token when creating the Dolibarr OAuth client, testing it or sending feedback
+Stop a user from renaming or taking over the device of another user
+Count login, registration and token attempts before checking them, so bursts hit the limit
+Ignore a forgot password form submitted from another site
+Refuse on the SSO portal a login that belongs to another entity
+Disable the portal accounts of a self-service account when it is deleted
+Create an object once when the same offline change is pushed twice at the same time
+Do not delete through sync an object that was changed in the meantime
+Tell the PWA which fields of a synced change were not saved
+Record document downloads in the API log
+Refuse extrafield lists that would publish a secret column in the API
+Refuse through the API a bank account attached to a company of another tenant
+Refuse non numeric values in the numeric filters of the API lists
+Keep IPv6 addresses whole in the API log
+Send no logo instead of another module's logo when a third party thumbnail is missing
+Ship only the README and ChangeLog Markdown files in the release zip
+Fix the accents of the Spanish, Portuguese, German, Polish and Italian translations
+Stop publishing every listed document as a public Dolibarr link that needs no login
+Let the holder of the address choose the password from the confirmation email
+Send a password reset link only to the address of the account, not of its company
+
 ## 2.0.68 -- 20261113
 
 Show an external user only the customers, contacts and documents of its own company
