@@ -1,8 +1,8 @@
 ---
-title: "SmartAuth 2.0.68 : utilisateurs externes cloisonnés à leur société, listes de photos et correctifs Dolibarr 23 et 24"
-summary: "Un utilisateur externe ne voit plus, dans les applications SmartMaker, que les tiers, contacts et documents de sa propre société. Les listes de choix ne publient jamais de colonne secrète. Les fiches Dolibarr reçoivent des listes de photos, et cette version rassemble les correctifs des 2.0.62 à 2.0.66, non diffusées."
+title: "SmartAuth 2.0.70 : documents privés, inscription et mot de passe oublié verrouillés, tableau de bord juste"
+summary: "Les applications SmartMaker ne publient plus les documents par un lien public de Dolibarr. L'inscription fait choisir le mot de passe depuis le mail de confirmation, le lien de réinitialisation ne part qu'à l'adresse du compte, et une série d'accès indus aux appareils, notifications et jetons d'autrui est fermée. Le tableau de bord affiche enfin des chiffres exacts."
 type: release
-version: "2.0.68"
+version: "2.0.70"
 focus: security
 project: smartauth
 maturity: stable
@@ -12,75 +12,71 @@ dolibarr_max: 24
 locale: fr_FR
 ---
 
-Cette version rassemble aussi le contenu des 2.0.62, 2.0.64 et 2.0.66, qui
-n'ont pas été diffusées. Elle corrige deux défauts de sécurité : installez-la
-sans attendre si des utilisateurs externes se connectent à vos applications.
+Cette version est avant tout une version de sécurité : installez-la sans
+attendre, en particulier si vos applications affichent des documents ou si
+l'inscription libre est ouverte.
 
-## Les utilisateurs externes cloisonnés à leur société
+## Les documents ne sont plus publiés par un lien public
 
-Un utilisateur Dolibarr rattaché à un tiers (portail client, sous-traitant) ne
-voit dans Dolibarr que les données de sa société. Dans les applications
-SmartMaker, la façade d'objets et le moteur de synchronisation ne vérifiaient
-que son droit Dolibarr : avec le droit de lire les tiers, il obtenait tous les
-tiers, contacts, propositions et factures de l'entité.
+Pour chaque document listé par une application SmartMaker, SmartAuth créait un
+lien de partage public de Dolibarr : un lien qui ouvre le fichier sans connexion
+et n'expire jamais. Les applications reçoivent maintenant une référence privée,
+qui n'ouvre rien par elle-même : chaque téléchargement vérifie les droits de
+l'utilisateur connecté, et il est inscrit dans le journal de l'API.
 
-SmartAuth applique maintenant la même frontière que Dolibarr, en lecture comme
-en écriture, y compris pour les modifications poussées après une période hors
-connexion. Un utilisateur externe ne peut pas non plus rattacher une fiche à une
-autre société. La façade et la synchronisation partagent une seule
-implémentation de cette garde, pour qu'elles ne divergent plus.
+Les liens créés par les versions précédentes restent publics : retirez le
+partage des fichiers qui ne doivent pas l'être, dans l'onglet **Fichiers
+joints** de leur fiche.
 
-## Aucune colonne secrète dans une liste de choix
+## Inscription et mot de passe oublié
 
-Les applications reçoivent les options des champs "liste issue d'une table".
-Quand la définition d'une telle liste venait de données importées par un module
-plutôt que d'un champ déclaré par l'administrateur, elle pouvait viser n'importe
-quelle table. SmartAuth refuse désormais les tables et colonnes qui portent des
-secrets (mots de passe, clés, jetons, constantes, sessions) et tout filtre qui
-n'est pas une simple condition ; le refus est journalisé.
+- Le mot de passe se choisit sur la page ouverte par le lien du mail de
+  confirmation, plus dans le formulaire d'inscription : on ne peut plus inscrire
+  l'adresse d'un tiers pour prendre son compte à la confirmation.
+- Le lien de réinitialisation ne part qu'à l'adresse de l'utilisateur, plus à
+  celle de sa société ou de son contact, souvent une boîte partagée.
+- Le formulaire "mot de passe oublié" refuse une demande venue d'un autre site,
+  et le mail "vous avez déjà un compte" part au plus une fois par délai
+  d'attente et cinq fois par jour pour une même adresse.
+- Les tentatives de connexion, d'inscription et d'obtention de jeton sont
+  comptées avant d'être vérifiées : une rafale simultanée atteint la limite.
+- Le portail SSO refuse un identifiant d'une autre entité, et la suppression
+  d'un compte inscrit en libre-service désactive ses accès au portail.
 
-## Plus de faux conflits à la synchronisation
+## Les appareils, notifications et jetons d'autrui hors d'atteinte
 
-Le moteur de synchronisation comparait la date de modification envoyée par
-l'application, au format ISO 8601 que lui sert le pull, à la date brute de la
-base : les deux ne coïncidaient jamais, et chaque modification faite hors
-connexion revenait en conflit. La comparaison se fait maintenant en instants,
-comme pour la suppression, et `server_tms` est renvoyé au format du pull.
+- Un utilisateur ne peut plus renommer ni s'approprier l'appareil d'un autre,
+  ni recevoir ses notifications push ; le journal des notifications ne montre à
+  un non-administrateur que les siennes.
+- Un lien piégé ne peut plus révoquer ni supprimer les jetons d'un utilisateur
+  depuis l'onglet **SmartAuth** de sa fiche, et le bouton **Annuler** des fiches
+  de jeton et d'appareil ne renvoie plus vers un autre site.
+- Les actions d'administration du client OAuth vérifient le jeton de sécurité
+  de la page, et le tableau de bord échappe l'adresse e-mail des utilisateurs.
 
-## Des listes de photos sur les fiches Dolibarr
+## Un tableau de bord qui dit juste
 
-Un champ supplémentaire dont le code commence par `smartlistphoto_` devient une
-liste de photos annotées dans les applications SmartMaker, sur les
-interventions, les projets, les contacts et les adhérents. Chaque photo est un
-document joint de la fiche. Le nombre maximal de photos se règle dans un nouvel
-onglet de la configuration de SmartAuth, **Champs des applications** (20 par
-défaut, de 1 à 100), et le réglage d'un champ supprimé est purgé par la tâche
-planifiée.
+Les connexions échouées comptent les vrais échecs et non chaque
+rafraîchissement de jeton, y compris sous PostgreSQL. L'évolution hebdomadaire
+des jetons actifs et le taux de réussite des rafraîchissements, bloqués à 0 %,
+affichent leur vraie valeur. Le tableau de bord et la liste des journaux de
+l'API sont traduits, et leur filtre par appareil fonctionne sur Dolibarr 19 à
+21.
 
-## Applications et intégrateurs
+## Synchronisation hors ligne et intégrateurs
 
-- Les champs dont le nom contient un point (`member.birth`) gardent leur valeur
-  au lieu d'arriver vides ; un nouveau type de schéma `map` déclare les champs
-  indexés par du texte libre (lignes d'une grille, libellés).
-- L'en-tête `Idempotency-Key` est accepté par la politique CORS par défaut : une
-  application servie depuis un autre domaine relance un envoi interrompu sans
-  créer de doublon.
-- Un identifiant d'appareil absent ou mal formé à la connexion répond une erreur
-  explicite (400) au lieu d'une erreur serveur.
-- Le cache des routes se construit proprement quand les premières requêtes d'une
-  installation arrivent ensemble, sans avertissement `open_basedir`.
+- Une même modification envoyée deux fois en même temps ne crée plus deux
+  fiches, une suppression n'efface plus une fiche modifiée entre-temps, et
+  l'application apprend quels champs n'ont pas été enregistrés.
+- Le champ `share` des listes de documents porte la référence privée ; il
+  s'utilise comme avant avec `?q=` ou `file/{hash}`.
+- Les listes de choix qui liraient une colonne secrète sont refusées, un compte
+  bancaire ne peut plus être rattaché à une société hors du périmètre de
+  l'utilisateur, et les filtres numériques refusent ce qui n'est pas un nombre.
 
-## Correctifs des 2.0.62 à 2.0.66
-
-- Dolibarr 24 : le couplage d'un téléphone par QR code et l'historique des
-  connexions de la fiche utilisateur fonctionnent de nouveau.
-- Dolibarr 23 et plus sur MySQL ou MariaDB : la première activation crée bien la
-  table des jetons.
-- MySQL et MariaDB : les annotations de photos ne sont plus perdues au
-  rechargement.
+Le détail est dans les
+[nouveautés de la version 2.0.70](https://doc.cap-rel.fr/smartauth/nouveautes-2-0#version-2-0-70).
 
 ## Mise à jour
 
-Remplacez le dossier du module, puis désactivez et réactivez SmartAuth : la
-réactivation crée la table des réglages de champs et répare le champ des
-annotations de photos.
+Remplacez le dossier du module : aucune réactivation n'est nécessaire.
