@@ -16,7 +16,7 @@ STUBS_REPO   ?= /home/groups/devs/code/caprel-stubs
 GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 
 .DEFAULT_GOAL := help
-.PHONY: help test captests-report zip check-zip deploy-doc screenshots screenshots-auto phpstan annonce annonce-check dolinews dolinews-client \
+.PHONY: help test captests-report zip check-zip deploy-doc screenshots screenshots-auto phpstan annonce annonce-check dolinews dolinews-client dolinews-fiche \
 	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitry dolitry-howto \
 	doliwiki doliwiki-go doliwiki-check publish publish-check release-tag release-verify stubs
 
@@ -94,6 +94,7 @@ help:
 	@echo '  annonce-check  -  check the DoliNews announcement, offline'
 	@echo '  annonce        -  submit the DoliNews announcement (DOLINEWS_API_TOKEN)'
 	@echo '  dolinews       -  submit the announcement by hand, only if the CI job failed'
+	@echo '  dolinews-fiche -  create or update the DoliNews project sheet (DOLINEWS_API_TOKEN)'
 	@echo '  nextcloud      -  mirror the archive and the ChangeLog on cloud.cap-rel.fr'
 	@echo '  dolitry       -  drop the archive in the dolitry.fr support box'
 	@echo '  dolistore      -  fill the DoliStore sheet without submitting (dry run)'
@@ -205,6 +206,18 @@ annonce: $(DOLINEWS_BIN)/publish-article.php
 
 # Manual submission, e.g. when the CI job failed: same as "make annonce".
 dolinews: annonce
+
+# The DoliNews project sheet (docs/dolinews-fiche.md and its translations):
+# created when the project does not exist, corrected otherwise. Only the links
+# and images the sheet does not carry yet are sent, so it runs again safely at
+# every release, after the documentation it links is online.
+dolinews-fiche: $(DOLINEWS_BIN)/publish-article.php
+	@if [ -z "$$DOLINEWS_API_TOKEN" ]; then \
+		echo "ERROR: DOLINEWS_API_TOKEN is empty, the project sheet was not updated."; \
+		echo "       export DOLINEWS_API_TOKEN=... && make dolinews-fiche"; \
+		exit 1; \
+	fi; \
+	php $(DOLINEWS_BIN)/publish-project-sheet.php docs/dolinews-fiche.md
 
 # An announcement that does not link the demo is refused, not merely reported.
 # Inert here while DEMO_URL is empty (smartauth has no demo page of its own).
@@ -451,6 +464,10 @@ publish: publish-check
 		$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) annonce \
 			|| echo 'WARNING: the announcement was not submitted. The release itself is done; run "make dolinews" once the cause above is fixed.'; \
 	fi
+	@echo ''
+	@echo '--- Updating the DoliNews project sheet ---'
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) dolinews-fiche \
+		|| echo 'WARNING: the DoliNews project sheet was not updated. The release itself is done; run "make dolinews-fiche" once the cause above is fixed.'
 	@echo ''
 	@echo '--- Next, by hand ---'
 	@echo 'Run "make dolistore" when you are ready to upload the archive.'
