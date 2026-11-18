@@ -135,7 +135,9 @@ test:
 	vendor/bin/phpunit -c phpunit-http.xml
 
 deploy-doc:
-	rsync -avLP docs/users/ $(DOC_HOST):$(DOC_PATH)/
+	@test -n "$(MODULE)" || { echo "ERROR: MODULE is empty"; exit 1; }
+	@case "$(DOC_PATH)" in */documents/$(MODULE)) ;; *) echo "ERROR: DOC_PATH must end with /documents/$(MODULE)"; exit 1;; esac
+	rsync -avLP --delete docs/users/ $(DOC_HOST):$(DOC_PATH)/
 
 screenshots:
 	php $(MARGINALIAMD)/cli/collect-screenshots.php docs/users/
