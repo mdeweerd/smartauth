@@ -17,7 +17,7 @@ GENERATE_STUBS ?= $(HOME)/.config/composer/vendor/bin/generate-stubs
 
 .DEFAULT_GOAL := help
 .PHONY: help test zip check-zip deploy-doc screenshots screenshots-auto phpstan annonce annonce-check dolinews dolinews-client \
-	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitest dolitest-howto \
+	annonce-demo-check nextcloud dolistore dolistore-go dolistore-check dolitry dolitry-howto \
 	doliwiki doliwiki-go doliwiki-check publish publish-check release-tag release-verify stubs
 
 # Passed explicitly to the recursive call below, so that "make -f Makefile.dist zip"
@@ -63,7 +63,7 @@ ZIPFILE      ?= $(patsubst %/,%,$(RELEASE_DIR))/module_$(MODULE)-$(VERSION).zip
 # it is public; HEADLESS=1 drops it for a session without a display
 DOLISTORE_HEADED = $(if $(HEADLESS),,--headed)
 
-# Drop boxes of the dolitest.fr demo service. smartauth is a dependency the
+# Drop boxes of the dolitry.fr demo service. smartauth is a dependency the
 # catalogue modules are activated against: it goes to the "support" box and has
 # no demo page of its own, hence an empty DEMO_URL.
 DEMO_ZIP_ROOT ?= /home/groups/devs/code/modules-dolibarr/zip
@@ -94,7 +94,7 @@ help:
 	@echo '  annonce        -  submit the DoliNews announcement (DOLINEWS_API_TOKEN)'
 	@echo '  dolinews       -  submit the announcement by hand, only if the CI job failed'
 	@echo '  nextcloud      -  mirror the archive and the ChangeLog on cloud.cap-rel.fr'
-	@echo '  dolitest       -  drop the archive in the dolitest.fr support box'
+	@echo '  dolitry       -  drop the archive in the dolitry.fr support box'
 	@echo '  dolistore      -  fill the DoliStore sheet without submitting (dry run)'
 	@echo '  dolistore-go   -  submit the archive to the DoliStore for real'
 	@echo '  doliwiki       -  fill the Dolibarr wiki pages without saving (dry run)'
@@ -223,12 +223,12 @@ nextcloud:
 	fi
 	node $(RELEASE_TOOLS)/upload-nextcloud.mjs --zip "$(ZIPFILE)"
 
-# Drops the archive in the box upload_zip_demo.sh pushes to dolitest.fr, checks
+# Drops the archive in the box upload_zip_demo.sh pushes to dolitry.fr, checks
 # the copy by sha256, then removes the previous versions of the module: the
 # import must find a single archive per module.
-dolitest:
+dolitry:
 	@if [ -z "$(DEMO_DROP)" ]; then \
-		echo "DEMO_DROP is empty: this module is not on dolitest.fr, nothing dropped."; \
+		echo "DEMO_DROP is empty: this module is not on dolitry.fr, nothing dropped."; \
 		exit 0; \
 	fi; \
 	if [ ! -f "$(ZIPFILE)" ]; then \
@@ -250,17 +250,17 @@ dolitest:
 	find "$(DEMO_DROP)" -maxdepth 1 -name 'module_$(MODULE)-[0-9]*.zip' ! -name '$(notdir $(ZIPFILE))' -print -delete \
 		| sed 's/^/Removed previous version: /'; \
 	echo "Dropped $(notdir $(ZIPFILE)) in $(DEMO_DROP) (sha256 checked)."; \
-	$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) dolitest-howto
+	$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) dolitry-howto
 
 # The two steps no target can do from here.
-dolitest-howto:
+dolitry-howto:
 	@echo ''
 	@echo '=========================================================================='
-	@echo ' DEMO dolitest.fr: the archive is in the box, NOT online yet.'
+	@echo ' DEMO dolitry.fr: the archive is in the box, NOT online yet.'
 	@echo ''
 	@echo ' 1. Logged in as the account that owns the demo boxes, run:'
 	@echo '        $(DEMO_UPLOAD)'
-	@echo ' 2. Then on the dolitest.fr server:'
+	@echo ' 2. Then on the dolitry.fr server:'
 	@echo '        cd /var/www/doliclone && make demo-publish'
 	@echo ''
 	@echo ' Until step 2 is done the demo catalogue serves nothing.'
@@ -429,9 +429,9 @@ publish: publish-check
 	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) nextcloud \
 		|| echo 'WARNING: the release was NOT mirrored on NextCloud. The release itself is done; run "make nextcloud" once the cause above is fixed.'
 	@echo ''
-	@echo '--- Dropping the archive in the dolitest.fr support box ---'
-	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) dolitest \
-		|| echo 'WARNING: the archive was NOT dropped for the demo. The release itself is done; run "make dolitest" once the cause above is fixed.'
+	@echo '--- Dropping the archive in the dolitry.fr support box ---'
+	@$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) dolitry \
+		|| echo 'WARNING: the archive was NOT dropped for the demo. The release itself is done; run "make dolitry" once the cause above is fixed.'
 	@echo ''
 	@echo '--- Announcing on DoliNews ---'
 	@if [ "$(ANNONCE_BY_CI)" = "1" ]; then \
