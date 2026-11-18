@@ -51,6 +51,15 @@ class ThirdpartyMediaTest extends DolibarrRealTestCase
 	/** @var mixed Saved value of $conf->societe->multidir_output. */
 	private $savedMultidirOutput;
 
+	/**
+	 * Ids of the thirdparties created by the test, deleted by tearDown(): a
+	 * thirdparty left with a logo makes every later listing of thirdparties
+	 * read a logo that no longer exists.
+	 *
+	 * @var int[]
+	 */
+	private $createdSocieteIds = [];
+
 	protected function setUp(): void
 	{
 		global $conf;
@@ -101,6 +110,28 @@ class ThirdpartyMediaTest extends DolibarrRealTestCase
 	{
 		global $conf;
 
+		// Delete the thirdparties first: Societe::delete() removes their
+		// document dir, resolved through the multidir_output restored below.
+		$deleteErrors = [];
+		foreach (array_reverse($this->createdSocieteIds) as $socId) {
+			$soc = new Societe($this->db);
+			if ($soc->fetch($socId) <= 0) {
+				// fetch() filters on the current entity: the thirdparties of
+				// the entity checks (entity 0 or 2) are removed by SQL, their
+				// files being already listed in cleanupPaths.
+				foreach (['societe_extrafields' => 'fk_object', 'societe' => 'rowid'] as $table => $column) {
+					if (!$this->db->query("DELETE FROM " . MAIN_DB_PREFIX . $table . " WHERE " . $column . " = " . (int) $socId)) {
+						$deleteErrors[] = 'delete ' . $table . ' ' . $socId . ': ' . $this->db->lasterror();
+					}
+				}
+				continue;
+			}
+			if ($soc->delete($socId, $this->testUser) <= 0) {
+				$deleteErrors[] = 'delete ' . $socId . ': ' . $soc->error . ' ' . implode(', ', (array) $soc->errors);
+			}
+		}
+		$this->createdSocieteIds = [];
+
 		// Remove any scratch files / dirs we created.
 		foreach (array_reverse($this->cleanupPaths) as $p) {
 			if (is_file($p) || is_link($p)) {
@@ -126,6 +157,21 @@ class ThirdpartyMediaTest extends DolibarrRealTestCase
 		}
 
 		parent::tearDown();
+
+		if (!empty($deleteErrors)) {
+			$this->fail('Test thirdparties not deleted: ' . implode('; ', $deleteErrors));
+		}
+	}
+
+	/**
+	 * Create a test thirdparty and register it for deletion in tearDown().
+	 */
+	protected function createTestSociete(array $data = []): Societe
+	{
+		$soc = parent::createTestSociete($data);
+		$this->createdSocieteIds[] = (int) $soc->id;
+
+		return $soc;
 	}
 
 	/**
