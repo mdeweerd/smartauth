@@ -383,8 +383,9 @@ publish-check:
 	fi
 	@grep -qE "^## +$(subst .,\.,$(VERSION))( |$$)" ChangeLog.md \
 		|| { echo "ERROR: ChangeLog.md has no '## $(VERSION)' section."; exit 1; }
-	@test -f "docs/users/nouveautes-$(subst .,-,$(VERSION)).md" \
-		|| { echo "ERROR: docs/users/nouveautes-$(subst .,-,$(VERSION)).md is missing (MODULE.md point 24)."; exit 1; }
+	@# One release notes page per X.Y branch, one "## Version X.Y.Z" section per release
+	@grep -qE "^## Version $(subst .,\.,$(VERSION))$$" "docs/users/nouveautes-$(word 1,$(subst ., ,$(VERSION)))-$(word 2,$(subst ., ,$(VERSION))).md" 2>/dev/null \
+		|| { echo "ERROR: docs/users/nouveautes-$(word 1,$(subst ., ,$(VERSION)))-$(word 2,$(subst ., ,$(VERSION))).md has no '## Version $(VERSION)' section (MODULE.md point 24)."; exit 1; }
 	@if [ "$(ANNONCE_BY_CI)" = "1" ] && [ -f "$(ANNONCE)" ]; then \
 		if ! git ls-files --error-unmatch "$(ANNONCE)" >/dev/null 2>&1 || [ -n "$$(git status --porcelain -- "$(ANNONCE)")" ]; then \
 			echo "ERROR: $(ANNONCE) is not committed: the CI announces from the tagged commit only."; \
