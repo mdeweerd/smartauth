@@ -1,0 +1,374 @@
+# Copyright (C) 2024 Eric Seigne <eric.seigne@cap-rel.fr>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+#
+# Generic
+#
+SmartAuthMainMenu=SmartAuth
+SmartAuthLogsMenu=Registros (Logs)
+SmartAuthTokensMenu=Tokens
+SmartauthDescription=Ferramentas de conexão de rede para aplicativos móveis
+
+# Module label 'ModuleSmartauthName'
+ModuleSmartauthName=Smartauth
+ModuleSmartauthDesc=Ferramentas de conexão de rede para aplicativos móveis SmartMaker
+
+SmartauthSetup=Configuração do Smartauth
+SmartauthSetupPage=Página de configuração do Smartauth
+
+SmartauthAbout=Sobre o Smartauth
+
+
+smartAuthAppuid=Aplicativo
+smartAuthSalt=Salt
+Datecreation=Data de criação
+Datelastused=Última conexão
+Dateeol=Data de expiração
+SMARTAUTH_TOKEN_EOL_DAYS=Tempo (em dias) após o qual um token expira
+smartAuthLastIP=Do IP
+AuthElementID=Associado a
+AuthElementSource=Tipo de associação
+SMARTAUTH_DEFAULT_USER=Usuário padrão para ações anônimas
+SMARTAUTH_COLLECT_LOGS=Ativar a coleta de registros web
+SMARTAUTH_COLLECT_LOGSTooltip=Se você ativar esta opção, cada requisição à API será registrada no banco de dados para consultar o histórico de ações
+SmartAuthHereIsYourLastKeys=Abaixo estão suas últimas chaves de API. Siga este link para ver a <a href="%s">lista completa</a>
+SmartAuthAPILogs=Histórico das conexões realizadas
+
+SMARTAUTH_CLEAN_LOGS=Limpeza automática dos registros
+SMARTAUTH_LAST_LOGS=Tempo de retenção dos registros se a limpeza automática estiver ativa
+SMARTAUTH_TRUSTED_PROXIES=IPs de proxies confiáveis
+SMARTAUTH_TRUSTED_PROXIESTooltip=Lista dos endereços IP dos seus proxies confiáveis, separados por vírgulas (ex.: 10.0.0.1,172.17.0.1). Quando uma requisição vem de um desses IPs, o cabeçalho X-Forwarded-For é usado para determinar o IP real do cliente. Os IPs privados (127.x, 10.x, 172.16-31.x, 192.168.x) são confiáveis automaticamente. Deixe vazio se você não usa um proxy reverso com IP público.
+AuthElementKey=Chave SmartAuth
+SmartauthGeoIPSetupPage=Configuração do módulo GeoIP
+SmartAuthDashboard=Painel do SmartAuth
+ActiveTokens=Tokens ativos
+ConnectedUsers=Usuários conectados
+RateLimitHits=Logins com falha
+RefreshSuccessRate=Taxa de sucesso das renovações
+SecurityAlertsDetected=Alertas de segurança detectados
+TopUsers=Principais usuários
+RecentRateLimitBlocks=Bloqueios recentes
+TokenFamiliesStats=Estatísticas das famílias de tokens
+ActiveFamilies=Famílias ativas
+RevokedFamilies=Famílias revogadas
+AverageRefreshCount=Média de renovações
+ReplayAttacksDetected=Ataques de replay detectados
+QuickLinks=Links rápidos
+ViewLogs=Ver registros
+ActiveNow=Ativo agora
+NoRecentBlocks=Nenhum bloqueio recente
+JustNow=Agora mesmo
+ViewDetails=Ver detalhes
+LastActivity=Atividade recente
+TokenRevoked=Token revogado com sucesso
+ErrorRevokingToken=Erro ao revogar o token
+TokenNotFound=Token não encontrado
+SmartAuthTokenDeleted=Token excluído com sucesso
+ErrorDeletingToken=Erro ao excluir o token
+DeleteToken=Excluir token
+ConfirmDeleteToken=Tem certeza de que deseja excluir definitivamente este token? Esta ação é irreversível.
+DeviceRenamed=Dispositivo renomeado com sucesso
+RenameDevice=Renomear dispositivo
+ViewHistory=Ver histórico
+RevokeToken=Revogar token
+ConfirmRevokeToken=Tem certeza de que deseja revogar este token? O dispositivo será desconectado.
+EnterDeviceName=Digite o nome do dispositivo:
+TokenActivityHistory=Histórico de atividade do token
+SmartAuthLoading=Carregando
+SmartAuthCloseDialog=Fechar
+SmartAuthTime=Hora
+Endpoint=Endpoint
+NoHistory=Nenhum histórico disponível
+ErrorLoadingHistory=Erro ao carregar o histórico
+SmartAuthMinutes=minutos
+SmartAuthHours=horas
+Expired=Expirado
+SetupGeoIPForSmartAuth=Baixar e inicializar o GeoIP
+SmartAuthDevicesMenu=Dispositivos
+SetupGeoIPForSmartAuthFileIsPresent=O arquivo %s está instalado
+
+# QR pair (cross-device pairing)
+QrPairWaitingScan=Aguardando a leitura...
+QrPairWaitingConfirm=Celular detectado. Verifique e confirme.
+QrPairConfirm=Autorizar este celular
+QrPairCancel=Cancelar / Recusar
+QrPairConfirmed=Dispositivo autorizado.
+QrPairExpired=O QR code expirou.
+QrPairCancelled=Solicitação cancelada.
+QrPairConsumed=Dispositivo já pareado.
+QrPairDeviceLabel=Dispositivo
+QrPairClaimIp=IP do celular
+QrPairUserAgent=User-Agent
+QrPairCardTitle=Parear um celular
+QrPairCardLegend=Leia este QR code com um aplicativo SmartMaker para autenticar o dispositivo.
+QrPairRegenerate=Gerar um novo QR code
+QrPairToggle=Recolher / expandir o cartão
+Anonymous=anônimo
+SmartAuthHereIsYourLastLogs=Suas últimas conexões à API. Siga este link para ver a <a href="%s">lista completa</a>
+
+# New-login alert
+SMARTAUTH_NEW_LOGIN_NOTIFY=Notificar o usuário a cada novo login
+SMARTAUTH_NEW_LOGIN_NOTIFYTooltip=Quando ativado, um e-mail é enviado sempre que um token é emitido a partir de um IP ou dispositivo não visto recentemente.
+SMARTAUTH_NEW_LOGIN_NOTIFY_LOOKBACK_DAYS=Janela (dias) para os IPs conhecidos
+SMARTAUTH_NEW_LOGIN_NOTIFY_LOOKBACK_DAYSTooltip=Um IP é considerado conhecido se foi usado nos últimos N dias.
+NewLoginEmailSubject=Alerta SmartAuth: novo login detectado
+NewLoginUnknownDevice=dispositivo desconhecido
+NewLoginReasonNewIp=Novo endereço IP usado
+NewLoginReasonNewDevice=Novo dispositivo usado
+NewLoginReasonNewBoth=Novo endereço IP e novo dispositivo
+SmartAuthNewVersionAvailable = SmartAuth: uma versão mais recente está disponível (instalada %s, disponível %s). Considere atualizar.
+SmartAuthPleaseWait = Aguarde...
+NoData = Sem dados
+Configuration = Configuração
+Rename = Renomear
+bytes = bytes
+
+#
+# Keys added to match en_US
+#
+AboutContact=Contato
+AboutForum=Fórum
+AboutModuleInfo=Informações do módulo
+AboutSAV=Suporte
+AboutUsefulLinks=Links úteis
+AccessTokenLifetime=Duração do token de acesso
+AllowedGrants=Tipos de grant permitidos
+AllowedScopes=Escopos permitidos
+ApiAudience=API first-party
+ApiAudienceAllowed=Permitido
+ApiAudienceGranted=Cliente autorizado na API first-party
+ApiAudienceHelp=As rotas protegidas por oauth2 dos módulos desta instância ficam fechadas por padrão: somente os clientes listados na constante SMARTAUTH_API_AUDIENCE podem chamá-las. Sem essa autorização, um cliente continua obtendo um token, mas todas as chamadas respondem 401.
+ApiAudienceNotAllowed=Não permitido
+ApiAudienceNotAllowedHint=Suas chamadas às rotas oauth2 respondem 401.
+ApiAudienceRevoked=Cliente removido da API first-party
+ApiAudienceWriteFailed=Não foi possível salvar a constante SMARTAUTH_API_AUDIENCE
+Auth=Auth
+ClientId=ID do cliente
+ClientSecret=Segredo do cliente
+ClientSecretDisplayOnce=O segredo do cliente é exibido apenas uma vez. Ele não poderá ser recuperado depois.
+ClientType=Tipo de cliente
+ClientTypeCannotChange=Não pode ser alterado após a criação
+ConfidentialClient=Cliente confidencial
+ConfidentialClientHelp=Aplicação do lado do servidor com um segredo
+ConfirmDeleteOAuthClient=Tem certeza de que deseja excluir o cliente OAuth "%s"? Todos os tokens associados serão revogados.
+ConfirmDeleteSelectedTokens=Excluir definitivamente todos os tokens selecionados? Esta ação não pode ser desfeita.
+ConfirmRegenerateSecret=Tem certeza de que deseja gerar um novo segredo do cliente? O segredo antigo será invalidado imediatamente.
+ConfirmRevokeApiAudience=Remover o cliente "%s" da API first-party? Suas chamadas às rotas oauth2 passarão a responder 401 imediatamente. Os outros clientes permitidos não são afetados.
+ConfirmRevokeSelectedTokens=Revogar todos os tokens selecionados? Os dispositivos correspondentes serão desconectados.
+Copied=Copiado!
+CopySecretNow=Copie e guarde este segredo agora em um local seguro.
+DeleteAuth=Excluir token de auth
+DeleteOAuthClient=Excluir cliente OAuth
+DeleteSelectedTokens=Excluir seleção
+DeleteSmartAuthDevices=Excluir dispositivo
+Devices=Dispositivos
+DolibarrMinVersion=Versão mínima do Dolibarr
+ErrorInvalidRedirectURI=URI de redirecionamento inválida: %s
+GrantApiAudience=Permitir na API first-party
+GrantAuthorizationCode=Authorization Code (aplicações web)
+GrantClientCredentials=Client Credentials (máquina a máquina)
+GrantRefreshToken=Refresh Token
+ImportantClientSecretWarning=Importante: guarde o segredo do cliente
+LastTokenIssued=Último token emitido
+ManageTokens=Gerenciar tokens
+NewOAuthClient=Novo cliente OAuth
+OAuthClientCard=Ficha do cliente OAuth
+OAuthClientCreated=Cliente OAuth criado com sucesso
+OAuthClientDeleted=Cliente OAuth excluído
+OAuthClientDisabled=Cliente OAuth desativado
+OAuthClientEnabled=Cliente OAuth ativado
+OAuthClients=Clientes OAuth
+OAuthClientSecretRegenerated=Novo segredo do cliente gerado com sucesso
+OAuthClientsList=Lista de clientes OAuth
+OAuthClientUpdated=Cliente OAuth atualizado com sucesso
+OnlineDocumentation=Documentação on-line
+PasswordResetEmailBody=Olá %s, para redefinir sua senha, abra o seguinte link: %s Se você não fez esta solicitação, ignore esta mensagem.
+PasswordResetRequest=Solicitação de redefinição de senha
+PHPMinVersion=Versão mínima do PHP
+PublicClient=Cliente público (PKCE)
+PublicClientHelp=Aplicativo móvel ou SPA sem segredo
+PushLogAccepted=Aceito
+PushLogAccount=Conta
+PushLogBody=Mensagem
+PushLogData=Dados
+PushLogError=Erro
+PushLogFailed=Falhou
+PushLogHttpStatus=Status HTTP
+PushLogMember=Membro
+PushLogSubjectAccount=Conta
+PushLogSubjectMember=Membro
+PushLogSubjectType=Tipo de sujeito
+PushLogSubjectUser=Usuário
+PushLogSubscription=Inscrição
+PushLogSuccess=Resultado
+PushLogTitle=Título
+PushLogType=Tipo
+PushLogUser=Usuário
+RedirectURIs=URIs de redirecionamento
+RedirectURIsHelp=Uma URI por linha. Devem ser URLs válidas (https://...).
+RefreshTokenLifetime=Duração do token de renovação
+RegenerateSecret=Gerar novo segredo
+RequirePKCE=Exigir PKCE
+RequirePKCEHelp=Recomendado para todos os clientes
+RevokeApiAudience=Remover da API first-party
+RevokeSelectedTokens=Revogar seleção
+ScopeEmail=Endereço de e-mail
+ScopeGroups=Grupos de usuários
+ScopeOfflineAccess=Acesso off-line (token de renovação)
+ScopeOpenID=Obrigatório para o OpenID Connect
+ScopeProfile=Perfil do usuário (nome, etc.)
+SecretStoredHashed=O segredo é armazenado com hash
+SetupGeoIP=Configuração do GeoIP
+ShowAuth=Mostrar token de auth
+ShowSmartAuthDevices=Mostrar dispositivo
+Smartauth=Smartauth
+SmartAuth=SmartAuth
+SmartauthArea=Início do Smartauth
+SMARTAUTH_AUTH_SITES=Sites aceitos para as contas de portal
+SMARTAUTH_AUTH_SITESTooltip=Lista, separada por vírgulas, dos valores da coluna "site" de llx_societe_account aceitos no login (padrão: smartauth). Exemplo com vários portais: smartauth,onepagebasket. Permite que um cliente de qualquer portal CAP-REL faça login com suas credenciais existentes.
+SMARTAUTH_AUTH_SOURCE_ACCOUNT=Autenticar as contas de portal (llx_societe_account)
+SMARTAUTH_AUTH_SOURCE_ACCOUNTTooltip=Permite o login das contas de portal das empresas clientes (tabela llx_societe_account, como o onepagebasket). Esta é a fonte principal. Enquanto nenhuma das três fontes tiver sido salva, a antiga constante SMARTAUTH_AUTH_SOURCE é lida no lugar; depois que você salvar este formulário, estes três interruptores passam a valer.
+SMARTAUTH_AUTH_SOURCE_ADHERENT=Autenticar os membros (llx_adherent)
+SMARTAUTH_AUTH_SOURCE_ADHERENTTooltip=Permite que os membros da associação (tabela llx_adherent) façam login com o login e a senha de membro. Desativado por padrão.
+SMARTAUTH_AUTH_SOURCE_USER=Autenticar os usuários do Dolibarr (llx_user)
+SMARTAUTH_AUTH_SOURCE_USERTooltip=Permite que os usuários internos do Dolibarr (tabela llx_user) façam login. Mantenha ativado para que a equipe interna continue podendo fazer login.
+SmartauthBuyMeACoffee=Pague-nos um café
+SMARTAUTH_DEBUG=Ativar o modo de depuração
+SMARTAUTH_DEBUGTooltip=Ativa os registros de depuração do SmartAuth no arquivo de log do Dolibarr (dolibarr.log). Útil para diagnosticar problemas de autenticação, de tokens ou de PWA.
+SmartAuthDevices=Dispositivos SmartAuth
+SmartAuthDevicess=Dispositivos SmartAuth
+SmartAuthDolibarrClientAlreadyExists=O cliente OAuth do Dolibarr já existe
+SmartAuthDolibarrClientCreated=Cliente OAuth do Dolibarr criado com sucesso
+SmartAuthDolibarrClientError=Erro ao criar o cliente OAuth do Dolibarr
+SmartAuthDolibarrClientExists=O cliente OAuth do Dolibarr está configurado
+SmartAuthDolibarrClientNotExists=O cliente OAuth do Dolibarr não está configurado
+SmartAuthDolibarrConfig=Configuração para o Dolibarr
+SmartAuthDolibarrConfigDesc=Adicione estas configurações à sua instalação do Dolibarr:
+SmartAuthDolibarrConfPhp=Configuração do conf.php
+SmartAuthDolibarrConstants=Constantes do Dolibarr a configurar
+SmartAuthDolibarrCopyFile=Copiar o arquivo de autenticação para o Dolibarr
+SmartAuthDolibarrCreateClient=Criar o cliente Dolibarr
+SmartAuthDolibarrInstallDoc=Documentação de instalação
+SmartAuthDolibarrIntegration=Integração com o Dolibarr
+SmartAuthDolibarrIntegrationDesc=Configure o Dolibarr para usar o SmartAuth como provedor de autenticação OAuth.
+SmartAuthDolibarrRedirectUri=URI de redirecionamento
+SmartAuthDolibarrRedirectUriHelp=Atualize esta URI para corresponder à URL da sua instalação do Dolibarr
+SmartAuthDolibarrTestConnection=Testar a conexão
+SmartAuthDolibarrTestFailed=Falha na conexão: %s
+SmartAuthDolibarrTestSuccess=Conexão bem-sucedida! O SmartAuth está acessível.
+SmartauthDonationText=Este módulo exigiu tempo de concepção e desenvolvimento. Se você o considera útil e gostaria de apoiar seu desenvolvimento, pense em nos pagar um café (ou um pouco mais). Cada contribuição ajuda a manter o projeto vivo e nos motiva a acrescentar novas funcionalidades!
+SmartauthDoYouLikeModule=Você gosta deste módulo?
+SmartauthFeedbackIntro=Sua opinião ajuda a melhorar nossos módulos. Compartilhe sua experiência e ajude outros usuários a descobrir este módulo!
+SmartauthFeedbackPlaceholder=Conte-nos do que você gosta e o que poderia ser melhorado...
+SmartauthFeedbackSendError=Erro ao enviar a opinião
+SmartauthFeedbackSent=Obrigado pela sua opinião!
+SmartauthGeoIPDownloadFailed=Não foi possível baixar o banco de dados GeoIP, consulte os registros
+SmartauthGeoIPEnabled=O GeoIP está configurado e ativado
+SmartauthGeoIPWriteFailed=Não foi possível gravar o banco de dados GeoIP em %s
+SmartAuthOAuthAccessTTL=Duração do token de acesso (segundos)
+SmartAuthOAuthActivation=Ativação
+SmartAuthOAuthCodeTTL=Duração do código de autorização (segundos)
+SmartAuthOAuthConsentRemember=Lembrar os consentimentos dos usuários
+SmartAuthOAuthConsentRememberHelp=Evita pedir o consentimento a cada login
+SmartAuthOAuthDefaultValue=padrão: %s
+SmartAuthOAuthEnabled=Ativar o servidor OAuth/OIDC
+SmartAuthOAuthEndpoints=Endpoints OIDC
+SmartAuthOAuthIssuer=URL do emissor (Issuer)
+SmartAuthOAuthIssuerHelp=Deixe vazio para usar o valor detectado automaticamente: %s
+SmartAuthOAuthNotEnabled=O servidor OAuth não está ativado. Ative-o para ver os endpoints disponíveis.
+SmartAuthOAuthRefreshTTL=Duração do token de renovação (segundos)
+SmartAuthOAuthRequirePKCE=Exigir PKCE para os clientes públicos
+SmartAuthOAuthRequirePKCEHelp=Recomendado para aplicativos móveis e SPA (Single Page Applications)
+SmartAuthOAuthSecurity=Segurança
+SmartAuthOAuthSetup=Servidor OAuth
+SmartAuthOAuthSetupDesc=Configuração do servidor OAuth2/OIDC. Ative este modo para usar o SmartAuth como Identity Provider (IdP) central para SSO.
+SmartAuthOAuthTokenSettings=Configurações dos tokens
+SmartauthOfferCoffee=Pague-nos um café ... ou um pouco mais
+SmartAuthPushLogsMenu=Notificações push
+SmartAuthPushLogsTitle=Notificações Web Push enviadas
+SMARTAUTH_REGISTRATION_ENABLED=Permitir o cadastro autônomo (self-register)
+SMARTAUTH_REGISTRATION_ENABLEDTooltip=Quando ativado, qualquer visitante pode criar a própria conta pelo portal (a página /register). Desative para fechar totalmente o cadastro: as páginas de cadastro passam a responder 404 e o botão "Criar uma conta" desaparece do portal. O login das contas existentes continua disponível.
+SmartauthSendFeedback=Enviar minha opinião
+SmartAuthServiceUser=Usuário de serviço
+SmartAuthServiceUserHelp=Usuário do Dolibarr usado como contexto das chamadas máquina a máquina (client_credentials). Este usuário determina as permissões e a entidade das operações realizadas pelo cliente.
+SmartAuthUserDeviceDeleteAction=Excluir este dispositivo
+SmartAuthUserDeviceDeleteConfirm=Tem certeza de que deseja excluir definitivamente "%s"? As sessões serão encerradas e o dispositivo removido da lista. Esta ação não pode ser desfeita.
+SmartAuthUserDeviceEmpty=Ainda não há nenhum dispositivo registrado para este usuário.
+SmartAuthUserDeviceInstalled=Aplicativo instalado
+SmartAuthUserDeviceInstalledNo=Não, usado em um navegador
+SmartAuthUserDeviceInstalledUnknown=Desconhecido
+SmartAuthUserDeviceInstalledYes=Sim, desde %s
+SmartAuthUserDeviceInstalledYesNoDate=Sim
+SmartAuthUserDeviceLabel=Dispositivo
+SmartAuthUserDeviceLastSeen=Visto pela última vez
+SmartAuthUserDeviceMassDelete=Excluir seleção
+SmartAuthUserDeviceMassDeleteConfirm=Excluir definitivamente todos os dispositivos selecionados? Esta ação não pode ser desfeita.
+SmartAuthUserDeviceMassDeleted=%s dispositivo(s) excluído(s)
+SmartAuthUserDeviceMassRevoke=Revogar seleção
+SmartAuthUserDeviceMassRevokeConfirm=Revogar todos os dispositivos selecionados? As sessões deles serão encerradas.
+SmartAuthUserDeviceMassRevoked=%s dispositivo(s) revogado(s)
+SmartAuthUserDeviceRevokeAction=Revogar este dispositivo
+SmartAuthUserDeviceRevokeConfirm=Tem certeza de que deseja revogar "%s"? Todas as sessões abertas neste dispositivo serão encerradas.
+SmartAuthUserDeviceSessions=Aplicativos conectados
+SmartauthVapidGenerate=Gerar as chaves
+SmartauthVapidKeyGenerationFailed=Falha na geração das chaves VAPID (verifique a configuração do OpenSSL no servidor, consulte os registros)
+SmartauthVapidKeyNotConfigured=Não configurado (gere as chaves para ativar o Web Push)
+SmartauthVapidKeys=Web Push - chaves VAPID
+SmartauthVapidKeySaved=Chaves VAPID salvas
+SmartauthVapidPublicKey=Chave pública VAPID
+SmartauthVapidRegenerate=Gerar novas chaves
+SmartauthVapidRegenerateConfirm=Gerar novas chaves VAPID invalidará todas as inscrições push existentes. Os usuários precisarão se inscrever novamente. Continuar?
+SmartauthYourEmail=Seu e-mail
+SmartauthOptional=opcional
+SmartauthYourFeedback=Sua opinião
+SmartauthYourRating=Sua avaliação
+TokensMassDeleted=%s token(s) excluído(s)
+TokensMassRevoked=%s token(s) revogado(s)
+ViewTokens=Ver tokens
+
+#
+# PWA field settings (admin/fieldconfig.php)
+#
+SmartauthFieldConfig=Campos dos PWA
+SmartauthFieldConfigHelp=Configurações dos campos exibidos pelos PWA que o nome do seu campo extra não pode conter. Uma configuração pertence ao campo: todos os PWA que o exibem a aplicam. Cada módulo PWA escolhe os campos que exibe na própria configuração.
+SmartauthFieldConfigMaxPhotos=Número máximo de fotos
+SmartauthFieldConfigNone=Nenhum campo com configurações: crie um campo extra chamado smartlistphoto_xxx (lista de fotos).
+SmartauthFieldConfigMaxPhotosHelp=Entre %s e %s, %s por padrão
+
+# Dashboard, token and log lists
+SmartAuthVsPreviousWeek=em relação aos 7 dias anteriores
+SmartAuthTokenTypeSplit=Acesso: %s / Renovação: %s
+SmartAuthFailedLoginsSources=24 h, %s endereço(s) IP
+SmartAuthRefreshCount24h=%s renovação(ões) em 24 h
+SmartAuthRefreshRateNeedsLogs=Ative a coleta de registros para calculá-la
+SmartAuthAlertReplayTitle=Reutilização de token detectada
+SmartAuthAlertReplayMessage=%s família(s) de tokens revogada(s) nas últimas 24 h após atividade suspeita
+SmartAuthAlertFloodTitle=Logins com falha repetidos
+SmartAuthAlertFloodMessage=O endereço IP %s falhou no login %s vezes nos últimos 60 minutos
+SmartAuthAlertBruteForceTitle=Tentativa de força bruta
+SmartAuthAlertBruteForceMessage=A conta "%s" tem %s logins com falha nos últimos 60 minutos
+SmartAuthApiLogs=Registros da API SmartAuth
+SmartAuthLogElement=Elemento
+SmartAuthLogMethod=Método
+SmartAuthLogHttpStatus=Status HTTP
+SmartAuthLogBytesSent=Bytes enviados
+SmartAuthLogContentType=Tipo de conteúdo
+SmartAuthLogUrl=URL solicitada
+SmartAuthLogUserAgent=Agente do usuário
+SmartAuthLogReferer=Referenciador
+SmartAuthLogDate=Data e hora
+SmartAuthDevice=Dispositivo
+smartAuthFamilyId=Família de tokens
+smartAuthTokenType=Tipo de token
