@@ -350,7 +350,11 @@ class ObjectDocumentController
 
         // The exit below skips the request log written by the router after
         // a JSON answer: write it now, while the database is still open.
-        \SmartAuth\Api\RouteController::insertLogs($payload['jwt_token_id'] ?? null, 200, (string) $filename, (int) ($payload['entity'] ?? 0));
+        \SmartAuth\Api\RouteController::insertLogs($payload['jwt_token_id'] ?? null, 200, (string) $filename, (int) ($payload['entity'] ?? 0), '', array(
+            'user_id' => isset($payload['user_id']) ? (int) $payload['user_id'] : null,
+            'content_type' => (string) $mimeType,
+            'bytes' => (int) $filesize,
+        ));
 
         // Close database connection before streaming
         if (is_object($db)) {

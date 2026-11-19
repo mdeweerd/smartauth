@@ -135,13 +135,15 @@ class SmartLogs extends CommonObject
 		'rowid' => array('type'=>'integer', 'label'=>'TechnicalID', 'enabled'=>'1', 'position'=>1, 'notnull'=>1, 'visible'=>0, 'noteditable'=>'1', 'index'=>1, 'css'=>'left', 'comment'=>"Id"),
 		'appuid' => array('type'=>'integer', 'label'=>'smartAuthAppuid', 'enabled'=>'1', 'position'=>15, 'notnull'=>0, 'visible'=>1,'noteditable'=>'1',),
 		'fk_key' => array('type'=>'integer:SmartAuth:smartauth/class/smartauth.class.php', 'label'=>'AuthElementKey', 'enabled'=>'1', 'position'=>20, 'notnull'=>1, 'visible'=>1,'noteditable'=>'1',),
+		'fk_user' => array('type'=>'integer:User:user/class/user.class.php', 'label'=>'User', 'picto'=>'user', 'enabled'=>'1', 'position'=>25, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
 		'entity' => array('type'=>'integer', 'label'=>'Entity', 'picto'=>'company', 'enabled'=>'1', 'position'=>30, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150', 'help'=>"OrganizationEventLinkToThirdParty", 'validate'=>'1','noteditable'=>'1',),
-		'dol_element' => array('type'=>'varchar(32)', 'label'=>'SmartAuthLogElement', 'enabled'=>'1', 'position'=>40, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
+		'dol_element' => array('type'=>'varchar(32)', 'label'=>'SmartAuthLogElement', 'enabled'=>'1', 'position'=>40, 'notnull'=>-1, 'visible'=>0, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
 		'ip' => array('type'=>'varchar(45)', 'label'=>'IP', 'enabled'=>'1', 'position'=>45, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1', 'searchall'=>1),
 		'method' => array('type'=>'varchar(8)', 'label'=>'SmartAuthLogMethod', 'enabled'=>'1', 'position'=>50, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
 		'http_status' => array('type'=>'integer', 'label'=>'SmartAuthLogHttpStatus', 'enabled'=>'1', 'position'=>60, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
+		'message' => array('type'=>'varchar(255)', 'label'=>'SmartAuthLogMessage', 'enabled'=>'1', 'position'=>65, 'notnull'=>-1, 'visible'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax200','noteditable'=>'1', 'searchall'=>1),
 		'bytes_sent' => array('type'=>'integer', 'label'=>'SmartAuthLogBytesSent', 'enabled'=>'1', 'position'=>70, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
-		'content_type' => array('type'=>'varchar(20)', 'label'=>'SmartAuthLogContentType', 'enabled'=>'1', 'position'=>80, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
+		'content_type' => array('type'=>'varchar(128)', 'label'=>'SmartAuthLogContentType', 'enabled'=>'1', 'position'=>80, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
 		'url_requested' => array('type'=>'varchar(255)', 'label'=>'SmartAuthLogUrl', 'enabled'=>'1', 'position'=>90, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1', 'searchall'=>1),
 		'user_agent' => array('type'=>'varchar(100)', 'label'=>'SmartAuthLogUserAgent', 'enabled'=>'1', 'position'=>100, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
 		'fk_device_id' => array('type'=>'integer:SmartAuthDevices:smartauth/class/smartauthdevices.class.php', 'label'=>'SmartAuthDevice', 'enabled'=>'1', 'position'=>110, 'notnull'=>-1, 'visible'=>1, 'index'=>1, 'css'=>'maxwidth500 widthcentpercentminusxx', 'csslist'=>'tdoverflowmax150','noteditable'=>'1',),
@@ -154,6 +156,8 @@ class SmartLogs extends CommonObject
 	public $appuid;
 	/** @var int */
 	public $fk_key;
+	/** @var int|null */
+	public $fk_user;
 	public $entity;
 	/** @var string */
 	public $dol_element;
@@ -163,6 +167,8 @@ class SmartLogs extends CommonObject
 	public $method;
 	/** @var int */
 	public $http_status;
+	/** @var string|null */
+	public $message;
 	/** @var int */
 	public $bytes_sent;
 	/** @var string */

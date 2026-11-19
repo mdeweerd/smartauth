@@ -21,13 +21,15 @@ CREATE TABLE llx_smartauth_logs(
 	rowid integer AUTO_INCREMENT PRIMARY KEY NOT NULL,
 	appuid integer, -- from module->numero
 	fk_key integer, -- link to smartauth_auth rowid
+	fk_user integer DEFAULT NULL, -- user of the request, when known
 	entity INTEGER,
 	dol_element varchar(32),
 	ip varchar(45),
 	method varchar(8),
     http_status smallint(6),
+    message varchar(255) DEFAULT NULL, -- reason of a refused or failed request
     bytes_sent int(11),
-    content_type varchar(20),
+    content_type varchar(128),
     url_requested varchar(255),
     user_agent varchar(100) DEFAULT NULL,
 	fk_device_id integer NOT NULL, -- log it, a device is linked to a key but using a key from an other device is a security data we need to have

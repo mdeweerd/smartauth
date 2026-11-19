@@ -1479,6 +1479,12 @@ class AuthController
 			return null;
 		}
 
+		// The request issuing this pair (login, refresh, pairing...) is not
+		// authenticated: its log line takes the new access token and the user.
+		if (class_exists(RouteController::class)) {
+			RouteController::noteIssuedSession((int) strtok($access_token, '|'), $element === 'user' ? (int) $element_id : null);
+		}
+
 		return [
 			'access_token' => $access_token,
 			'refresh_token' => $refresh_token

@@ -365,6 +365,7 @@ SmartAuthLogMethod=Metoda
 SmartAuthLogHttpStatus=Status HTTP
 SmartAuthLogBytesSent=Wysłane bajty
 SmartAuthLogContentType=Typ zawartości
+SmartAuthLogMessage=Powód
 SmartAuthLogUrl=Żądany URL
 SmartAuthLogUserAgent=Agent użytkownika
 SmartAuthLogReferer=Strona odsyłająca

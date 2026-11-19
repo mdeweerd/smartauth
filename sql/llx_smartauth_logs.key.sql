@@ -17,6 +17,7 @@
 -- BEGIN MODULEBUILDER INDEXES
 CREATE INDEX idx_smartauth_logs_appuid ON llx_smartauth_logs (appuid);
 CREATE INDEX idx_smartauth_logs_fk_key ON llx_smartauth_logs (fk_key);
+CREATE INDEX idx_smartauth_logs_fk_user ON llx_smartauth_logs (fk_user);
 CREATE INDEX idx_smartauth_logs_dol_element ON llx_smartauth_logs (dol_element);
 -- Retention purge (SmartAuth::doScheduledJob) and entity scoping of the lists
 CREATE INDEX idx_smartauth_logs_tms ON llx_smartauth_logs (tms);

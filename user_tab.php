@@ -1528,11 +1528,6 @@ if ($object->id) {
 					// manifest, qr-pair claim/poll...) carry no SmartAuth
 					// token id - show "anonyme" instead of an empty cell.
 					print '<span style="color:#9ca3af;font-style:italic;">' . dol_escape_htmltag($langs->trans('Anonymous')) . '</span>';
-				} elseif ($key == 'dol_element' && empty($object->dol_element)) {
-					// Same story: insertLogs() callers rarely pass an
-					// element name. Empty here just means "not declared
-					// at log time" -- mark it instead of leaving blank.
-					print '<span style="color:#9ca3af;font-style:italic;">' . dol_escape_htmltag($langs->trans('Anonymous')) . '</span>';
 				} elseif ($key == 'fk_device_id') {
 					// Same treatment as the auth list above: link to the
 					// device card with the truncated label, "anonyme" if

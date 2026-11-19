@@ -1150,7 +1150,7 @@ class RouteController
 		// Validate class exists
 		if (!class_exists($targetClass)) {
 			dol_syslog("[SmartAuth] Class ($targetClass) not found", LOG_ERR);
-			self::insertLogs($token_id, 500, 'Internal error - Class not found', $entity);
+			self::insertLogs($token_id, 500, 'Internal error - Class not found', $entity, '', array('user_id' => ($user ? (int) $user->id : null)));
 			\json_reply('Internal server error - Class not found', 500);
 			return;
 		}
@@ -1160,7 +1160,7 @@ class RouteController
 		// Validate method exists
 		if (!method_exists($class, $redirectFunction)) {
 			dol_syslog("[SmartAuth] Method not found: $targetClass::$redirectFunction", LOG_ERR);
-			self::insertLogs($token_id, 500, 'Internal error', $entity);
+			self::insertLogs($token_id, 500, 'Internal error', $entity, '', array('user_id' => ($user ? (int) $user->id : null)));
 			\json_reply('Internal server error - Method not found', 500);
 			return;
 		}
@@ -1209,7 +1209,7 @@ class RouteController
 			// Validate response format
 			if (!is_array($result) || count($result) !== 2) {
 				dol_syslog("[SmartAuth] Invalid response format from $targetClass::$redirectFunction", LOG_ERR);
-				self::insertLogs($token_id, 500, 'Internal error', $entity);
+				self::insertLogs($token_id, 500, 'Internal error', $entity, '', array('user_id' => ($user ? (int) $user->id : null)));
 				\json_reply('Internal server error - Invalid response format', 500);
 				return;
 			}
@@ -1219,7 +1219,7 @@ class RouteController
 			dol_syslog("[SmartAuth] executeAction: $targetClass::$redirectFunction returned HTTP " . $code
 				. " (token_id=" . var_export($token_id, true) . ")");
 
-			self::insertLogs($token_id, $code, $message, $entity);
+			self::insertLogs($token_id, $code, $message, $entity, '', array('user_id' => ($user ? (int) $user->id : null)));
 			\json_reply($message, $code);
 		} catch (\Throwable $e) {
 			// Let JsonReplyEmittedError (flow-control in PHPUNIT_RUNNING mode) bubble up
@@ -1233,7 +1233,7 @@ class RouteController
 			$exMsg = $e->getMessage();
 			$exTrace = substr($e->getTraceAsString(), 0, 1500);
 			dol_syslog("[SmartAuth] Exception in $targetClass::$redirectFunction [$exClass @ $exWhere]: $exMsg | trace: $exTrace", LOG_ERR);
-			self::insertLogs($token_id, 500, "Exception ($exClass @ $exWhere): $exMsg", $entity);
+			self::insertLogs($token_id, 500, "Exception ($exClass @ $exWhere): $exMsg", $entity, '', array('user_id' => ($user ? (int) $user->id : null)));
 			\json_reply('Internal server error - Exception', 500);
 		}
 	}
@@ -1261,6 +1261,62 @@ class RouteController
 	public static function resetRequestLog()
 	{
 		self::$requestLogged = false;
+		self::$issuedSession = null;
+	}
+
+	/**
+	 * @var array{key: int, user: int}|null Access token and user issued by the current request
+	 */
+	private static $issuedSession = null;
+
+	/**
+	 * Remember the session a login or refresh request has just issued, so its
+	 * log line carries the new access token and the user even though the
+	 * request itself was not authenticated.
+	 *
+	 * @param int      $keyid  Row id of the access token issued
+	 * @param int|null $userId Dolibarr user id, null for a non-user subject
+	 *
+	 * @return void
+	 */
+	public static function noteIssuedSession($keyid, $userId)
+	{
+		self::$issuedSession = array('key' => (int) $keyid, 'user' => (int) $userId);
+	}
+
+	/**
+	 * Reason of a refused or failed response, as stored in the request log.
+	 *
+	 * Successful responses carry their payload, never stored: only a status of
+	 * 400 and above has a reason.
+	 *
+	 * @param int   $status  HTTP status code
+	 * @param mixed $message Message given to json_reply() or to insertLogs()
+	 *
+	 * @return string|null
+	 */
+	public static function logReason($status, $message)
+	{
+		if ((int) $status < 400) {
+			return null;
+		}
+		if (is_array($message)) {
+			if (isset($message['error']) && is_string($message['error'])) {
+				$message = $message['error'];
+			} elseif (isset($message['message']) && is_string($message['message'])) {
+				$message = $message['message'];
+			} else {
+				$message = (string) json_encode($message);
+			}
+		} elseif (!is_string($message)) {
+			$message = is_scalar($message) ? (string) $message : (string) json_encode($message);
+		}
+		$message = trim(preg_replace('/\s+/', ' ', $message));
+		if ($message === '') {
+			return null;
+		}
+
+		return mb_substr($message, 0, 255, 'UTF-8');
 	}
 
 	/**
@@ -1271,7 +1327,9 @@ class RouteController
 	 * - Client IP (with proxy support)
 	 * - HTTP method and status code
 	 * - Request URL and user agent
-	 * - Response size in bytes
+	 * - User of the request, when known
+	 * - Reason of a refused or failed request
+	 * - Type and size of the response actually sent
 	 *
 	 * Only logs when SMARTAUTH_COLLECT_LOGS configuration is enabled.
 	 * SQL values are properly escaped to prevent injection.
@@ -1283,10 +1341,15 @@ class RouteController
 	 *                                  the entity is resolved pass null, which the
 	 *                                  cast below records as 0 (all entities).
 	 * @param   string      $element    Dolibarr element type (optional)
+	 * @param   array{user_id?: int|null, content_type?: string, bytes?: int} $details
+	 *                                  What the router cannot infer from $message:
+	 *                                  the user, and for a file the MIME type and
+	 *                                  size actually streamed. Without them the
+	 *                                  response is the JSON json_reply() prints.
 	 *
 	 * @return  void
 	 */
-	public static function insertLogs($keyid, $status, $message = "", $entity = 0, $element = "")
+	public static function insertLogs($keyid, $status, $message = "", $entity = 0, $element = "", $details = array())
 	{
 		global $db, $smartAuthAppID;
 
@@ -1333,8 +1396,29 @@ class RouteController
 		$rawReferer = $_SERVER['HTTP_REFERER'] ?? '';
 		$rawIp = self::get_client_ip();
 
+		// A login or a refresh is not authenticated, but it knows the session
+		// it has just issued.
+		$userId = $details['user_id'] ?? null;
+		if (empty($keyid) && self::$issuedSession !== null) {
+			$keyid = self::$issuedSession['key'];
+			if ($userId === null && self::$issuedSession['user'] > 0) {
+				$userId = self::$issuedSession['user'];
+			}
+		}
+
+		if (isset($details['bytes'])) {
+			$bytesSent = (int) $details['bytes'];
+		} elseif ($httpMethod === 'HEAD') {
+			$bytesSent = 0;
+		} else {
+			// Exactly what json_reply() prints.
+			$bytesSent = strlen((string) json_encode($message, JSON_PRETTY_PRINT));
+		}
+		$contentType = substr((string) preg_replace('#[^A-Za-z0-9.+/-]#', '', (string) ($details['content_type'] ?? 'application/json')), 0, 128);
+
 		$arr = [
 			'fk_key' => (int) ($keyid ?? 0),
+			'fk_user' => ((int) $userId > 0 ? (int) $userId : null),
 			'appuid' => InputSanitizer::sanitizeAlphanumeric($smartAuthAppID ?? '', 64),
 			'entity' => (int)$entity,
 			'dol_element' => $safeElement,
@@ -1342,8 +1426,9 @@ class RouteController
 			'ip' => LogSanitizer::maskIP($rawIp),
 			'method' => $httpMethod,
 			'http_status' => (int) $status,
-			'bytes_sent' => (int) strlen(serialize($message)),
-			'content_type' => 'json',
+			'message' => self::logReason($status, $message),
+			'bytes_sent' => $bytesSent,
+			'content_type' => $contentType,
 			// Sanitize URL to remove sensitive query parameters
 			'url_requested' => LogSanitizer::sanitizeURL($rawUrl, 255),
 			// Truncate and sanitize User-Agent (remove version fingerprinting)
@@ -1353,25 +1438,45 @@ class RouteController
 			'referer' => LogSanitizer::sanitizeURL($rawReferer, 255),
 		];
 
-		// Escape values for SQL injection prevention
-		$escapedValues = array_map(function ($val) use ($db) {
-			return $db->escape($val);
-		}, $arr);
-
-		$sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_logs (";
-		$sql .= implode(',', array_keys($arr));
-		$sql .= ") VALUES ('" . implode("','", $escapedValues) . "')";
-
 		try {
-			$resql = $db->query($sql);
+			$resql = $db->query(self::buildLogInsert($db, $arr));
 			if (!$resql) {
-				dol_syslog("[SmartAuth] Failed to insert log: " . $db->lasterror(), LOG_WARNING);
+				$error = $db->lasterror();
+				dol_syslog("[SmartAuth] Failed to insert log: " . $error, LOG_WARNING);
+				// Files updated, module not reactivated yet: the table still has
+				// its former shape. Keep logging in that shape rather than
+				// losing every line until an administrator reactivates SmartAuth.
+				unset($arr['fk_user'], $arr['message']);
+				$arr['content_type'] = substr($arr['content_type'], 0, 20);
+				if (!$db->query(self::buildLogInsert($db, $arr))) {
+					dol_syslog("[SmartAuth] Failed to insert log in the former table shape too (reactivate SmartAuth): " . $db->lasterror(), LOG_WARNING);
+				} else {
+					dol_syslog("[SmartAuth] Log inserted without user and reason: reactivate SmartAuth to migrate llx_smartauth_logs", LOG_WARNING);
+				}
 			}
 		} catch (\Throwable $e) {
 			// Widen to Throwable so a DB driver Error (e.g. SQLite locked) on the
 			// log insert path never bubbles up and turns a normal 4xx into a 500.
 			dol_syslog("[SmartAuth] Log insertion error (" . get_class($e) . "): " . $e->getMessage(), LOG_WARNING);
 		}
+	}
+
+	/**
+	 * INSERT statement of one request log line; NULL stays NULL.
+	 *
+	 * @param \DoliDB                          $db  Database handler
+	 * @param array<string, int|string|null> $arr Column => value
+	 *
+	 * @return string
+	 */
+	private static function buildLogInsert($db, $arr)
+	{
+		$values = array();
+		foreach ($arr as $val) {
+			$values[] = ($val === null ? 'NULL' : "'" . $db->escape((string) $val) . "'");
+		}
+
+		return "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_logs (" . implode(',', array_keys($arr)) . ") VALUES (" . implode(',', $values) . ")";
 	}
 
 	/**
