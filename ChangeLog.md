@@ -1,5 +1,12 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.71 -- 20261118
+
+See why an API request was refused in the API logs, and which user sent it
+Find in the API logs the token and the user of each login and refresh
+Log the real type and size of photos, documents and every other response sent
+Hide the Element column of the API logs, it was always empty
+
 ## 2.0.70 -- 20261118
 
 Filter tokens and API logs by device on Dolibarr 19 to 21, the filter showed an error
