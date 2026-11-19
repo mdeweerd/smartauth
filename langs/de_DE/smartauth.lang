@@ -113,6 +113,7 @@ QrPairClaimIp=Mobil-IP
 QrPairUserAgent=User-Agent
 QrPairCardTitle=Mobilgerät koppeln
 QrPairCardLegend=Scannen Sie diesen QR-Code mit einer SmartMaker-App, um das Gerät zu authentifizieren.
+QrPairForOtherUser=Dieser QR-Code meldet ein Gerät im Namen von %s an. Seine anderen Geräte werden benachrichtigt, dass seinem Konto ein Gerät hinzugefügt wurde.
 QrPairRegenerate=Neuen QR-Code erzeugen
 QrPairToggle=Karte einklappen / ausklappen
 Anonymous=anonym

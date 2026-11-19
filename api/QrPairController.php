@@ -371,6 +371,15 @@ class QrPairController
 
         dol_syslog('[SmartAuth] QrPairController::poll - issued tokens for user_id=' . $userId . ' pairing=' . $row['pairing_id'], LOG_INFO);
 
+        // Paired for the user by someone else (an admin with the
+        // "pairforothers" permission): remember which device got the session,
+        // so the notice shown on the user's other devices skips this one.
+        $initiatorId = (int) ($row['fk_user_initiator'] ?? 0);
+        if ($initiatorId > 0 && $initiatorId !== $userId && $deviceUuid !== '') {
+            $repo->recordPairedDevice((int) $row['rowid'], hash('sha256', $deviceUuid));
+            dol_syslog('[SmartAuth] QrPairController::poll - device paired for user_id=' . $userId . ' by user_id=' . $initiatorId, LOG_NOTICE);
+        }
+
         // Surface the same identity fields as /login so the mobile's
         // onSuccess handler (which often hydrates a Redux store keyed by
         // userid/username) does not crash on missing values when it

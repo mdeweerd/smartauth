@@ -113,6 +113,7 @@ QrPairClaimIp=Mobiel-IP
 QrPairUserAgent=User-Agent
 QrPairCardTitle=Mobiel koppelen
 QrPairCardLegend=Scan deze QR-code vanuit een SmartMaker-app om het apparaat te authenticeren.
+QrPairForOtherUser=Deze QR-code meldt een apparaat aan namens %s. Zijn andere apparaten krijgen een melding dat er een apparaat aan zijn account is toegevoegd.
 QrPairRegenerate=Een nieuwe QR-code genereren
 QrPairToggle=Kaart inklappen / uitklappen
 Anonymous=anoniem

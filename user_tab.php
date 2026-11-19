@@ -145,6 +145,14 @@ if ($user->id <> $id && !$canreaduser) {
 	accessforbidden();
 }
 
+// QR pairing: a user pairs his own devices; a user with the "pairforothers"
+// permission may also pair a device for the user of this card (an admin
+// equipping technicians who have neither password nor e-mail). The pairing is
+// made in the name of the displayed user ($id) and records who generated it;
+// the user's other devices are then told about it (account/device-notices).
+$qrIsForOtherUser = ((int) $user->id !== (int) $id);
+$qrCanPair = !$qrIsForOtherUser || $user->hasRight('smartauth', 'pairforothers');
+
 // Id of the user whose card is being displayed. $id is reassigned further down
 // (the page swaps $object from User to SmartAuth and re-reads GETPOST('id')),
 // so every query that must be scoped to the displayed user reads this variable
@@ -302,15 +310,16 @@ if ($action == 'rename' && $permtoedit) {
 // =====================================================================
 // QR-pair AJAX handlers (cross-device pairing).
 // These return JSON and exit early; no page chrome is involved. Only the
-// user's own card may drive these (admin viewing someone else's card
-// cannot create or confirm pairings on their behalf).
+// user's own card may drive these, or a user with the "pairforothers"
+// permission ($qrCanPair): without it, an admin viewing someone else's card
+// cannot create or confirm pairings on their behalf.
 // =====================================================================
 $qrpairAction = (string) $action;
 if (in_array($qrpairAction, array('qrpairstatus', 'qrpairconfirm', 'qrpaircancel'), true)) {
 	header('Content-Type: application/json; charset=utf-8');
 	header('Cache-Control: no-store');
 
-	if ((int) $user->id !== (int) $id) {
+	if (!$qrCanPair) {
 		http_response_code(403);
 		echo json_encode(array('error' => 'forbidden_not_self'));
 		exit;
@@ -331,9 +340,9 @@ if (in_array($qrpairAction, array('qrpairstatus', 'qrpairconfirm', 'qrpaircancel
 		echo json_encode(array('error' => 'pairing_not_found'));
 		exit;
 	}
-	if ((int) $qrRow['fk_user'] !== (int) $user->id) {
-		// The pairing exists but belongs to someone else: never leak this
-		// across users. Refuse with a generic 403.
+	if ((int) $qrRow['fk_user'] !== (int) $id) {
+		// The pairing exists but belongs to someone else than the user of
+		// this card: never leak this across users. Refuse with a generic 403.
 		dol_syslog('[SmartAuth] user_tab.php: cross-user qrpair access by user_id=' . $user->id . ' on pairing fk_user=' . $qrRow['fk_user'], LOG_WARNING);
 		http_response_code(403);
 		echo json_encode(array('error' => 'forbidden'));
@@ -347,7 +356,10 @@ if (in_array($qrpairAction, array('qrpairstatus', 'qrpairconfirm', 'qrpaircancel
 			echo json_encode(array('error' => 'csrf'));
 			exit;
 		}
-		$qrOk = $qrRepo->markConfirmed((int) $qrRow['rowid'], (int) $user->id);
+		$qrOk = $qrRepo->markConfirmed((int) $qrRow['rowid'], (int) $id);
+		if ($qrOk && $qrIsForOtherUser) {
+			dol_syslog('[SmartAuth] user_tab.php: user_id=' . $user->id . ' confirmed the pairing of device "' . ($qrRow['device_label'] ?? '') . '" for user_id=' . $id, LOG_NOTICE);
+		}
 		echo json_encode(array(
 			'ok' => $qrOk,
 			'status' => $qrOk ? SmartAuthQrPairing::STATUS_CONFIRMED : $qrRow['status'],
@@ -361,7 +373,7 @@ if (in_array($qrpairAction, array('qrpairstatus', 'qrpairconfirm', 'qrpaircancel
 			echo json_encode(array('error' => 'csrf'));
 			exit;
 		}
-		$qrRepo->markCancelled((int) $qrRow['rowid'], (int) $user->id);
+		$qrRepo->markCancelled((int) $qrRow['rowid'], (int) $id);
 		echo json_encode(array('ok' => true, 'status' => SmartAuthQrPairing::STATUS_CANCELLED));
 		exit;
 	}
@@ -450,7 +462,7 @@ if ($action === 'viewhistory') {
 // a button to spawn the real pairing.
 // =====================================================================
 if ($qrpairAction === 'qrpairgenerate' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-	if ((int) $user->id !== (int) $id) {
+	if (!$qrCanPair) {
 		accessforbidden();
 	}
 	if (newToken() !== (string) GETPOST('token', 'alpha')) {
@@ -471,18 +483,21 @@ if ($qrpairAction === 'qrpairgenerate' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') 
 	// session afterwards.
 	$cleanupSql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_qr_pairings"
 		. " SET status = '" . $db->escape(SmartAuthQrPairing::STATUS_CANCELLED) . "'"
-		. " WHERE fk_user = " . ((int) $user->id)
+		. " WHERE fk_user = " . ((int) $id)
 		. " AND entity = " . $qrEntity
 		. " AND status IN ('" . SmartAuthQrPairing::STATUS_PENDING
 		. "','" . SmartAuthQrPairing::STATUS_CLAIMED
 		. "','" . SmartAuthQrPairing::STATUS_CONFIRMED . "')";
 	if (!$db->query($cleanupSql)) {
-		dol_syslog('[SmartAuth] user_tab: could not cancel the previous pairings of user ' . ((int) $user->id) . ': ' . $db->lasterror(), LOG_ERR);
+		dol_syslog('[SmartAuth] user_tab: could not cancel the previous pairings of user ' . ((int) $id) . ': ' . $db->lasterror(), LOG_ERR);
 	}
 
 	$qrNewPairingId = SmartAuthQrPairing::generatePairingId();
 	$qrInitiatorIp = \SmartAuth\Api\RouteController::get_client_ip();
-	$qrRepo->createPending($qrNewPairingId, (int) $user->id, $qrInitiatorIp, $qrEntity);
+	$qrRepo->createPending($qrNewPairingId, (int) $id, $qrInitiatorIp, $qrEntity, (int) $user->id);
+	if ($qrIsForOtherUser) {
+		dol_syslog('[SmartAuth] user_tab.php: user_id=' . $user->id . ' generated a pairing QR for user_id=' . $id, LOG_NOTICE);
+	}
 
 	header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . ((int) $id), true, 303);
 	exit;
@@ -626,7 +641,7 @@ if ($object->id) {
 	// lives in api/QrPairController.php (claim + poll).
 	// =====================================================================
 	$qrCardHtml = '';
-	if ((int) $user->id === (int) $id) {
+	if ($qrCanPair) {
 		$qrEntity = (int) ($conf->entity ?? 1);
 		$qrRepoUI = new SmartAuthQrPairing($db);
 
@@ -642,7 +657,7 @@ if ($object->id) {
 		//             QR.
 		// The page never spawns a real pairing on plain GET -- only the
 		// explicit "Générer" form POST creates one (PRG handler above).
-		$qrExisting = $qrRepoUI->findActiveForUser((int) $user->id, $qrEntity);
+		$qrExisting = $qrRepoUI->findActiveForUser((int) $id, $qrEntity);
 		$qrIsDecoy = ($qrExisting === null);
 		$qrPairingId = $qrIsDecoy
 			? SmartAuthQrPairing::generatePairingId() // unrelated to any DB row
@@ -681,13 +696,20 @@ if ($object->id) {
 		echo '</div>';
 		echo '<div id="smartauth-qrpair-body">';
 		echo '<p style="margin:0 0 14px 0;color:#4b5563;font-size:13px;line-height:1.4;">' . dol_escape_htmltag($langs->trans('QrPairCardLegend')) . '</p>';
+		if ($qrIsForOtherUser) {
+			// Pairing for the user of this card: say in whose name the device
+			// will be logged in, and that he will be told on his other devices.
+			$qrTargetUser = new User($db);
+			$qrTargetUser->fetch((int) $id);
+			echo '<p id="smartauth-qrpair-for-other" style="margin:0 0 14px 0;padding:8px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;color:#9a3412;font-size:13px;line-height:1.4;">' . dol_escape_htmltag($langs->trans('QrPairForOtherUser', $qrTargetUser->getFullName($langs))) . '</p>';
+		}
 
 		// Hidden form used by both the placeholder "Générer" button and
 		// the JS regenerate path (terminal state). One CSRF-protected
 		// POST endpoint, two ways to trigger it.
-		echo '<form id="smartauth-qrpair-genform" method="POST" action="' . dol_escape_htmltag($_SERVER['PHP_SELF']) . '?id=' . ((int) $user->id) . '" style="display:none;">';
+		echo '<form id="smartauth-qrpair-genform" method="POST" action="' . dol_escape_htmltag($_SERVER['PHP_SELF']) . '?id=' . ((int) $id) . '" style="display:none;">';
 		echo '  <input type="hidden" name="action" value="qrpairgenerate">';
-		echo '  <input type="hidden" name="id" value="' . ((int) $user->id) . '">';
+		echo '  <input type="hidden" name="id" value="' . ((int) $id) . '">';
 		echo '  <input type="hidden" name="token" value="' . dol_escape_htmltag(newToken()) . '">';
 		echo '</form>';
 

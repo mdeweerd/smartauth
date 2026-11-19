@@ -71,6 +71,7 @@ QrPairUserAgent=User-Agent
 Expired=Scaduto
 QrPairCardTitle=Accoppia un mobile
 QrPairCardLegend=Scansiona questo codice QR da un'app SmartMaker per autenticare il dispositivo.
+QrPairForOtherUser=Questo codice QR collega un dispositivo a nome di %s. I suoi altri dispositivi saranno avvisati che un dispositivo è stato aggiunto al suo account.
 QrPairRegenerate=Genera un nuovo codice QR
 QrPairToggle=Comprimi / espandi la card
 Anonymous=anonimo

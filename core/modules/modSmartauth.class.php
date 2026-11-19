@@ -254,6 +254,13 @@ class modSmartauth extends DolibarrModules
 		$this->rights[$r][0] = $this->numero . sprintf("%02d", $r + 1); // Permission id (must not be already used)
 		$this->rights[$r][1] = 'Read objects of SmartAuth'; // Permission label
 		$this->rights[$r][4] = 'read';
+		$r++;
+		// Pair a device for another user with the QR code of his user card
+		// (user_tab.php), e.g. an admin equipping technicians without password
+		// nor e-mail. Checked with $user->hasRight('smartauth', 'pairforothers').
+		$this->rights[$r][0] = $this->numero . sprintf("%02d", $r + 1);
+		$this->rights[$r][1] = 'Pair a device for another user (QR code of the user card)';
+		$this->rights[$r][4] = 'pairforothers';
 		/*$this->rights[$r][0] = $this->numero . sprintf("%02d", $r + 1); // Permission id (must not be already used)
 		$this->rights[$r][1] = 'Read objects of Smartauth'; // Permission label
 		$this->rights[$r][4] = 'auth';
