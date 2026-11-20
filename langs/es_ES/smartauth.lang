@@ -113,6 +113,7 @@ QrPairClaimIp=IP móvil
 QrPairUserAgent=User-Agent
 QrPairCardTitle=Vincular móvil
 QrPairCardLegend=Escanee este código QR desde una app SmartMaker para autenticar el dispositivo.
+QrPairTargetApp=Este código QR abre la aplicación %s
 QrPairRegenerate=Generar un nuevo código QR
 QrPairToggle=Plegar / desplegar la tarjeta
 Anonymous=anónimo

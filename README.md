@@ -18,6 +18,9 @@ Four ways to authenticate:
 - **QR code pairing**: an already authenticated Dolibarr workstation displays a
   short-lived QR code, the mobile scans it and receives its tokens once the
   workstation confirms, without ever typing a password
+  (a module links to the QR card with `?app=<module>` so the code opens its
+  own application, at the address its administrator stored in
+  `<MODULE>_PWA_URL`; `SMARTAUTH_PWA_URL` is the default one)
 
 What you drive from the ERP:
 
