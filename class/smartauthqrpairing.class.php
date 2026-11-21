@@ -78,6 +78,46 @@ class SmartAuthQrPairing
     }
 
     /**
+     * Base address of the PWA a pairing QR code opens, without trailing slash.
+     *
+     * $app names the module whose application the user wants to connect
+     * (?app=captodo on the QR card): its administrator stores the address in
+     * the <MODULE>_PWA_URL constant. Then SMARTAUTH_PWA_URL, the address of
+     * the default application of the instance. Only an address an
+     * administrator stored in a constant is ever used, never one read from
+     * the request: a QR code pointing to another site would hand that site
+     * the session the user confirms.
+     *
+     * @param string $app Module name (lowercase), '' for the default application
+     * @return string '' when no valid address is set
+     */
+    public static function pwaBaseUrl(string $app = ''): string
+    {
+        $constants = array();
+        if ($app !== '') {
+            if (preg_match('/^[a-z][a-z0-9]{1,31}$/', $app) && isModEnabled($app)) {
+                $constants[] = strtoupper($app) . '_PWA_URL';
+            } else {
+                dol_syslog('[SmartAuth] SmartAuthQrPairing::pwaBaseUrl: app "' . substr($app, 0, 40) . '" is not an enabled module, using the default application', LOG_WARNING);
+            }
+        }
+        $constants[] = 'SMARTAUTH_PWA_URL';
+
+        foreach ($constants as $constant) {
+            $url = trim(getDolGlobalString($constant));
+            if ($url === '') {
+                continue;
+            }
+            if (!preg_match('~^https?://[^/\s?#]+~i', $url) || preg_match('/\s/', $url)) {
+                dol_syslog('[SmartAuth] SmartAuthQrPairing::pwaBaseUrl: ' . $constant . ' is not an http(s) address, ignored', LOG_WARNING);
+                continue;
+            }
+            return rtrim($url, '/');
+        }
+        return '';
+    }
+
+    /**
      * Insert a new pending pairing for a logged-in Dolibarr user.
      *
      * $fkUserInitiator is the Dolibarr user generating the QR when it is not

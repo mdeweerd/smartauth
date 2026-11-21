@@ -461,6 +461,11 @@ if ($action === 'viewhistory') {
 // Instead the page loads as a blurred decoy and the user has to click
 // a button to spawn the real pairing.
 // =====================================================================
+// Application the QR code opens (?app=<module>, its <MODULE>_PWA_URL), kept
+// across the generate round trip. See SmartAuthQrPairing::pwaBaseUrl().
+$qrApp = strtolower((string) GETPOST('app', 'aZ09'));
+$qrAppParam = ($qrApp !== '' ? '&app=' . urlencode($qrApp) : '');
+
 if ($qrpairAction === 'qrpairgenerate' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 	if (!$qrCanPair) {
 		accessforbidden();
@@ -499,7 +504,7 @@ if ($qrpairAction === 'qrpairgenerate' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') 
 		dol_syslog('[SmartAuth] user_tab.php: user_id=' . $user->id . ' generated a pairing QR for user_id=' . $id, LOG_NOTICE);
 	}
 
-	header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . ((int) $id), true, 303);
+	header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . ((int) $id) . $qrAppParam, true, 303);
 	exit;
 }
 
@@ -666,10 +671,8 @@ if ($object->id) {
 		// Build the public mobile URL embedded in the QR code. Prefer the
 		// configured PWA base URL, fall back to the current host's
 		// /custom/smartauth/public path.
-		$qrBaseUrl = '';
-		if (!empty($conf->global->SMARTAUTH_PWA_URL)) {
-			$qrBaseUrl = rtrim((string) $conf->global->SMARTAUTH_PWA_URL, '/');
-		} else {
+		$qrBaseUrl = SmartAuthQrPairing::pwaBaseUrl($qrApp);
+		if ($qrBaseUrl === '') {
 			$qrScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 			$qrHost = $_SERVER['HTTP_HOST'] ?? 'localhost';
 			$qrBaseUrl = $qrScheme . '://' . $qrHost . \SmartAuth\Api\ModulePathHelper::moduleUrlPrefix('smartauth') . '/public';
@@ -696,6 +699,11 @@ if ($object->id) {
 		echo '</div>';
 		echo '<div id="smartauth-qrpair-body">';
 		echo '<p style="margin:0 0 14px 0;color:#4b5563;font-size:13px;line-height:1.4;">' . dol_escape_htmltag($langs->trans('QrPairCardLegend')) . '</p>';
+		// Where the QR code leads: the user checks it before scanning
+		$qrTargetHost = (string) parse_url($qrBaseUrl, PHP_URL_HOST);
+		if ($qrTargetHost !== '') {
+			echo '<p id="smartauth-qrpair-target" style="margin:-8px 0 14px 0;color:#6b7280;font-size:12px;">' . dol_escape_htmltag($langs->trans('QrPairTargetApp', $qrTargetHost)) . '</p>';
+		}
 		if ($qrIsForOtherUser) {
 			// Pairing for the user of this card: say in whose name the device
 			// will be logged in, and that he will be told on his other devices.
@@ -707,7 +715,7 @@ if ($object->id) {
 		// Hidden form used by both the placeholder "Générer" button and
 		// the JS regenerate path (terminal state). One CSRF-protected
 		// POST endpoint, two ways to trigger it.
-		echo '<form id="smartauth-qrpair-genform" method="POST" action="' . dol_escape_htmltag($_SERVER['PHP_SELF']) . '?id=' . ((int) $id) . '" style="display:none;">';
+		echo '<form id="smartauth-qrpair-genform" method="POST" action="' . dol_escape_htmltag($_SERVER['PHP_SELF'] . '?id=' . ((int) $id) . $qrAppParam) . '" style="display:none;">';
 		echo '  <input type="hidden" name="action" value="qrpairgenerate">';
 		echo '  <input type="hidden" name="id" value="' . ((int) $id) . '">';
 		echo '  <input type="hidden" name="token" value="' . dol_escape_htmltag(newToken()) . '">';

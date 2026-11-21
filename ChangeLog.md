@@ -1,5 +1,9 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.72 -- 20261120
+
+Open the application of a module from the QR code of the SmartAuth tab, shown with its address
+
 ## 2.0.71 -- 20261118
 
 See why an API request was refused in the API logs, and which user sent it

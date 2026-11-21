@@ -113,6 +113,7 @@ QrPairClaimIp=IP mobilne
 QrPairUserAgent=User-Agent
 QrPairCardTitle=Sparuj urządzenie mobilne
 QrPairCardLegend=Zeskanuj ten kod QR z aplikacji SmartMaker, aby uwierzytelnić urządzenie.
+QrPairTargetApp=Ten kod QR otwiera aplikację %s
 QrPairForOtherUser=Ten kod QR loguje urządzenie w imieniu %s. Jego pozostałe urządzenia zostaną powiadomione o dodaniu urządzenia do jego konta.
 QrPairRegenerate=Wygeneruj nowy kod QR
 QrPairToggle=Zwiń / rozwiń kartę
