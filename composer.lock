@@ -131,11 +131,11 @@
         },
         {
             "name": "cap-rel/dolibarr-module-tests",
-            "version": "v1.1.5",
+            "version": "v1.1.8",
             "source": {
                 "type": "git",
                 "url": "https://inligit.fr/cap-rel/dolibarr/dolibarr-module-tests",
-                "reference": "cca1c48a3c40c53129922b85fcd57477bf83496d"
+                "reference": "3e6678ecffb2a8cd608b4199e7f4841f10323c62"
             },
             "require": {
                 "ext-curl": "*",
@@ -177,7 +177,7 @@
                 "sqlite",
                 "testing"
             ],
-            "time": "2026-10-28T20:50:53+00:00"
+            "time": "2026-11-24T13:09:00+00:00"
         },
         {
             "name": "doctrine/instantiator",
