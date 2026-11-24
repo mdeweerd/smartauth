@@ -20,7 +20,7 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @coversNothing
  */
-class CsrfStrictLevelHttpTest extends DolibarrPageTestCase
+class CsrfStrictLevelHttpTest extends SmartAuthSessionTestCase
 {
     private const ADMIN_ID = 1;
 
@@ -32,7 +32,7 @@ class CsrfStrictLevelHttpTest extends DolibarrPageTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $this->savedConst = $pdo->query("SELECT name, entity, value, type, visible FROM llx_const WHERE name = 'MAIN_SECURITY_CSRF_WITH_TOKEN'")->fetchAll(\PDO::FETCH_ASSOC);
         $pdo->exec("DELETE FROM llx_const WHERE name = 'MAIN_SECURITY_CSRF_WITH_TOKEN'");
         $pdo->exec("INSERT INTO llx_const (name, entity, value, type, visible) VALUES ('MAIN_SECURITY_CSRF_WITH_TOKEN', 1, '3', 'chaine', 0)");
@@ -40,7 +40,7 @@ class CsrfStrictLevelHttpTest extends DolibarrPageTestCase
 
     protected function tearDown(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("DELETE FROM llx_const WHERE name = 'MAIN_SECURITY_CSRF_WITH_TOKEN'");
         $insert = $pdo->prepare('INSERT INTO llx_const (name, entity, value, type, visible) VALUES (?, ?, ?, ?, ?)');
         foreach ($this->savedConst as $row) {
@@ -66,8 +66,8 @@ class CsrfStrictLevelHttpTest extends DolibarrPageTestCase
      */
     public function testQrPairStatusPollIsAcceptedWithStrictLevel(): void
     {
-        $token = self::csrfTokenOf(null, self::TAB_URL);
-        self::request('POST', self::TAB_URL, ['action' => 'qrpairgenerate', 'token' => $token]);
+        $token = self::csrfToken(self::adminLogin(), self::TAB_URL);
+        self::requestAs(self::adminLogin(), 'POST', self::TAB_URL, ['action' => 'qrpairgenerate', 'token' => $token]);
 
         $page = $this->get(self::TAB_URL);
         $this->assertSame(1, preg_match('/data-pairing-id="([0-9a-f]{32})"/', $page['body'], $m), 'No real pairing displayed after qrpairgenerate');

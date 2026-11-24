@@ -16,24 +16,15 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @coversNothing
  */
-class DashboardHttpTest extends DolibarrPageTestCase
+class DashboardHttpTest extends SmartAuthSessionTestCase
 {
     private const DASHBOARD = '/custom/smartauth/index.php';
-
-    /**
-     * Shares the port of ListPagesHttpTest and OAuthAdminPagesHttpTest: the
-     * page classes run one after the other (capdoc:PORTS.md, smartauth).
-     */
-    protected static function portOffset(): int
-    {
-        return 3;
-    }
 
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
-        self::seedOrRestore(static function (): void {
-            $pdo = self::pdo();
+        self::setUpSharedState(static function (): void {
+            $pdo = self::databaseHandle();
             $now = time();
 
             // 3 tokens created this week, 2 the week before: +50 %
@@ -69,14 +60,14 @@ class DashboardHttpTest extends DolibarrPageTestCase
 
     private static function rateLimitRow(string $identifier, string $action, int $time): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("INSERT INTO llx_smartauth_ratelimit (identifier, action, attempt_time, success) VALUES ("
             . $pdo->quote($identifier) . ", " . $pdo->quote($action) . ", " . $time . ", 0)");
     }
 
     private static function setLogCollection(bool $on): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("DELETE FROM llx_const WHERE name = 'SMARTAUTH_COLLECT_LOGS'");
         if ($on) {
             $pdo->exec("INSERT INTO llx_const (name, entity, value, type, visible) VALUES ('SMARTAUTH_COLLECT_LOGS', 1, '1', 'chaine', 0)");
@@ -86,7 +77,7 @@ class DashboardHttpTest extends DolibarrPageTestCase
     private function dashboard(): string
     {
         $response = $this->get(self::DASHBOARD);
-        $this->assertSame(200, $response['status'], 'the dashboard did not render');
+        $this->assertSame(200, $response['statusCode'], 'the dashboard did not render');
         $this->assertStringContainsString('info-box-number', $response['body'], 'the dashboard rendered no indicator');
         return $response['body'];
     }

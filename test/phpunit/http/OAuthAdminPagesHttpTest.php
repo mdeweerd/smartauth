@@ -17,7 +17,7 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @coversNothing
  */
-class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
+class OAuthAdminPagesHttpTest extends SmartAuthSessionTestCase
 {
     /** User holding smartauth->read, not admin */
     private const READER = 'oauthadmin_reader';
@@ -26,22 +26,17 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
 
     private const CLIENTS_URL = '/custom/smartauth/admin/smartauth_oauth_clients.php';
 
-    protected static function portOffset(): int
-    {
-        return 3;
-    }
-
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
-        self::seedOrRestore(static function (): void {
-            self::createAndLoginUser(self::READER, false, ['read']);
+        self::setUpSharedState(static function (): void {
+            self::createSessionUser(self::READER, self::smartauthRights(['read']));
         });
     }
 
     private static function constValue(string $name): ?string
     {
-        $stmt = self::pdo()->prepare('SELECT value FROM llx_const WHERE name = ? AND entity = 1');
+        $stmt = self::databaseHandle()->prepare('SELECT value FROM llx_const WHERE name = ? AND entity = 1');
         $stmt->execute([$name]);
         $value = $stmt->fetchColumn();
         return $value === false ? null : (string) $value;
@@ -49,7 +44,7 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
 
     private static function seedClient(string $clientId, string $name, int $status = 1, int $entity = 1): int
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
             . " is_confidential, require_pkce, status, datec, entity)"
             . " VALUES (" . $pdo->quote(strtoupper($clientId)) . ", " . $pdo->quote($clientId) . ", " . $pdo->quote($name) . ","
@@ -59,7 +54,7 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
 
     private static function clientStatus(int $rowid): ?int
     {
-        $value = self::pdo()->query('SELECT status FROM llx_smartauth_oauth_clients WHERE rowid = ' . $rowid)->fetchColumn();
+        $value = self::databaseHandle()->query('SELECT status FROM llx_smartauth_oauth_clients WHERE rowid = ' . $rowid)->fetchColumn();
         return $value === false ? null : (int) $value;
     }
 
@@ -72,7 +67,7 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
     {
         $query += ['limit' => '500'];
         $response = $this->get(self::CLIENTS_URL . '?' . http_build_query($query));
-        $this->assertSame(200, $response['status'], 'The client list did not render');
+        $this->assertSame(200, $response['statusCode'], 'The client list did not render');
         $this->assertStringContainsString('name="search_client_id"', $response['body'], 'The client list did not render its filters');
         preg_match_all('#<code>([^<]+)</code>#', $response['body'], $m);
         return $m[1];
@@ -99,10 +94,10 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
     public function testSetupFormSavesTheConstants(): void
     {
         $fields = self::setupForm();
-        $fields['token'] = self::csrfTokenOf(null, self::SETUP_URL);
-        $response = self::request('POST', self::SETUP_URL, $fields);
+        $fields['token'] = self::csrfToken(self::adminLogin(), self::SETUP_URL);
+        $response = self::requestAs(self::adminLogin(), 'POST', self::SETUP_URL, $fields);
 
-        $this->assertSame(302, $response['status'], 'The setup form must redirect after saving');
+        $this->assertSame(302, $response['statusCode'], 'The setup form must redirect after saving');
         $this->assertSame('1', self::constValue('SMARTAUTH_OAUTH_ENABLED'));
         $this->assertSame('https://issuer.example.test', self::constValue('SMARTAUTH_OAUTH_ISSUER'));
         $this->assertSame('1800', self::constValue('SMARTAUTH_OAUTH_ACCESS_TTL'));
@@ -119,8 +114,8 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
     public function testSetupFormReplacesTooShortLifetimesByDefaults(): void
     {
         $fields = self::setupForm(['access_ttl' => '10', 'refresh_ttl' => '100', 'code_ttl' => '5']);
-        $fields['token'] = self::csrfTokenOf(null, self::SETUP_URL);
-        self::request('POST', self::SETUP_URL, $fields);
+        $fields['token'] = self::csrfToken(self::adminLogin(), self::SETUP_URL);
+        self::requestAs(self::adminLogin(), 'POST', self::SETUP_URL, $fields);
 
         $this->assertSame('3600', self::constValue('SMARTAUTH_OAUTH_ACCESS_TTL'));
         $this->assertSame('2592000', self::constValue('SMARTAUTH_OAUTH_REFRESH_TTL'));
@@ -131,9 +126,9 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
     {
         $before = self::constValue('SMARTAUTH_OAUTH_ISSUER');
 
-        $response = self::request('POST', self::SETUP_URL, self::setupForm(['oauth_issuer' => 'https://csrf.example.test']));
+        $response = self::requestAs(self::adminLogin(), 'POST', self::SETUP_URL, self::setupForm(['oauth_issuer' => 'https://csrf.example.test']));
 
-        $this->assertSame(403, $response['status']);
+        $this->assertSame(403, $response['statusCode']);
         $this->assertSame($before, self::constValue('SMARTAUTH_OAUTH_ISSUER'), 'A POST without CSRF token changed the issuer');
     }
 
@@ -141,7 +136,7 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
     {
         $before = self::constValue('SMARTAUTH_OAUTH_ISSUER');
         $fields = self::setupForm(['oauth_issuer' => 'https://reader.example.test']);
-        $fields['token'] = self::csrfTokenOf(self::READER, '/custom/smartauth/auth_list.php');
+        $fields['token'] = self::csrfToken(self::READER, '/custom/smartauth/auth_list.php');
 
         $response = self::requestAs(self::READER, 'POST', self::SETUP_URL, $fields);
 
@@ -151,17 +146,17 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
 
     public function testSetupCreatesTheDolibarrClientOnce(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("DELETE FROM llx_smartauth_oauth_clients WHERE client_id = 'dolibarr-erp'");
         $count = static function () use ($pdo): int {
             return (int) $pdo->query("SELECT COUNT(*) FROM llx_smartauth_oauth_clients WHERE client_id = 'dolibarr-erp' AND entity = 1")->fetchColumn();
         };
 
         foreach ([1, 2] as $attempt) {
-            self::request('POST', self::SETUP_URL, [
+            self::requestAs(self::adminLogin(), 'POST', self::SETUP_URL, [
                 'action' => 'create_dolibarr_client',
                 'redirect_uri' => 'https://erp.example.test/index.php?afteroauthloginreturn=1',
-                'token' => self::csrfTokenOf(null, self::SETUP_URL),
+                'token' => self::csrfToken(self::adminLogin(), self::SETUP_URL),
             ]);
             $this->assertSame(1, $count(), 'Attempt ' . $attempt . ': exactly one Dolibarr client must exist');
         }
@@ -253,10 +248,10 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
     {
         $client = self::seedClient('probe-toggle', 'Probe toggle');
 
-        $this->get(self::CLIENTS_URL . '?action=disable&id=' . $client . '&token=' . self::csrfTokenOf(null, self::CLIENTS_URL));
+        $this->get(self::CLIENTS_URL . '?action=disable&id=' . $client . '&token=' . self::csrfToken(self::adminLogin(), self::CLIENTS_URL));
         $this->assertSame(0, self::clientStatus($client), 'The disable link did not disable the client');
 
-        $this->get(self::CLIENTS_URL . '?action=enable&id=' . $client . '&token=' . self::csrfTokenOf(null, self::CLIENTS_URL));
+        $this->get(self::CLIENTS_URL . '?action=enable&id=' . $client . '&token=' . self::csrfToken(self::adminLogin(), self::CLIENTS_URL));
         $this->assertSame(1, self::clientStatus($client), 'The enable link did not enable the client');
     }
 
@@ -266,7 +261,7 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
 
         $response = $this->get(self::CLIENTS_URL . '?action=disable&id=' . $client);
 
-        $this->assertSame(403, $response['status']);
+        $this->assertSame(403, $response['statusCode']);
         $this->assertSame(1, self::clientStatus($client), 'A cross-site GET disabled a client');
     }
 
@@ -275,14 +270,14 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
         $deleted = self::seedClient('probe-delete', 'Probe delete');
         $kept = self::seedClient('probe-delete-keep', 'Probe delete keep');
 
-        $confirm = $this->get(self::CLIENTS_URL . '?action=delete&id=' . $deleted . '&token=' . self::csrfTokenOf(null, self::CLIENTS_URL));
+        $confirm = $this->get(self::CLIENTS_URL . '?action=delete&id=' . $deleted . '&token=' . self::csrfToken(self::adminLogin(), self::CLIENTS_URL));
         $this->assertStringContainsString('confirm_delete', $confirm['body'], 'Deleting must ask for a confirmation first');
         $this->assertSame(1, self::clientStatus($deleted), 'The client was deleted before confirmation');
 
-        self::request('POST', self::CLIENTS_URL . '?id=' . $deleted, [
+        self::requestAs(self::adminLogin(), 'POST', self::CLIENTS_URL . '?id=' . $deleted, [
             'action' => 'confirm_delete',
             'confirm' => 'yes',
-            'token' => self::csrfTokenOf(null, self::CLIENTS_URL),
+            'token' => self::csrfToken(self::adminLogin(), self::CLIENTS_URL),
         ]);
 
         $this->assertNull(self::clientStatus($deleted), 'The confirmed client must be deleted');
@@ -293,7 +288,7 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
     {
         $foreign = self::seedClient('probe-foreign-toggle', 'Probe foreign toggle', 1, 2);
 
-        $this->get(self::CLIENTS_URL . '?action=disable&id=' . $foreign . '&token=' . self::csrfTokenOf(null, self::CLIENTS_URL));
+        $this->get(self::CLIENTS_URL . '?action=disable&id=' . $foreign . '&token=' . self::csrfToken(self::adminLogin(), self::CLIENTS_URL));
 
         $this->assertSame(1, self::clientStatus($foreign), 'An admin of entity 1 disabled a client of entity 2');
     }
@@ -302,10 +297,10 @@ class OAuthAdminPagesHttpTest extends DolibarrPageTestCase
     {
         $foreign = self::seedClient('probe-foreign-delete', 'Probe foreign delete', 1, 2);
 
-        self::request('POST', self::CLIENTS_URL . '?id=' . $foreign, [
+        self::requestAs(self::adminLogin(), 'POST', self::CLIENTS_URL . '?id=' . $foreign, [
             'action' => 'confirm_delete',
             'confirm' => 'yes',
-            'token' => self::csrfTokenOf(null, self::CLIENTS_URL),
+            'token' => self::csrfToken(self::adminLogin(), self::CLIENTS_URL),
         ]);
 
         $this->assertSame(1, self::clientStatus($foreign), 'An admin of entity 1 deleted a client of entity 2');

@@ -18,7 +18,7 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @coversNothing
  */
-class QrPairTargetAppHttpTest extends DolibarrPageTestCase
+class QrPairTargetAppHttpTest extends SmartAuthSessionTestCase
 {
     private const TAB_URL = '/custom/smartauth/user_tab.php?id=1';
 
@@ -31,7 +31,7 @@ class QrPairTargetAppHttpTest extends DolibarrPageTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $names = "'" . implode("','", array_keys(self::CONSTS)) . "'";
         $this->savedConst = $pdo->query("SELECT name, entity, value, type, visible FROM llx_const WHERE name IN ($names)")->fetchAll(\PDO::FETCH_ASSOC);
         $pdo->exec("DELETE FROM llx_const WHERE name IN ($names)");
@@ -43,7 +43,7 @@ class QrPairTargetAppHttpTest extends DolibarrPageTestCase
 
     protected function tearDown(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $names = "'" . implode("','", array_keys(self::CONSTS)) . "'";
         $pdo->exec("DELETE FROM llx_const WHERE name IN ($names)");
         $insert = $pdo->prepare('INSERT INTO llx_const (name, entity, value, type, visible) VALUES (?, ?, ?, ?, ?)');
@@ -56,7 +56,7 @@ class QrPairTargetAppHttpTest extends DolibarrPageTestCase
     public function testCardOpensTheApplicationOfTheNamedModule(): void
     {
         $response = $this->get(self::TAB_URL . '&app=user');
-        $this->assertSame(200, $response['status']);
+        $this->assertSame(200, $response['statusCode']);
         preg_match('/id="smartauth-qrpair-target"[^>]*>([^<]*)</', $response['body'], $target);
         $this->assertStringContainsString('todo.example.org', $target[1] ?? '(no target line)', 'The card must show the host the QR code opens');
         $this->assertMatchesRegularExpression('/id="smartauth-qrpair-genform"[^>]*action="[^"]*user_tab\.php\?id=1&amp;app=user"/', $response['body'], 'The generate form must keep ?app=');
@@ -76,8 +76,8 @@ class QrPairTargetAppHttpTest extends DolibarrPageTestCase
         $page = $this->get(self::TAB_URL . '&app=user')['body'];
         $this->assertSame(1, preg_match('/id="smartauth-qrpair-genform".*?name="token" value="([^"]+)"/s', $page, $m), 'Generate form token not found');
 
-        $response = self::request('POST', self::TAB_URL . '&app=user', ['action' => 'qrpairgenerate', 'id' => '1', 'token' => $m[1]]);
-        $this->assertSame(303, $response['status'], substr($response['body'], 0, 500));
-        $this->assertStringEndsWith('user_tab.php?id=1&app=user', (string) $response['location']);
+        $response = self::requestAs(self::adminLogin(), 'POST', self::TAB_URL . '&app=user', ['action' => 'qrpairgenerate', 'id' => '1', 'token' => $m[1]]);
+        $this->assertSame(303, $response['statusCode'], substr($response['body'], 0, 500));
+        $this->assertStringEndsWith('user_tab.php?id=1&app=user', (string) ($response['headers']['location'] ?? ''));
     }
 }

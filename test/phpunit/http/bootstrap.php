@@ -10,4 +10,4 @@ require dirname(__DIR__, 3) . '/vendor/autoload.php';
 // Base classes of the module: PSR-4 maps SmartAuth\Tests\Http\ to
 // test/phpunit/Http/, which does not match this lowercase directory.
 require_once __DIR__ . '/ApiHttpTestCase.php';
-require_once __DIR__ . '/DolibarrPageTestCase.php';
+require_once __DIR__ . '/SmartAuthSessionTestCase.php';

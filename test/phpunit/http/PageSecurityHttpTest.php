@@ -17,7 +17,7 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @coversNothing
  */
-class PageSecurityHttpTest extends DolibarrPageTestCase
+class PageSecurityHttpTest extends SmartAuthSessionTestCase
 {
     /** User without any SmartAuth permission */
     private const NORIGHT = 'pagesec_noright';
@@ -31,17 +31,12 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     private static int $readerId = 0;
     private static int $otherEntityUserId = 0;
 
-    protected static function portOffset(): int
-    {
-        return 4;
-    }
-
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
-        self::seedOrRestore(static function (): void {
-            self::createAndLoginUser(self::NORIGHT);
-            self::$readerId = self::createAndLoginUser(self::READER, false, ['read']);
+        self::setUpSharedState(static function (): void {
+            self::createSessionUser(self::NORIGHT);
+            self::$readerId = self::createSessionUser(self::READER, self::smartauthRights(['read']));
             self::seedOtherEntity();
         });
     }
@@ -51,7 +46,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
      */
     private static function seedOtherEntity(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("INSERT INTO llx_user (entity, login, lastname, firstname, email, statut, datec, admin)"
             . " VALUES (2, 'pagesec_entity2', 'Entity2', 'User', " . $pdo->quote(self::OTHER_ENTITY_EMAIL)
             . ", 1, '2026-01-01 00:00:00', 0)");
@@ -71,14 +66,15 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     }
 
     /**
-     * @return array{status:int, body:string}
+     * POST on the token list in the session of $login (null = admin).
+     *
+     * @return array{statusCode:int,headers:array<string,string>,headers_all:array<string,string[]>,body:string,json:mixed}
      */
     private static function postAuthList(?string $login, array $fields): array
     {
-        $fields['token'] = self::csrfTokenOf($login, '/custom/smartauth/auth_list.php');
-        return $login === null
-            ? self::request('POST', '/custom/smartauth/auth_list.php', $fields)
-            : self::requestAs($login, 'POST', '/custom/smartauth/auth_list.php', $fields);
+        $login = $login ?? self::adminLogin();
+        $fields['token'] = self::csrfToken($login, '/custom/smartauth/auth_list.php');
+        return self::requestAs($login, 'POST', '/custom/smartauth/auth_list.php', $fields);
     }
 
     public function testAuthListMassDisableSkipsTokensOfOtherUsers(): void
@@ -135,17 +131,17 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     }
 
     /**
-     * @return array{status:int, body:string}
+     * @return array{statusCode:int,headers:array<string,string>,headers_all:array<string,string[]>,body:string,json:mixed}
      */
     private static function postAuthCard(string $login, array $fields, string $query = ''): array
     {
-        $fields['token'] = self::csrfTokenOf($login, '/custom/smartauth/auth_list.php');
+        $fields['token'] = self::csrfToken($login, '/custom/smartauth/auth_list.php');
         return self::requestAs($login, 'POST', '/custom/smartauth/auth_card.php' . $query, $fields);
     }
 
     private static function countTokensWithElement(string $authElement): int
     {
-        $stmt = self::pdo()->prepare("SELECT COUNT(*) FROM llx_smartauth_auth WHERE auth_element = ?");
+        $stmt = self::databaseHandle()->prepare("SELECT COUNT(*) FROM llx_smartauth_auth WHERE auth_element = ?");
         $stmt->execute([$authElement]);
         return (int) $stmt->fetchColumn();
     }
@@ -156,7 +152,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     private static function seededDeviceId(): string
     {
         $token = self::seedToken(1);
-        return (string) self::pdo()->query("SELECT fk_device_id FROM llx_smartauth_auth WHERE rowid = " . $token)->fetchColumn();
+        return (string) self::databaseHandle()->query("SELECT fk_device_id FROM llx_smartauth_auth WHERE rowid = " . $token)->fetchColumn();
     }
 
     public function testAuthCardAddWorksForAdmin(): void
@@ -170,9 +166,9 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
             'status' => '1',
             'date_creationday' => '1', 'date_creationmonth' => '1', 'date_creationyear' => '2026',
             'date_creationhour' => '0', 'date_creationmin' => '0',
-            'token' => self::csrfTokenOf(null, '/custom/smartauth/auth_list.php'),
+            'token' => self::csrfToken(self::adminLogin(), '/custom/smartauth/auth_list.php'),
         ];
-        self::request('POST', '/custom/smartauth/auth_card.php', $fields);
+        self::requestAs(self::adminLogin(), 'POST', '/custom/smartauth/auth_card.php', $fields);
 
         $this->assertSame(1, self::countTokensWithElement('added-by-admin'), 'The add form must work for an admin');
     }
@@ -200,13 +196,13 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     public function testAuthCardIgnoresTheGenericValidateAction(): void
     {
         $token = self::seedToken(1);
-        $response = self::request('POST', '/custom/smartauth/auth_card.php?id=' . $token, [
+        $response = self::requestAs(self::adminLogin(), 'POST', '/custom/smartauth/auth_card.php?id=' . $token, [
             'action' => 'confirm_validate',
             'confirm' => 'yes',
-            'token' => self::csrfTokenOf(null, '/custom/smartauth/auth_list.php'),
+            'token' => self::csrfToken(self::adminLogin(), '/custom/smartauth/auth_list.php'),
         ]);
 
-        $this->assertLessThan(500, $response['status']);
+        $this->assertLessThan(500, $response['statusCode']);
         $this->assertStringNotContainsString('Fatal error', $response['body']);
         $this->assertSame(1, self::tokenStatus($token));
     }
@@ -223,7 +219,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     public function testAuthCardUpdateRefusedToOwner(): void
     {
         $own = self::seedToken(self::$readerId);
-        self::pdo()->exec("UPDATE llx_smartauth_auth SET status = 9 WHERE rowid = " . $own);
+        self::databaseHandle()->exec("UPDATE llx_smartauth_auth SET status = 9 WHERE rowid = " . $own);
 
         self::postAuthCard(self::READER, [
             'action' => 'update',
@@ -276,16 +272,16 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
             'action' => 'delete',
             'confirm' => 'yes',
             'toselect' => [$logId],
-            'token' => self::csrfTokenOf(self::READER, '/custom/smartauth/logs_list.php'),
+            'token' => self::csrfToken(self::READER, '/custom/smartauth/logs_list.php'),
         ]);
 
-        $remaining = (int) self::pdo()->query("SELECT COUNT(*) FROM llx_smartauth_logs WHERE rowid = " . $logId)->fetchColumn();
+        $remaining = (int) self::databaseHandle()->query("SELECT COUNT(*) FROM llx_smartauth_logs WHERE rowid = " . $logId)->fetchColumn();
         $this->assertSame(1, $remaining, 'Purging the audit trail is reserved to admins');
     }
 
     public function testPushLogsListDoesNotShowOtherEntity(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         foreach ([1 => 'Probe push entity1', 2 => 'Probe push entity2'] as $entity => $title) {
             $pdo->exec("INSERT INTO llx_smartauth_push_logs (subject_type, fk_user, entity, notification_title, success, date_creation)"
                 . " VALUES ('user', 1, " . $entity . ", " . $pdo->quote($title) . ", 1, '2026-01-01 00:00:00')");
@@ -342,10 +338,10 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
             'action' => 'confirm_delete',
             'confirm' => 'yes',
             'id' => (string) $own,
-            'token' => self::csrfTokenOf(self::READER, '/custom/smartauth/smartauthdevices_list.php'),
+            'token' => self::csrfToken(self::READER, '/custom/smartauth/smartauthdevices_list.php'),
         ]);
 
-        $remaining = (int) self::pdo()->query("SELECT COUNT(*) FROM llx_smartauth_devices WHERE rowid = " . $own)->fetchColumn();
+        $remaining = (int) self::databaseHandle()->query("SELECT COUNT(*) FROM llx_smartauth_devices WHERE rowid = " . $own)->fetchColumn();
         $this->assertSame(1, $remaining, 'Deleting a device (and its tokens) is reserved to admins');
     }
 
@@ -360,7 +356,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
 
     public function testOAuthClientListShowsEnabledClientsByDefault(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
             . " is_confidential, require_pkce, status, datec, entity)"
             . " VALUES ('PROBE-EN', 'probe-enabled-client', 'Probe enabled client', '[]', '[]', '[]', 1, 0, 1, '2026-01-01 00:00:00', 1)");
@@ -377,7 +373,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     {
         $response = $this->get('/custom/smartauth/' . $page . '?search_all=probe');
 
-        $this->assertSame(200, $response['status']);
+        $this->assertSame(200, $response['statusCode']);
         $this->assertFalse(strpos($response['body'], 'Fatal error') !== false || strpos($response['body'], 'TypeError') !== false, $page . ' fails on search_all');
         $this->assertTrue(strpos($response['body'], 'FilterOnInto') !== false || strpos($response['body'], 'divsearchfieldfilter') !== false, $page . ' must render the global filter');
     }
@@ -413,7 +409,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     public function testLogsListFollowsTheRequestedSort(): void
     {
         $token = self::seedToken(1);
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         foreach (array('10.0.0.1' => '/probe-sort-first', '10.0.0.9' => '/probe-sort-last') as $ip => $url) {
             $logId = self::seedLog($token, 1, $url);
             $pdo->exec("UPDATE llx_smartauth_logs SET ip = " . $pdo->quote($ip) . " WHERE rowid = " . $logId);
@@ -433,7 +429,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     public function testTokenCardDoesNotShowTheSalt(): void
     {
         $token = self::seedToken(1);
-        self::pdo()->exec("UPDATE llx_smartauth_auth SET salt = 'saltprobe0123456789abcdef0123456' WHERE rowid = " . $token);
+        self::databaseHandle()->exec("UPDATE llx_smartauth_auth SET salt = 'saltprobe0123456789abcdef0123456' WHERE rowid = " . $token);
 
         $body = $this->get('/custom/smartauth/auth_card.php?id=' . $token)['body'];
 
@@ -449,13 +445,13 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     {
         $response = $this->get('/custom/smartauth/admin/setup.php?action=specimen&module=x&object=SplFileObject');
 
-        $this->assertSame(200, $response['status'], 'The setup page failed on a crafted object parameter');
+        $this->assertSame(200, $response['statusCode'], 'The setup page failed on a crafted object parameter');
         $this->assertFalse(strpos($response['body'], 'TypeError') !== false || strpos($response['body'], 'Fatal error') !== false, 'The requested class was instantiated');
     }
 
     private static function constValue(string $name): ?string
     {
-        $stmt = self::pdo()->prepare("SELECT value FROM llx_const WHERE name = ?");
+        $stmt = self::databaseHandle()->prepare("SELECT value FROM llx_const WHERE name = ?");
         $stmt->execute([$name]);
         $value = $stmt->fetchColumn();
         return $value === false ? null : (string) $value;
@@ -473,7 +469,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
 
     public function testApiAudienceGrantWithoutCsrfTokenIsRefused(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
             . " is_confidential, require_pkce, status, datec, entity)"
             . " VALUES ('PROBE-AUD', 'probe-audience-client', 'Probe audience', '[]', '[]', '[]', 1, 0, 1, '2026-01-01 00:00:00', 1)");
@@ -495,7 +491,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     {
         $response = $this->get('/custom/smartauth/admin/smartauth_oauth_client_card.php?action=create&cancel=1&backtopage=' . rawurlencode('https://evil.example/phish'));
 
-        $this->assertStringNotContainsString('evil.example', (string) $response['location'], 'backtopage redirects to another site');
+        $this->assertStringNotContainsString('evil.example', (string) ($response['headers']['location'] ?? ''), 'backtopage redirects to another site');
     }
 
     public function testOAuthClientCardOfAnUnknownIdIsNotRendered(): void
@@ -507,7 +503,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
 
     public function testOAuthClientCardUpdatesAClient(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
             . " is_confidential, require_pkce, access_token_lifetime, refresh_token_lifetime, status, datec, entity)"
             . " VALUES ('PROBE-UPD', 'probe-update-client', 'Before update', '[\"https://app.example/cb\"]', '[\"openid\"]',"
@@ -515,8 +511,8 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
         $clientPk = (int) $pdo->lastInsertId();
         $page = '/custom/smartauth/admin/smartauth_oauth_client_card.php?id=' . $clientPk;
 
-        self::request('POST', $page, array(
-            'token' => self::csrfTokenOf(null, $page . '&action=edit'),
+        self::requestAs(self::adminLogin(), 'POST', $page, array(
+            'token' => self::csrfToken(self::adminLogin(), $page . '&action=edit'),
             'action' => 'update',
             'id' => (string) $clientPk,
             'name' => 'After update',
@@ -539,7 +535,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
      */
     public function testOAuthSetupLooksForTheDolibarrClientOfItsEntity(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("DELETE FROM llx_smartauth_oauth_clients WHERE client_id = 'dolibarr-erp'");
         $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes, allowed_grants,"
             . " is_confidential, require_pkce, status, datec, entity)"
@@ -557,7 +553,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
 
     public function testAboutPageShowsTheChangelog(): void
     {
-        $changelog = (string) file_get_contents(self::$projectRoot . '/ChangeLog.md');
+        $changelog = (string) file_get_contents(self::config()->projectRoot() . '/ChangeLog.md');
         $this->assertSame(1, preg_match('/^## (.+)$/m', $changelog, $m), 'ChangeLog.md has a version heading');
 
         $body = $this->get('/custom/smartauth/admin/about.php')['body'];
@@ -577,7 +573,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     {
         $response = self::requestAs(self::READER, 'GET', '/custom/smartauth/index.php');
 
-        $this->assertSame(200, $response['status']);
+        $this->assertSame(200, $response['statusCode']);
         $this->assertStringContainsString('info-box-number', $response['body']);
     }
 
@@ -585,7 +581,7 @@ class PageSecurityHttpTest extends DolibarrPageTestCase
     {
         $response = $this->get('/custom/smartauth/index.php');
 
-        $this->assertSame(200, $response['status']);
+        $this->assertSame(200, $response['statusCode']);
         $this->assertStringContainsString('info-box-number', $response['body']);
         $this->assertFalse(
             strpos($response['body'], self::OTHER_ENTITY_EMAIL) !== false,

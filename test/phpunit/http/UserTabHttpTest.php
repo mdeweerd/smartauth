@@ -25,7 +25,7 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @coversNothing
  */
-class UserTabHttpTest extends DolibarrPageTestCase
+class UserTabHttpTest extends SmartAuthSessionTestCase
 {
     /** Admin is rowid 1 in the shipped database. */
     private const ADMIN_ID = 1;
@@ -55,7 +55,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
      */
     private static function seedTwoUsersWithTokensAndLogs(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
 
         $pdo->exec("INSERT INTO llx_user (entity, login, lastname, firstname, statut, datec, admin)"
             . " VALUES (1, 'usertab_other', 'Other', 'User', 1, '2026-01-01 00:00:00', 0)");
@@ -105,7 +105,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
     {
         $response = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertSame(200, $response['statusCode']);
         $this->assertStringNotContainsString(
             'technical error',
             $response['body'],
@@ -169,7 +169,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
         $response = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID
             . '&action=viewhistory&token_id=' . self::$adminTokenId);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertSame(200, $response['statusCode']);
         $rows = json_decode($response['body'], true);
         $this->assertIsArray($rows);
         $this->assertCount(1, $rows);
@@ -188,7 +188,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
         $response = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID
             . '&action=viewhistory&token_id=' . self::$otherTokenId);
 
-        $this->assertSame(200, $response['status']);
+        $this->assertSame(200, $response['statusCode']);
         $this->assertSame([], json_decode($response['body'], true), 'A foreign token must yield no activity');
     }
 
@@ -200,7 +200,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
         $response = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID
             . '&action=viewhistory&token_id=0');
 
-        $this->assertSame(400, $response['status']);
+        $this->assertSame(400, $response['statusCode']);
         $this->assertSame(['error' => 'invalid_token_id'], json_decode($response['body'], true));
     }
 
@@ -241,7 +241,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
     public function testRevokeWithCsrfTokenRevokes(): void
     {
         $tokenId = self::seedToken(self::ADMIN_ID);
-        $csrf = self::csrfTokenOf(null, '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
+        $csrf = self::csrfToken(self::adminLogin(), '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
 
         $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID . '&action=revoke&token_id=' . $tokenId . '&token=' . $csrf);
 
@@ -266,7 +266,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
         $fields['action'] = 'masstokenrevoke';
         $fields['toselect'] = array($tokenId);
 
-        self::request('POST', html_entity_decode($form[1]), $fields);
+        self::requestAs(self::adminLogin(), 'POST', html_entity_decode($form[1]), $fields);
 
         $this->assertSame(9, self::tokenStatus($tokenId), 'The mass revoke button of the tab must revoke the selected token');
     }
@@ -274,12 +274,12 @@ class UserTabHttpTest extends DolibarrPageTestCase
     public function testRenameWritesTheDeviceLabelOfTheToken(): void
     {
         $tokenId = self::seedToken(self::ADMIN_ID);
-        $csrf = self::csrfTokenOf(null, '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
+        $csrf = self::csrfToken(self::adminLogin(), '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
 
         $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID . '&action=rename&token_id=' . $tokenId
             . '&device_label=' . rawurlencode('Renamed laptop') . '&token=' . $csrf);
 
-        $label = self::pdo()->query("SELECT d.label FROM llx_smartauth_devices as d"
+        $label = self::databaseHandle()->query("SELECT d.label FROM llx_smartauth_devices as d"
             . " INNER JOIN llx_smartauth_auth as a ON a.fk_device_id = d.rowid WHERE a.rowid = " . $tokenId)->fetchColumn();
         $this->assertSame('Renamed laptop', $label, 'Renaming from the token list must rename its device');
     }
@@ -291,7 +291,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
     public function testDeviceInformationIsEscaped(): void
     {
         $tokenId = self::seedToken(self::ADMIN_ID);
-        self::pdo()->exec("UPDATE llx_smartauth_devices SET label = 'Android (Q<b>XSSPROBE</b>)'"
+        self::databaseHandle()->exec("UPDATE llx_smartauth_devices SET label = 'Android (Q<b>XSSPROBE</b>)'"
             . " WHERE rowid = (SELECT fk_device_id FROM llx_smartauth_auth WHERE rowid = " . $tokenId . ")");
 
         $body = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID)['body'];
@@ -306,10 +306,10 @@ class UserTabHttpTest extends DolibarrPageTestCase
      */
     public function testTabDoesNotManageTheUserDocuments(): void
     {
-        $dir = self::$vendorPath . '/documents/users/' . self::ADMIN_ID;
+        $dir = self::sqlite()->packageDir() . '/documents/users/' . self::ADMIN_ID;
         @mkdir($dir, 0775, true);
         file_put_contents($dir . '/keep-me.txt', 'user document');
-        $csrf = self::csrfTokenOf(null, '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
+        $csrf = self::csrfToken(self::adminLogin(), '/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID);
 
         try {
             $response = $this->get('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID
@@ -319,7 +319,7 @@ class UserTabHttpTest extends DolibarrPageTestCase
             // On this harness dol_delete_file() refuses the ".." of the data
             // root, so a processed deletion shows as the redirect that ends
             // actions_linkedfiles.inc.php rather than as a missing file.
-            $this->assertSame(200, $response['status'], 'The tab processed a file action on the user documents');
+            $this->assertSame(200, $response['statusCode'], 'The tab processed a file action on the user documents');
         } finally {
             @unlink($dir . '/keep-me.txt');
         }

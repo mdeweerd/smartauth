@@ -17,7 +17,7 @@ namespace SmartAuth\Tests\Http;
  * @requires PHP >= 8.2
  * @coversNothing
  */
-class ListPagesHttpTest extends DolibarrPageTestCase
+class ListPagesHttpTest extends SmartAuthSessionTestCase
 {
     /** User holding smartauth->read only */
     private const READER = 'listpages_reader';
@@ -26,16 +26,11 @@ class ListPagesHttpTest extends DolibarrPageTestCase
 
     private static int $readerId = 0;
 
-    protected static function portOffset(): int
-    {
-        return 3;
-    }
-
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
-        self::seedOrRestore(static function (): void {
-            self::$readerId = self::createAndLoginUser(self::READER, false, ['read']);
+        self::setUpSharedState(static function (): void {
+            self::$readerId = self::createSessionUser(self::READER, self::smartauthRights(['read']));
         });
     }
 
@@ -51,14 +46,14 @@ class ListPagesHttpTest extends DolibarrPageTestCase
     }
 
     /**
-     * @return array{status:int, body:string}
+     * @return array{statusCode:int,headers:array<string,string>,headers_all:array<string,string[]>,body:string,json:mixed}
      */
     private function listPage(string $page, array $query): array
     {
         $query += ['limit' => '500'];
         $response = $this->get(self::MODULE_URL . '/' . $page . '?' . http_build_query($query));
         // A redirect or an empty body would make every absence assertion pass.
-        $this->assertSame(200, $response['status'], $page . ' did not render');
+        $this->assertSame(200, $response['statusCode'], $page . ' did not render');
         $this->assertStringContainsString('searchFormList', $response['body'], $page . ' did not render its list form');
         return $response;
     }
@@ -67,36 +62,35 @@ class ListPagesHttpTest extends DolibarrPageTestCase
      * POST on a list page in the session of $login (null = admin). The CSRF
      * token is read from the page first unless $token is given ('' = none).
      *
-     * @return array{status:int, body:string}
+     * @return array{statusCode:int,headers:array<string,string>,headers_all:array<string,string[]>,body:string,json:mixed}
      */
     private static function postList(?string $login, string $page, array $fields, ?string $token = null): array
     {
+        $login = $login ?? self::adminLogin();
         $path = self::MODULE_URL . '/' . $page;
         if ($token === null) {
-            $token = self::csrfTokenOf($login, $path);
+            $token = self::csrfToken($login, $path);
         }
         if ($token !== '') {
             $fields['token'] = $token;
         }
-        return $login === null
-            ? self::request('POST', $path, $fields)
-            : self::requestAs($login, 'POST', $path, $fields);
+        return self::requestAs($login, 'POST', $path, $fields);
     }
 
     private static function rowExists(string $table, int $rowid): bool
     {
-        return (int) self::pdo()->query('SELECT COUNT(*) FROM llx_' . $table . ' WHERE rowid = ' . $rowid)->fetchColumn() === 1;
+        return (int) self::databaseHandle()->query('SELECT COUNT(*) FROM llx_' . $table . ' WHERE rowid = ' . $rowid)->fetchColumn() === 1;
     }
 
     private static function setColumn(string $table, int $rowid, string $column, $value): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec('UPDATE llx_' . $table . ' SET ' . $column . ' = ' . $pdo->quote((string) $value) . ' WHERE rowid = ' . $rowid);
     }
 
     private static function seedPushLog(int $userId, string $title, int $success = 1): int
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("INSERT INTO llx_smartauth_push_logs (subject_type, fk_user, entity, notification_type, notification_title,"
             . " notification_body, http_status, success, date_creation)"
             . " VALUES ('user', " . $userId . ", 1, 'probe', " . $pdo->quote($title) . ", 'Probe body', "
@@ -142,7 +136,7 @@ class ListPagesHttpTest extends DolibarrPageTestCase
 
     public function testTokenListMassDisableRevokesTheWholeFamily(): void
     {
-        $pdo = self::pdo();
+        $pdo = self::databaseHandle();
         $pdo->exec("INSERT INTO llx_smartauth_token_family (fk_user, created_at, last_refresh_at) VALUES (1, 1767225600, 1767225600)");
         $familyId = (int) $pdo->lastInsertId();
         $selected = self::seedToken(1);
@@ -190,7 +184,7 @@ class ListPagesHttpTest extends DolibarrPageTestCase
             'toselect' => [$token],
         ], '');
 
-        $this->assertSame(403, $response['status']);
+        $this->assertSame(403, $response['statusCode']);
         $this->assertStringContainsString('refused by CSRF protection', $response['body']);
         $this->assertSame(1, self::tokenStatus($token), 'A POST without CSRF token deleted a token');
     }
@@ -214,7 +208,7 @@ class ListPagesHttpTest extends DolibarrPageTestCase
         $reader = self::requestAs(self::READER, 'GET', self::MODULE_URL . '/auth_list.php');
         $admin = $this->listPage('auth_list.php', []);
 
-        $this->assertSame(200, $reader['status']);
+        $this->assertSame(200, $reader['statusCode']);
         $this->assertStringContainsString('value="disable"', $reader['body'], 'A reader can disable their own tokens');
         $this->assertStringNotContainsString('value="predelete"', $reader['body'], 'Delete must not be offered to a reader');
         $this->assertStringContainsString('value="predelete"', $admin['body'], 'Delete must be offered to an admin');
@@ -285,7 +279,7 @@ class ListPagesHttpTest extends DolibarrPageTestCase
             'toselect' => [$logId],
         ], '');
 
-        $this->assertSame(403, $response['status']);
+        $this->assertSame(403, $response['statusCode']);
         $this->assertTrue(self::rowExists('smartauth_logs', $logId), 'A POST without CSRF token purged a log');
     }
 
@@ -406,7 +400,7 @@ class ListPagesHttpTest extends DolibarrPageTestCase
     public function testDevicesListMassDeleteEndsTheSessionsOfTheDevice(): void
     {
         $token = self::seedToken(1);
-        $deviceId = (int) self::pdo()->query('SELECT fk_device_id FROM llx_smartauth_auth WHERE rowid = ' . $token)->fetchColumn();
+        $deviceId = (int) self::databaseHandle()->query('SELECT fk_device_id FROM llx_smartauth_auth WHERE rowid = ' . $token)->fetchColumn();
 
         self::postList(null, 'smartauthdevices_list.php', [
             'action' => 'delete',
@@ -441,7 +435,7 @@ class ListPagesHttpTest extends DolibarrPageTestCase
             'toselect' => [$device],
         ], '');
 
-        $this->assertSame(403, $response['status']);
+        $this->assertSame(403, $response['statusCode']);
         $this->assertTrue(self::rowExists('smartauth_devices', $device), 'A POST without CSRF token deleted a device');
     }
 }
