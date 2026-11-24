@@ -348,8 +348,8 @@ if ($action == 'create') {
 	print '</td></tr>';
 
 	// Allowed scopes
-	print '<tr><td>' . $langs->trans("AllowedScopes") . '</td>';
-	print '<td>';
+	print '<tr><td class="tdtop bordertop">' . $langs->trans("AllowedScopes") . '</td>';
+	print '<td class="bordertop">';
 	$selectedScopes = GETPOST('allowed_scopes', 'array');
 	if (empty($selectedScopes)) {
 		$selectedScopes = array('openid', 'profile', 'email');
@@ -360,11 +360,12 @@ if ($action == 'create') {
 		print ' <label for="scope_' . dol_escape_htmltag($scope) . '">' . dol_escape_htmltag($scope) . '</label>';
 		print ' <span class="opacitymedium small">(' . dol_escape_htmltag($label) . ')</span><br>';
 	}
+	print '<span class="opacitymedium small">' . $langs->trans("SmartAuthOAuthScopesHelp") . '</span>';
 	print '</td></tr>';
 
 	// Allowed grants
-	print '<tr><td>' . $langs->trans("AllowedGrants") . '</td>';
-	print '<td>';
+	print '<tr><td class="tdtop bordertop">' . $langs->trans("AllowedGrants") . '</td>';
+	print '<td class="bordertop">';
 	$selectedGrants = GETPOST('allowed_grants', 'array');
 	if (empty($selectedGrants)) {
 		$selectedGrants = array('authorization_code', 'refresh_token');
@@ -375,11 +376,12 @@ if ($action == 'create') {
 		print ' <label for="grant_' . $grant . '">' . $grant . '</label>';
 		print ' <span class="opacitymedium small">(' . $label . ')</span><br>';
 	}
+	print '<span class="opacitymedium small">' . $langs->trans("SmartAuthOAuthGrantsHelp") . '</span>';
 	print '</td></tr>';
 
 	// Service user (for client_credentials)
-	print '<tr><td>' . $langs->trans("SmartAuthServiceUser") . '</td>';
-	print '<td>';
+	print '<tr><td class="bordertop">' . $langs->trans("SmartAuthServiceUser") . '</td>';
+	print '<td class="bordertop">';
 	$fkServiceUser = GETPOSTISSET('fk_service_user') ? GETPOST('fk_service_user', 'int') : 0;
 	print img_picto('', 'user', 'class="pictofixedwidth"');
 	print $form->select_dolusers($fkServiceUser, 'fk_service_user', 1, null, 0, '', '', 0, 0, 0, '', 0, '', 'minwidth200');
@@ -468,8 +470,8 @@ if ($action == 'edit' && $object->id > 0) {
 	print '</td></tr>';
 
 	// Allowed scopes
-	print '<tr><td class="tdtop">' . $langs->trans("AllowedScopes") . '</td>';
-	print '<td>';
+	print '<tr><td class="tdtop bordertop">' . $langs->trans("AllowedScopes") . '</td>';
+	print '<td class="bordertop">';
 	$selectedScopes = $object->getAllowedScopesArray();
 	foreach ($availableScopes as $scope => $label) {
 		$checked = in_array($scope, $selectedScopes) ? ' checked' : '';
@@ -477,11 +479,12 @@ if ($action == 'edit' && $object->id > 0) {
 		print ' <label for="scope_' . dol_escape_htmltag($scope) . '">' . dol_escape_htmltag($scope) . '</label>';
 		print ' <span class="opacitymedium small">(' . dol_escape_htmltag($label) . ')</span><br>';
 	}
+	print '<span class="opacitymedium small">' . $langs->trans("SmartAuthOAuthScopesHelp") . '</span>';
 	print '</td></tr>';
 
 	// Allowed grants
-	print '<tr><td class="tdtop">' . $langs->trans("AllowedGrants") . '</td>';
-	print '<td>';
+	print '<tr><td class="tdtop bordertop">' . $langs->trans("AllowedGrants") . '</td>';
+	print '<td class="bordertop">';
 	$selectedGrants = $object->getAllowedGrantsArray();
 	foreach ($availableGrants as $grant => $label) {
 		$checked = in_array($grant, $selectedGrants) ? ' checked' : '';
@@ -489,11 +492,12 @@ if ($action == 'edit' && $object->id > 0) {
 		print ' <label for="grant_' . $grant . '">' . $grant . '</label>';
 		print ' <span class="opacitymedium small">(' . $label . ')</span><br>';
 	}
+	print '<span class="opacitymedium small">' . $langs->trans("SmartAuthOAuthGrantsHelp") . '</span>';
 	print '</td></tr>';
 
 	// Service user (for client_credentials)
-	print '<tr><td>' . $langs->trans("SmartAuthServiceUser") . '</td>';
-	print '<td>';
+	print '<tr><td class="bordertop">' . $langs->trans("SmartAuthServiceUser") . '</td>';
+	print '<td class="bordertop">';
 	print img_picto('', 'user', 'class="pictofixedwidth"');
 	print $form->select_dolusers($object->fk_service_user, 'fk_service_user', 1, null, 0, '', '', 0, 0, 0, '', 0, '', 'minwidth200');
 	print '<br><span class="opacitymedium small">' . $langs->trans("SmartAuthServiceUserHelp") . '</span>';

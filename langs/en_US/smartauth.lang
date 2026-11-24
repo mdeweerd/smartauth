@@ -246,6 +246,8 @@ SmartauthOfferCoffee=Buy a coffee ... or a little more
 # Client Credentials
 SmartAuthServiceUser=Service user
 SmartAuthServiceUserHelp=Dolibarr user used as context for machine-to-machine calls (client_credentials). This user determines permissions and entity for operations performed by the client.
+SmartAuthOAuthScopesHelp=Machine-to-machine client (client_credentials): tick no scope, except a module scope (module:action) the called application requires. openid, profile, email, groups and offline_access describe a signed-in person.
+SmartAuthOAuthGrantsHelp=Machine-to-machine client: tick client_credentials only and pick the service user below. Application where a person signs in: authorization_code and refresh_token.
 
 # Dolibarr Integration
 SmartAuthDolibarrIntegration=Dolibarr Integration

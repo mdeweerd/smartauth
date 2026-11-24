@@ -305,4 +305,52 @@ class OAuthAdminPagesHttpTest extends SmartAuthSessionTestCase
 
         $this->assertSame(1, self::clientStatus($foreign), 'An admin of entity 1 deleted a client of entity 2');
     }
+
+    // Client card
+
+    /**
+     * Scopes, grant types and service user each open with a top border, and
+     * the scope and grant blocks end with their machine-to-machine help.
+     */
+    private function assertClientFormBlocksAreSeparated(string $body, string $form): void
+    {
+        $this->assertStringNotContainsString('SmartAuthOAuthScopesHelp', $body, $form . ': the scope help key has no translation');
+        $this->assertStringNotContainsString('SmartAuthOAuthGrantsHelp', $body, $form . ': the grant help key has no translation');
+
+        $this->assertMatchesRegularExpression(
+            '#<td class="tdtop bordertop">[^<]+</td><td class="bordertop">(?:(?!</td>).)*name="allowed_scopes\[\]"(?:(?!</td>).)*'
+            . '<span class="opacitymedium small">[^<]*\(client_credentials\)[^<]*</span></td></tr>#s',
+            $body,
+            $form . ': the scope block has no separator or no machine-to-machine help'
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td class="tdtop bordertop">[^<]+</td><td class="bordertop">(?:(?!</td>).)*name="allowed_grants\[\]"(?:(?!</td>).)*'
+            . '<span class="opacitymedium small">[^<]*client_credentials[^<]*</span></td></tr>#s',
+            $body,
+            $form . ': the grant block has no separator or no machine-to-machine help'
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td class="bordertop">[^<]+</td><td class="bordertop">(?:(?!</td>).)*name="fk_service_user"#s',
+            $body,
+            $form . ': the service user block has no separator'
+        );
+    }
+
+    public function testCreateFormSeparatesScopesGrantsAndServiceUser(): void
+    {
+        $response = $this->get('/custom/smartauth/admin/smartauth_oauth_client_card.php?action=create');
+
+        $this->assertSame(200, $response['statusCode'], 'The client creation form did not render');
+        $this->assertClientFormBlocksAreSeparated($response['body'], 'Creation form');
+    }
+
+    public function testEditFormSeparatesScopesGrantsAndServiceUser(): void
+    {
+        $client = self::seedClient('probe-edit-blocks', 'Probe edit blocks');
+
+        $response = $this->get('/custom/smartauth/admin/smartauth_oauth_client_card.php?action=edit&id=' . $client);
+
+        $this->assertSame(200, $response['statusCode'], 'The client edit form did not render');
+        $this->assertClientFormBlocksAreSeparated($response['body'], 'Edit form');
+    }
 }

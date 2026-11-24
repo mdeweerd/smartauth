@@ -195,6 +195,8 @@ GrantClientCredentials=Client Credentials (machine-to-machine)
 # Client Credentials
 SmartAuthServiceUser=Utilisateur de service
 SmartAuthServiceUserHelp=Utilisateur Dolibarr utilisé comme contexte pour les appels machine-à-machine (client_credentials). Cet utilisateur détermine les permissions et l'entité pour les opérations effectuées par le client.
+SmartAuthOAuthScopesHelp=Client machine à machine (client_credentials) : ne cocher aucun scope, sauf un scope de module (module:action) exigé par l'application appelée. openid, profile, email, groups et offline_access décrivent une personne connectée.
+SmartAuthOAuthGrantsHelp=Client machine à machine : cocher client_credentials seul et choisir l'utilisateur de service ci-dessous. Application où une personne se connecte : authorization_code et refresh_token.
 
 # Dolibarr Integration
 # About page
