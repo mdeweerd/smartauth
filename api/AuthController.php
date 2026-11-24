@@ -931,6 +931,17 @@ class AuthController
 					dol_syslog("[SmartAuth] AuthController::device rename ignored, device " . ((int) $device->id) . " belongs to another user (caller " . ((int) $user->id) . ")", LOG_WARNING);
 					return [['message' => 'device belongs to another user, name unchanged'], 200];
 				}
+				// A device paired for the user by someone else stays a device
+				// of its own in his list: giving it the name of one of his
+				// devices would merge it into that one (see
+				// _syncLogicalDeviceForRenamedTechnical()).
+				$pairingRepo = new SmartAuthQrPairing($db);
+				$userDeviceRepo = new SmartAuthUserDevice($db);
+				if ($device->id > 0 && $pairingRepo->isDevicePairedBySomeoneElse((int) $device->id, (int) $user->id)
+					&& $userDeviceRepo->findByLabel((int) $user->id, SmartAuthUserDevice::normaliseLabel($new_name), (int) ($payload['entity'] ?? 1)) !== null) {
+					dol_syslog("[SmartAuth] AuthController::device rename refused, device " . ((int) $device->id) . " paired by someone else would join an existing device of user " . ((int) $user->id), LOG_WARNING);
+					return [['error' => 'device_label_taken'], 409];
+				}
 				if ($device->id > 0) {
 					$device->label = $new_name;
 					$result = $device->update($user);
@@ -997,7 +1008,7 @@ class AuthController
 			// let the new one, held by whoever paired it, acknowledge it.
 			$currentDeviceId = (int) ($decoded->device_id ?? 0);
 			$pairingRepo = new SmartAuthQrPairing($db);
-			if ($pairingRepo->isDevicePairedBySomeoneElse($currentDeviceId)) {
+			if ($pairingRepo->isDevicePairedBySomeoneElse($currentDeviceId, (int) $user->id)) {
 				dol_syslog("[SmartAuth] AuthController::device switch refused, device " . $currentDeviceId . " was paired for user " . ((int) $user->id) . " by someone else", LOG_WARNING);
 				return [['error' => 'device_paired_by_someone_else'], 403];
 			}

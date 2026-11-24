@@ -355,10 +355,12 @@ if (in_array($qrpairAction, array('qrpairstatus', 'qrpairconfirm', 'qrpaircancel
 		echo json_encode(array('error' => 'forbidden'));
 		exit;
 	}
-	if ($qrIsForOtherUser && (int) ($qrRow['fk_user_initiator'] ?? 0) !== (int) $user->id) {
-		// On someone else's card, only the pairings this user generated. One
-		// the user of the card launched himself records no initiator:
-		// confirming it here would log a device in without any notice.
+	if ((int) ($qrRow['fk_user_initiator'] ?? 0) !== ($qrIsForOtherUser ? (int) $user->id : 0)) {
+		// Each card drives only its own pairings: on someone else's card,
+		// those this user generated; on one's own card, those generated there
+		// (no initiator). One the user of the card launched himself has no
+		// initiator: confirming it on his card would log a device in without
+		// any notice. One an admin launched for him is the admin's to confirm.
 		dol_syslog('[SmartAuth] user_tab.php: user_id=' . $user->id . ' refused on a pairing of user_id=' . $id . ' he did not generate', LOG_WARNING);
 		http_response_code(403);
 		echo json_encode(array('error' => 'forbidden'));
@@ -506,6 +508,10 @@ if ($qrpairAction === 'qrpairgenerate' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') 
 		. " SET status = '" . $db->escape(SmartAuthQrPairing::STATUS_CANCELLED) . "'"
 		. " WHERE fk_user = " . ((int) $id)
 		. " AND entity = " . $qrEntity
+		// Only the pairings of this initiator: generating on one's own card
+		// must not cancel the one an admin is running for us, nor two admins
+		// each other's.
+		. " AND " . ($qrIsForOtherUser ? "fk_user_initiator = " . ((int) $user->id) : "fk_user_initiator IS NULL")
 		. " AND status IN ('" . SmartAuthQrPairing::STATUS_PENDING
 		. "','" . SmartAuthQrPairing::STATUS_CLAIMED
 		. "','" . SmartAuthQrPairing::STATUS_CONFIRMED . "')";
@@ -515,7 +521,10 @@ if ($qrpairAction === 'qrpairgenerate' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') 
 
 	$qrNewPairingId = SmartAuthQrPairing::generatePairingId();
 	$qrInitiatorIp = \SmartAuth\Api\RouteController::get_client_ip();
-	$qrRepo->createPending($qrNewPairingId, (int) $id, $qrInitiatorIp, $qrEntity, (int) $user->id);
+	// Who generated it, as the notice will show it: his name and login now,
+	// which he cannot change afterwards.
+	$qrInitiatorLabel = trim($user->getFullName($langs) . ' (' . $user->login . ')');
+	$qrRepo->createPending($qrNewPairingId, (int) $id, $qrInitiatorIp, $qrEntity, (int) $user->id, $qrInitiatorLabel);
 	if ($qrIsForOtherUser) {
 		dol_syslog('[SmartAuth] user_tab.php: user_id=' . $user->id . ' generated a pairing QR for user_id=' . $id, LOG_NOTICE);
 	}
@@ -678,9 +687,9 @@ if ($object->id) {
 		//             QR.
 		// The page never spawns a real pairing on plain GET -- only the
 		// explicit "Générer" form POST creates one (PRG handler above).
-		// On someone else's card, only a pairing this user generated (see the
-		// AJAX handlers above).
-		$qrExisting = $qrRepoUI->findActiveForUser((int) $id, $qrEntity, $qrIsForOtherUser ? (int) $user->id : null);
+		// Only a pairing generated on this card by this user (see the AJAX
+		// handlers above).
+		$qrExisting = $qrRepoUI->findActiveForUser((int) $id, $qrEntity, $qrIsForOtherUser ? (int) $user->id : 0);
 		$qrIsDecoy = ($qrExisting === null);
 		$qrPairingId = $qrIsDecoy
 			? SmartAuthQrPairing::generatePairingId() // unrelated to any DB row

@@ -39,8 +39,10 @@
 namespace SmartAuth\Api\Account;
 
 dol_include_once('/smartauth/class/smartauthuserdevice.class.php');
+dol_include_once('/smartauth/class/smartauthqrpairing.class.php');
 
 use SmartAuthUserDevice;
+use SmartAuthQrPairing;
 use SmartAuth\Api\InputSanitizer;
 
 class UserDeviceController
@@ -189,6 +191,13 @@ class UserDeviceController
         $jwtDeviceId = (int) ($payload['jwt_device_id'] ?? 0);
         if ($jwtDeviceId <= 0) {
             return [['error' => 'no_current_device'], 400];
+        }
+        // A device paired for the user by someone else stays a device of its
+        // own: joining one of his devices would hide it in his list.
+        $pairingRepo = new SmartAuthQrPairing($this->resolveDb());
+        if ($pairingRepo->isDevicePairedBySomeoneElse($jwtDeviceId, $userId)) {
+            dol_syslog("[SmartAuth] UserDeviceController::link refused, device $jwtDeviceId was paired for user $userId by someone else", LOG_WARNING);
+            return [['error' => 'device_paired_by_someone_else'], 403];
         }
 
         $repo = $this->resolveRepo();

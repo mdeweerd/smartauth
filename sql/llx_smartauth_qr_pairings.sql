@@ -31,9 +31,11 @@
 --
 -- fk_user_initiator: the Dolibarr user who generated and confirmed the QR,
 -- when it is not fk_user himself (an admin pairing a device for a user, with
--- the "pairforothers" permission). Such a pairing leaves a notice for the
--- user's other devices until he acknowledges it (notice_ack_at), except on
--- fk_device, the llx_smartauth_devices row its tokens were issued for.
+-- the "pairforothers" permission), and initiator_label his name and login at
+-- that time. Such a pairing is kept a year: it leaves a notice on each device
+-- of the user until that device acknowledges it (llx_smartauth_qr_pairing_acks),
+-- except on fk_device, the llx_smartauth_devices row its tokens were issued
+-- for. device_info describes that device from its browser at the scan.
 -- =============================================================================
 CREATE TABLE llx_smartauth_qr_pairings (
     rowid               INTEGER AUTO_INCREMENT PRIMARY KEY NOT NULL,
@@ -51,7 +53,8 @@ CREATE TABLE llx_smartauth_qr_pairings (
     confirmed_at        DATETIME NULL,
     consumed_at         DATETIME NULL,
     fk_user_initiator   INTEGER NULL,
-    notice_ack_at       DATETIME NULL,
+    initiator_label     VARCHAR(255) NULL,
     fk_device           INTEGER NULL,
+    device_info         VARCHAR(128) NULL,
     entity              INTEGER DEFAULT 1 NOT NULL
 ) ENGINE=innodb;
