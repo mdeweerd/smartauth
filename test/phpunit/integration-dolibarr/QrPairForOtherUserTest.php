@@ -10,7 +10,8 @@
  *     pairing records who generated it and which device got the session (its
  *     SmartAuth device, with or without an X-DeviceId header);
  *   - the tokens are withheld when the pairing is no longer allowed at the
- *     scan (option turned off meanwhile);
+ *     scan (option turned off meanwhile), or when the device still carries a
+ *     session of the user (someone posing as his device);
  *   - a user pairing his own device records no initiator and leaves no notice;
  *   - the notice is listed on the user's other devices, including those
  *     logged in afterwards, never on the device paired, whatever the entity
@@ -19,7 +20,7 @@
  *     devices paired by the same initiator can clear the notice from the
  *     user's other devices;
  *   - the device paired neither takes over nor joins one of the user's
- *     devices;
+ *     devices, but gets its own name back when paired again;
  *   - the notice shows the device and who paired it as recorded at the
  *     pairing, never a name its holder chose, never an empty name;
  *   - who may pair for whom: superadmin, hierarchy of a non-admin, disabled
@@ -97,6 +98,16 @@ class QrPairForOtherUserTest extends DolibarrRealTestCase
     }
 
     /**
+     * Start a new simulated HTTP request: SmartAuth caches, per request, the
+     * device row of each X-DeviceId (AuthController::getDeviceIDFromUUID()).
+     */
+    private function newRequest(): void
+    {
+        global $conf;
+        unset($conf->cache['smartmakers']);
+    }
+
+    /**
      * Give $userId the "pairforothers" permission, as the admin page does.
      */
     private function grantPairForOthers(int $userId): void
@@ -128,6 +139,7 @@ class QrPairForOtherUserTest extends DolibarrRealTestCase
         $claim = $this->controller->claim(['pairing_id' => $pairingId, 'device_label' => $deviceLabel]);
         $this->assertSame(200, $claim[1]);
         $this->assertTrue($this->repo->markConfirmed($rowid, $fkUser));
+        $this->newRequest();
         if ($deviceUuid !== null) {
             $_SERVER['HTTP_X_DEVICEID'] = $deviceUuid;
         }
@@ -156,6 +168,7 @@ class QrPairForOtherUserTest extends DolibarrRealTestCase
      */
     private function deviceOfTechnician(string $uuid = self::OTHER_DEVICE_UUID): int
     {
+        $this->newRequest();
         $tokens = (new AuthController())->generateTokenForAuthenticatedUser($this->technician, 1, 'Téléphone Paul', $uuid);
         return (int) $tokens['device_id'];
     }
@@ -223,6 +236,26 @@ class QrPairForOtherUserTest extends DolibarrRealTestCase
 
         $this->assertSame([['error' => 'pairing_not_allowed'], 403], $result);
         $this->assertSame(SmartAuthQrPairing::STATUS_CONFIRMED, $this->repo->findByPairingId($pairingId, 1)['status'], 'not consumed');
+    }
+
+    public function testNoPairingForAnotherUserOnADeviceWhereHeIsStillLoggedIn(): void
+    {
+        // Someone poses as the technician's phone, whose X-DeviceId he read.
+        $phone = $this->deviceOfTechnician();
+        $refused = $this->pairDevice((int) $this->technician->id, $this->adminUserId, self::OTHER_DEVICE_UUID, '');
+
+        $this->assertSame(409, $refused[1]);
+        $this->assertSame('device_has_active_session', $refused[0]['error'] ?? null);
+        $this->assertArrayNotHasKey('access_token', $refused[0], 'no tokens');
+        $this->assertSame(SmartAuthQrPairing::STATUS_CONFIRMED, $this->repo->findByPairingId($this->pairingIdOf($refused[0]['rowid']), 1)['status'], 'not consumed');
+        $this->assertTrue(\SmartAuth\Api\AuthController::hasValidSessionOnDevice((int) $this->technician->id, $phone), 'his session on his phone is untouched');
+
+        // Once that session is over (logged out, revoked, expired), the phone
+        // can be paired again for him.
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET status = 9 WHERE fk_device_id = " . $phone . " AND fk_user_creat = " . (int) $this->technician->id);
+        $again = $this->pairDevice((int) $this->technician->id, $this->adminUserId, self::OTHER_DEVICE_UUID, '');
+        $this->assertSame(200, $again[1]);
+        $this->assertSame($phone, $again[0]['device_id']);
     }
 
     public function testOwnPairingRecordsNoInitiatorAndLeavesNoNotice(): void
@@ -298,8 +331,8 @@ class QrPairForOtherUserTest extends DolibarrRealTestCase
         $seenBySecond = $this->noticesSeenFrom($second['device_id']);
         $this->assertCount(1, $seenByFirst);
         $this->assertCount(1, $seenBySecond);
-        $this->acknowledgeFrom((int) $this->technician->id, $first['device_id'], $seenByFirst[0]['id']);
-        $this->acknowledgeFrom((int) $this->technician->id, $second['device_id'], $seenBySecond[0]['id']);
+        $this->assertSame(200, $this->acknowledgeFrom((int) $this->technician->id, $first['device_id'], $seenByFirst[0]['id'])[1]);
+        $this->assertSame(200, $this->acknowledgeFrom((int) $this->technician->id, $second['device_id'], $seenBySecond[0]['id'])[1]);
 
         $this->assertCount(2, $this->noticesSeenFrom($phone), 'both notices stay on the technician\'s phone');
     }
@@ -344,6 +377,35 @@ class QrPairForOtherUserTest extends DolibarrRealTestCase
         ob_end_clean();
         $this->assertSame([['error' => 'device_label_taken'], 409], $sameName, 'the name of one of his devices would merge it into that one');
         $this->assertSame(200, $ownName[1], 'a name of its own is fine');
+    }
+
+    public function testAPairedDeviceGetsItsOwnNameBackWhenPairedAgain(): void
+    {
+        $first = $this->pairDevice((int) $this->technician->id, $this->adminUserId, self::NEW_DEVICE_UUID, '')[0];
+        $this->assertSame(200, $this->nameDevice($first['access_token'], 'Tablette atelier')[1]);
+
+        // Its session ends; it is paired again, and named as before.
+        $this->db->query("UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET status = 9 WHERE fk_device_id = " . (int) $first['device_id']);
+        $second = $this->pairDevice((int) $this->technician->id, $this->adminUserId, self::NEW_DEVICE_UUID, '')[0];
+        $this->assertSame($first['device_id'], $second['device_id']);
+        $this->assertSame(200, $this->nameDevice($second['access_token'], 'Tablette atelier')[1]);
+    }
+
+    /**
+     * Name the device NEW_DEVICE_UUID through the naming page of the app.
+     *
+     * @return array{0: array<string, mixed>, 1: int}
+     */
+    private function nameDevice(string $accessToken, string $label): array
+    {
+        $this->newRequest();
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $accessToken;
+        $_SERVER['HTTP_X_DEVICEID'] = self::NEW_DEVICE_UUID;
+        ob_start();
+        $result = (new AuthController())->device(['user' => $this->technician, 'uuid' => self::NEW_DEVICE_UUID, 'label' => $label, 'entity' => 1]);
+        ob_end_clean();
+        unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['HTTP_X_DEVICEID']);
+        return $result;
     }
 
     public function testTheNoticeShowsOnlyWhatTheInitiatorCannotChoose(): void

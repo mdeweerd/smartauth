@@ -351,6 +351,30 @@ class QrPairController
             }
         }
 
+        // Use X-DEVICEID sent by the mobile so salt2 derived at token
+        // emission matches the one recomputed by _getSalt2() at every
+        // subsequent verification. Without this, emission falls back to
+        // the User-Agent hash while verification uses X-DEVICEID -> all
+        // protected calls return 401 even with a valid-looking token.
+        $rawDeviceId = isset($_SERVER['HTTP_X_DEVICEID']) ? (string) $_SERVER['HTTP_X_DEVICEID'] : '';
+        $deviceUuid = InputSanitizer::sanitizeUUID($rawDeviceId) ?? '';
+
+        // Never pair for the user, by someone else, a device that still
+        // carries one of his sessions: it would be the identity of his own
+        // device (its X-DeviceId is no secret: admins see it in the device
+        // list), and his device would never see the notice. A device he no
+        // longer uses (logged out, session revoked or expired) can be paired
+        // again; to re-pair one whose session is still alive, revoke it from
+        // his user card first. Checked before consuming, so that nothing of
+        // his session is touched.
+        if ($pairedBySomeoneElse) {
+            $knownDeviceId = AuthController::findDeviceIdForUuid($deviceUuid !== '' ? $deviceUuid : (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'));
+            if ($knownDeviceId > 0 && AuthController::hasValidSessionOnDevice($userId, $knownDeviceId)) {
+                dol_syslog('[SmartAuth] QrPairController::poll - pairing of user_id=' . $userId . ' by user_id=' . $initiatorId . ' refused, device ' . $knownDeviceId . ' still has a session of the user', LOG_WARNING);
+                return [['error' => 'device_has_active_session'], 409];
+            }
+        }
+
         // Reserve the row first: this transitions confirmed -> consumed
         // atomically. If another concurrent poll already consumed it, we
         // bail out to avoid issuing a second pair of tokens for the same
@@ -370,14 +394,6 @@ class QrPairController
             ? (string) $row['device_label']
             : '';
 
-        // Use X-DEVICEID sent by the mobile so salt2 derived at token
-        // emission matches the one recomputed by _getSalt2() at every
-        // subsequent verification. Without this, emission falls back to
-        // the User-Agent hash while verification uses X-DEVICEID -> all
-        // protected calls return 401 even with a valid-looking token.
-        $rawDeviceId = isset($_SERVER['HTTP_X_DEVICEID']) ? (string) $_SERVER['HTTP_X_DEVICEID'] : '';
-        $deviceUuid = InputSanitizer::sanitizeUUID($rawDeviceId) ?? '';
-
         try {
             $tokens = $auth->generateTokenForAuthenticatedUser($user, $entity, $deviceLabel, $deviceUuid);
         } catch (\Throwable $e) {
@@ -396,7 +412,8 @@ class QrPairController
             $pairedDeviceId = (int) ($tokens['device_id'] ?? 0);
             $deviceInfo = SmartAuthQrPairing::deviceLabelFromUserAgent((string) ($row['claim_user_agent'] ?? ''));
             if (!$repo->recordPairedDevice((int) $row['rowid'], $pairedDeviceId, $deviceInfo)) {
-                dol_syslog('[SmartAuth] QrPairController::poll - device of the pairing of user_id=' . $userId . ' by user_id=' . $initiatorId . ' not recorded, tokens withheld', LOG_ERR);
+                dol_syslog('[SmartAuth] QrPairController::poll - device of the pairing of user_id=' . $userId . ' by user_id=' . $initiatorId . ' not recorded, tokens withheld and revoked', LOG_ERR);
+                AuthController::revokeTokenFamily((int) ($tokens['family_id'] ?? 0), 'qr pairing for another user: device not recorded');
                 return [['error' => 'pairing_record_failed'], 500];
             }
             dol_syslog('[SmartAuth] QrPairController::poll - device ' . $pairedDeviceId . ' paired for user_id=' . $userId . ' by user_id=' . $initiatorId, LOG_NOTICE);

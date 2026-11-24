@@ -527,10 +527,14 @@ class SmartAuthQrPairing
         $expired = "(datec < '" . $this->db->idate($cutoff) . "' AND NOT (" . $this->sqlPairedBySomeoneElse() . "))";
         $expired .= " OR (datec < '" . $this->db->idate($traceCutoff) . "' AND " . $this->sqlPairedBySomeoneElse() . ")";
 
+        // The pairings and their acknowledgements go together: a notice must
+        // not come back on the devices that acknowledged it.
+        $this->db->begin();
         $sql = "DELETE FROM " . MAIN_DB_PREFIX . self::ACK_TABLE;
         $sql .= " WHERE fk_pairing IN (SELECT rowid FROM " . MAIN_DB_PREFIX . self::TABLE . " WHERE " . $expired . ")";
         if (!$this->db->query($sql)) {
             dol_syslog('[SmartAuth] SmartAuthQrPairing: deleteOld could not delete the acknowledgements: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
+            $this->db->rollback();
             return -1;
         }
 
@@ -539,9 +543,12 @@ class SmartAuthQrPairing
         $resql = $this->db->query($sql);
         if (!$resql) {
             dol_syslog('[SmartAuth] SmartAuthQrPairing: deleteOld failed: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
+            $this->db->rollback();
             return -1;
         }
-        return (int) $this->db->affected_rows($resql);
+        $deleted = (int) $this->db->affected_rows($resql);
+        $this->db->commit();
+        return $deleted;
     }
 
     /**
