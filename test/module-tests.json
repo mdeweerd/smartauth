@@ -10,6 +10,11 @@
     "http": {
         "fixtures": "test/http/fixtures.php"
     },
+    "e2e": {
+        "port_env": "SMARTAUTH_TEST_PAGES_PORT",
+        "port_default": 9550,
+        "fixtures": "test/e2e/fixtures.php"
+    },
     "admin_pages": {
         "exclude": [
             "autoload.php"

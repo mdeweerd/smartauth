@@ -1,5 +1,6 @@
 // Screenshots of the user documentation (capdoc:USERDOC.md#Étape 2 bis), taken
-// on the demonstration stage of serve.php, never on real data.
+// on the demonstration backend of cap-rel/dolibarr-module-tests (e2e:start
+// --demo-only, data of test/e2e/fixtures.php), never on real data.
 //
 //   make screenshots-auto                 every screenshot
 //   make screenshots-auto SHOTS="a b"     only the named ones
@@ -10,7 +11,7 @@
 
 import { spawn, execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -50,37 +51,56 @@ function loadPlaywright() {
 	return createRequire(join(tools, 'package.json'))('playwright')
 }
 
-// Starts serve.php and resolves with its "ready" line once the stage answers.
+// Starts the demonstration backend and resolves, once its start line is
+// printed, with the base URL, the admin account and the demo user ids read
+// from its information file. The supervisor gives the test Dolibarr back on
+// SIGTERM.
 function startStage() {
-	const child = spawn('php', [join(HERE, 'serve.php')], { stdio: ['pipe', 'pipe', 'inherit'] })
+	const child = spawn(join(ROOT, 'vendor', 'bin', 'dolibarr-module-tests'), ['e2e:start', '--demo-only'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] })
 	const ready = new Promise((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error('the stage did not get ready within 180 s')), 180000)
+		const timer = setTimeout(() => reject(new Error('the backend did not start within 180 s')), 180000)
 		const lines = createInterface({ input: child.stdout })
 		lines.on('line', (line) => {
 			let msg = null
 			try {
 				msg = JSON.parse(line)
 			} catch {
-				process.stderr.write(`stage: ${line}\n`)
+				process.stderr.write(`backend: ${line}\n`)
 				return
 			}
-			if (msg && msg.ready) {
-				clearTimeout(timer)
-				resolve(msg)
+			if (!msg || !msg.info) {
+				process.stderr.write(`backend: ${line}\n`)
+				return
+			}
+			clearTimeout(timer)
+			try {
+				const info = JSON.parse(readFileSync(msg.info, 'utf8'))
+				const admin = info.accounts && info.accounts.admin
+				if (!admin || !info.fixtures || !info.fixtures.users) {
+					throw new Error(`no admin account or demo users in ${msg.info}`)
+				}
+				resolve({ url: info.base_url, login: admin.login, password: admin.password, users: info.fixtures.users })
+			} catch (e) {
+				reject(new Error(`unreadable backend information: ${e.message}`))
 			}
 		})
 		child.on('exit', (code) => {
 			clearTimeout(timer)
-			reject(new Error(`the stage exited with code ${code} before being ready`))
+			reject(new Error(`the backend exited with code ${code} before being ready`))
 		})
 	})
 	const stop = () => new Promise((resolve) => {
-		if (child.exitCode !== null) {
+		if (child.exitCode !== null || child.signalCode !== null) {
 			resolve()
 			return
 		}
-		child.on('exit', () => resolve())
-		child.stdin.end()
+		child.on('exit', (code) => {
+			if (code !== 0) {
+				console.error(`screenshots: the backend stopped with code ${code}, run vendor/bin/dolibarr-module-tests e2e:status`)
+			}
+			resolve()
+		})
+		child.kill('SIGTERM')
 	})
 	return { ready, stop }
 }

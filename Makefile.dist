@@ -151,7 +151,8 @@ screenshots:
 	php $(MARGINALIAMD)/cli/collect-screenshots.php docs/users/
 
 # Rewrites docs/users/screenshots/*.webp from the pages of a local Dolibarr
-# filled with demonstration data (test/e2e/screenshots/serve.php), never from
+# filled with demonstration data (backend e2e:start --demo-only of
+# cap-rel/dolibarr-module-tests, data in test/e2e/fixtures.php), never from
 # a real instance (capdoc:USERDOC.md#Étape 2 bis). Look at every image before
 # committing it. Playwright and Chromium come from the shared release tools.
 screenshots-auto:
