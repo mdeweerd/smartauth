@@ -88,6 +88,7 @@ class ListPhotoFieldsRealTest extends DolibarrRealTestCase
 
     protected function tearDown(): void
     {
+        $this->db->query("DROP TRIGGER IF EXISTS smartauth_test_block_ecm_delete");
         dol_delete_dir_recursive($this->baseDir, 0, 1);
         foreach ($this->objectIds as $id) {
             $this->deleteRows('ecm_files', ['src_object_id' => $id]);
@@ -242,6 +243,31 @@ class ListPhotoFieldsRealTest extends DolibarrRealTestCase
         $this->assertDatabaseMissing('ecm_files', ['rowid' => $photos[0]['ecmfile_id']]);
         $left = ListPhotoHelper::listForObject($this->db, 'projet', 910005)['smartlistphoto_avant'];
         $this->assertSame(['eeeeee2'], array_column($left, 'uid'));
+    }
+
+    /**
+     * When the index row of a photo cannot be deleted, nothing of the photo
+     * is: it stays listed with its file, so the caller can keep what
+     * depends on it (SmartInterventions keeps the part lines of its
+     * markers).
+     */
+    public function testDeleteLeavesThePhotoUntouchedWhenItsIndexCannotBeDeleted(): void
+    {
+        global $user;
+
+        $project = $this->project(910007);
+        $this->addPhoto($project, 'smartlistphoto_avant', 'ffffff1');
+        $photos = ListPhotoHelper::listForObject($this->db, 'projet', 910007)['smartlistphoto_avant'];
+        $path = DOL_DATA_ROOT . '/' . $photos[0]['filepath'] . '/' . $photos[0]['filename'];
+        $sql = "CREATE TRIGGER smartauth_test_block_ecm_delete BEFORE DELETE ON " . MAIN_DB_PREFIX . "ecm_files"
+            . " BEGIN SELECT RAISE(ABORT, 'forced failure'); END";
+        $this->assertNotFalse($this->db->query($sql), $this->db->lasterror());
+
+        $this->assertFalse(ListPhotoHelper::delete($this->db, $user, $photos[0]));
+
+        $this->assertFileExists($path);
+        $left = ListPhotoHelper::listForObject($this->db, 'projet', 910007)['smartlistphoto_avant'];
+        $this->assertSame(['ffffff1'], array_column($left, 'uid'));
     }
 
     /**
