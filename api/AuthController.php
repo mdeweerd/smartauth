@@ -28,12 +28,14 @@ dol_include_once('/smartauth/api/tools.php');
 dol_include_once('/smartauth/api/PasswordChangeFlag.php');
 dol_include_once('/smartauth/class/smartauthdevices.class.php');
 dol_include_once('/smartauth/class/smartauthuserdevice.class.php');
+dol_include_once('/smartauth/class/smartauthqrpairing.class.php');
 
 use User;
 use Exception;
 use SmartAuth;
 use SmartAuthDevices;
 use SmartAuthUserDevice;
+use SmartAuthQrPairing;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use SmartAuth\Api\RateLimiter;
@@ -988,6 +990,16 @@ class AuthController
 			if ($new_uuid !== '' && $chosen->fetch(null, null, $new_uuid) > 0 && (int) $chosen->fk_user_creat !== (int) $user->id) {
 				dol_syslog("[SmartAuth] AuthController::device switch refused, device " . ((int) $chosen->id) . " belongs to another user (caller " . ((int) $user->id) . ")", LOG_WARNING);
 				return [['error' => 'device_not_owned'], 403];
+			}
+			// A device paired for the user by someone else (QR code of his
+			// user card) keeps its own identity. Taking over one of his
+			// existing devices would hide the notice from that device, and
+			// let the new one, held by whoever paired it, acknowledge it.
+			$currentDeviceId = (int) ($decoded->device_id ?? 0);
+			$pairingRepo = new SmartAuthQrPairing($db);
+			if ($pairingRepo->isDevicePairedBySomeoneElse($currentDeviceId)) {
+				dol_syslog("[SmartAuth] AuthController::device switch refused, device " . $currentDeviceId . " was paired for user " . ((int) $user->id) . " by someone else", LOG_WARNING);
+				return [['error' => 'device_paired_by_someone_else'], 403];
 			}
 
 			//revoke temporary tokens - sorry for them
@@ -2533,6 +2545,7 @@ class AuthController
 			'refresh_token' => $tokens['refresh_token'],
 			'expires_in' => SmartTokenConfig::ACCESS_TOKEN_LIFETIME,
 			'device_uuid' => $device_uuid_for_db,
+			'device_id' => (int) $device_id,
 			'devices_choice' => $this->_getAllDevicesForUser($user->id),
 			'needs_device_pick' => $logicalDeviceContext['needs_device_pick'],
 			'existing_user_devices' => $logicalDeviceContext['existing_user_devices'],

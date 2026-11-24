@@ -145,13 +145,20 @@ if ($user->id <> $id && !$canreaduser) {
 	accessforbidden();
 }
 
-// QR pairing: a user pairs his own devices; a user with the "pairforothers"
-// permission may also pair a device for the user of this card (an admin
-// equipping technicians who have neither password nor e-mail). The pairing is
-// made in the name of the displayed user ($id) and records who generated it;
-// the user's other devices are then told about it (account/device-notices).
+// QR pairing: a user pairs his own devices; an admin equipping technicians who
+// have neither password nor e-mail may also pair a device for the user of this
+// card, when SmartAuthQrPairing::canPairForOtherUser() allows it (feature
+// enabled, "pairforothers" and password permissions, admin targets for admins
+// only). The pairing is made in the name of the displayed user ($id) and
+// records who generated it; the user's other devices are then told about it
+// (account/device-notices).
 $qrIsForOtherUser = ((int) $user->id !== (int) $id);
-$qrCanPair = !$qrIsForOtherUser || $user->hasRight('smartauth', 'pairforothers');
+$qrTargetUser = null;
+$qrCanPair = !$qrIsForOtherUser;
+if ($qrIsForOtherUser) {
+	$qrTargetUser = new User($db);
+	$qrCanPair = $qrTargetUser->fetch((int) $id) > 0 && SmartAuthQrPairing::canPairForOtherUser($user, $qrTargetUser);
+}
 
 // Id of the user whose card is being displayed. $id is reassigned further down
 // (the page swaps $object from User to SmartAuth and re-reads GETPOST('id')),
@@ -344,6 +351,15 @@ if (in_array($qrpairAction, array('qrpairstatus', 'qrpairconfirm', 'qrpaircancel
 		// The pairing exists but belongs to someone else than the user of
 		// this card: never leak this across users. Refuse with a generic 403.
 		dol_syslog('[SmartAuth] user_tab.php: cross-user qrpair access by user_id=' . $user->id . ' on pairing fk_user=' . $qrRow['fk_user'], LOG_WARNING);
+		http_response_code(403);
+		echo json_encode(array('error' => 'forbidden'));
+		exit;
+	}
+	if ($qrIsForOtherUser && (int) ($qrRow['fk_user_initiator'] ?? 0) !== (int) $user->id) {
+		// On someone else's card, only the pairings this user generated. One
+		// the user of the card launched himself records no initiator:
+		// confirming it here would log a device in without any notice.
+		dol_syslog('[SmartAuth] user_tab.php: user_id=' . $user->id . ' refused on a pairing of user_id=' . $id . ' he did not generate', LOG_WARNING);
 		http_response_code(403);
 		echo json_encode(array('error' => 'forbidden'));
 		exit;
@@ -662,7 +678,9 @@ if ($object->id) {
 		//             QR.
 		// The page never spawns a real pairing on plain GET -- only the
 		// explicit "Générer" form POST creates one (PRG handler above).
-		$qrExisting = $qrRepoUI->findActiveForUser((int) $id, $qrEntity);
+		// On someone else's card, only a pairing this user generated (see the
+		// AJAX handlers above).
+		$qrExisting = $qrRepoUI->findActiveForUser((int) $id, $qrEntity, $qrIsForOtherUser ? (int) $user->id : null);
 		$qrIsDecoy = ($qrExisting === null);
 		$qrPairingId = $qrIsDecoy
 			? SmartAuthQrPairing::generatePairingId() // unrelated to any DB row
@@ -707,8 +725,6 @@ if ($object->id) {
 		if ($qrIsForOtherUser) {
 			// Pairing for the user of this card: say in whose name the device
 			// will be logged in, and that he will be told on his other devices.
-			$qrTargetUser = new User($db);
-			$qrTargetUser->fetch((int) $id);
 			echo '<p id="smartauth-qrpair-for-other" style="margin:0 0 14px 0;padding:8px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;color:#9a3412;font-size:13px;line-height:1.4;">' . dol_escape_htmltag($langs->trans('QrPairForOtherUser', $qrTargetUser->getFullName($langs))) . '</p>';
 		}
 

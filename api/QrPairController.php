@@ -372,12 +372,16 @@ class QrPairController
         dol_syslog('[SmartAuth] QrPairController::poll - issued tokens for user_id=' . $userId . ' pairing=' . $row['pairing_id'], LOG_INFO);
 
         // Paired for the user by someone else (an admin with the
-        // "pairforothers" permission): remember which device got the session,
-        // so the notice shown on the user's other devices skips this one.
+        // "pairforothers" permission): remember which device got the session
+        // (its SmartAuth device, whatever header the mobile sent), so that the
+        // notice shown on the user's other devices skips this one, and name it
+        // from its browser when it was given no name.
         $initiatorId = (int) ($row['fk_user_initiator'] ?? 0);
-        if ($initiatorId > 0 && $initiatorId !== $userId && $deviceUuid !== '') {
-            $repo->recordPairedDevice((int) $row['rowid'], hash('sha256', $deviceUuid));
-            dol_syslog('[SmartAuth] QrPairController::poll - device paired for user_id=' . $userId . ' by user_id=' . $initiatorId, LOG_NOTICE);
+        $pairedBySomeoneElse = $initiatorId > 0 && $initiatorId !== $userId;
+        if ($pairedBySomeoneElse) {
+            $fallbackLabel = SmartAuthQrPairing::deviceLabelFromUserAgent((string) ($row['claim_user_agent'] ?? ''));
+            $repo->recordPairedDevice((int) $row['rowid'], (int) ($tokens['device_id'] ?? 0), $fallbackLabel);
+            dol_syslog('[SmartAuth] QrPairController::poll - device ' . ((int) ($tokens['device_id'] ?? 0)) . ' paired for user_id=' . $userId . ' by user_id=' . $initiatorId, LOG_NOTICE);
         }
 
         // Surface the same identity fields as /login so the mobile's
@@ -397,8 +401,11 @@ class QrPairController
                 'user' => $userlogin,
                 'entity' => $entity,
                 // Echo the device list so the mobile can drive the same
-                // post-login device-choice screen that /login does.
-                'devices_choice' => $tokens['devices_choice'] ?? [],
+                // post-login device-choice screen that /login does. A device
+                // paired by someone else keeps its own identity (taking over
+                // an existing device is refused, see AuthController::device):
+                // it is only asked for a name.
+                'devices_choice' => $pairedBySomeoneElse ? [] : ($tokens['devices_choice'] ?? []),
             ],
             200,
         ];

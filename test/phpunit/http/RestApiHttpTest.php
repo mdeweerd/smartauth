@@ -112,6 +112,9 @@ class RestApiHttpTest extends ApiHttpTestCase
             // Invoice payment routes (ObjectPaymentController).
             'GET payments'     => ['GET', '/objects/invoice/' . $id . '/payments'],
             'POST payment'     => ['POST', '/objects/invoice/' . $id . '/payments'],
+            // Notices of the devices paired by someone else (DeviceNoticeController).
+            'GET device notices' => ['GET', '/account/device-notices'],
+            'POST notice ack'    => ['POST', '/account/device-notices/' . $id . '/ack'],
         ];
     }
 

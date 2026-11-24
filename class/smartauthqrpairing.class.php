@@ -152,14 +152,106 @@ class SmartAuthQrPairing
     }
 
     /**
+     * Whether $initiator may pair a device for $target from the QR code of
+     * the target's user card. The device is then logged in as the target
+     * without his password, and more quietly than a password change (the old
+     * password keeps working): refused unless every condition holds.
+     *  - The feature is enabled (SMARTAUTH_QRPAIR_FOR_OTHERS, off by default).
+     *    Activating the module gives every admin all its permissions, so the
+     *    permission alone would hand it to all of them at each reactivation.
+     *  - $initiator has the "pairforothers" permission, and the one Dolibarr
+     *    asks to change another user's password (user->user->password).
+     *  - An admin target only for an admin initiator, a superadmin target
+     *    (entity 0, seen from every entity) only for a superadmin.
+     *
+     * @param \User $initiator User generating the QR code
+     * @param \User $target    User the device would be logged in as
+     * @return bool
+     */
+    public static function canPairForOtherUser($initiator, $target): bool
+    {
+        if (!getDolGlobalInt('SMARTAUTH_QRPAIR_FOR_OTHERS')) {
+            return false;
+        }
+        if (empty($target->id) || (int) $initiator->id === (int) $target->id) {
+            return false;
+        }
+        if (!$initiator->hasRight('smartauth', 'pairforothers') || !$initiator->hasRight('user', 'user', 'password')) {
+            return false;
+        }
+        $initiatorIsAdmin = !empty($initiator->admin);
+        $initiatorIsSuperadmin = $initiatorIsAdmin && (int) $initiator->entity === 0;
+        if (!empty($target->admin) && !$initiatorIsAdmin) {
+            return false;
+        }
+        if ((int) $target->entity === 0 && !$initiatorIsSuperadmin) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Short name of a device from its User-Agent, e.g. "Chrome (Android)":
+     * the name of a device paired for someone else when it was given none
+     * (the default label is intentionally empty). Empty when not recognised.
+     *
+     * @param string $userAgent User-Agent of the device
+     * @return string
+     */
+    public static function deviceLabelFromUserAgent(string $userAgent): string
+    {
+        $browsers = array(
+            'Edg/' => 'Edge',
+            'OPR/' => 'Opera',
+            'SamsungBrowser/' => 'Samsung Internet',
+            'Firefox/' => 'Firefox',
+            'FxiOS/' => 'Firefox',
+            'CriOS/' => 'Chrome',
+            'Chrome/' => 'Chrome',
+            'Safari/' => 'Safari',
+        );
+        $systems = array(
+            'Android' => 'Android',
+            'iPhone' => 'iPhone',
+            'iPad' => 'iPad',
+            'Windows' => 'Windows',
+            'Mac OS X' => 'macOS',
+            'CrOS' => 'ChromeOS',
+            'Linux' => 'Linux',
+        );
+        $browser = '';
+        foreach ($browsers as $needle => $name) {
+            if (strpos($userAgent, $needle) !== false) {
+                $browser = $name;
+                break;
+            }
+        }
+        $system = '';
+        foreach ($systems as $needle => $name) {
+            if (strpos($userAgent, $needle) !== false) {
+                $system = $name;
+                break;
+            }
+        }
+        if ($browser !== '' && $system !== '') {
+            return $browser . ' (' . $system . ')';
+        }
+        return $browser . $system;
+    }
+
+    /**
      * Returns the most recent pending/claimed pairing for the given user
      * that has not yet expired. Used by user_tab.php to re-display the
      * existing QR after a page refresh instead of generating a fresh one
      * (which would invalidate any in-flight scan).
      *
+     * @param int      $fkUser          User the device is paired for
+     * @param int      $entity          Entity
+     * @param int|null $fkUserInitiator Only the pairings this user generated
+     *                                  for $fkUser (someone else's card)
      * @return array<string,mixed>|null
      */
-    public function findActiveForUser(int $fkUser, int $entity = 1): ?array
+    public function findActiveForUser(int $fkUser, int $entity = 1, ?int $fkUserInitiator = null): ?array
     {
         $sql = "SELECT rowid, pairing_id, claim_token_hash, fk_user, status,";
         $sql .= " device_label, device_uuid_hash, initiator_ip, claim_ip,";
@@ -167,6 +259,9 @@ class SmartAuthQrPairing
         $sql .= " FROM " . MAIN_DB_PREFIX . self::TABLE;
         $sql .= " WHERE fk_user = " . ((int) $fkUser);
         $sql .= " AND entity = " . ((int) $entity);
+        if ($fkUserInitiator !== null) {
+            $sql .= " AND fk_user_initiator = " . ((int) $fkUserInitiator);
+        }
         $sql .= " AND status IN ('" . self::STATUS_PENDING . "','" . self::STATUS_CLAIMED . "')";
         $sql .= " AND expires_at >= '" . $this->db->idate(dol_now()) . "'";
         $sql .= " ORDER BY datec DESC";
@@ -400,12 +495,25 @@ class SmartAuthQrPairing
             return 0;
         }
         $cutoff = dol_now() - $maxAgeSeconds;
+
+        // The pairings kept below no longer need the addresses and browser
+        // of who generated and scanned them past the same retention.
+        $sql = "UPDATE " . MAIN_DB_PREFIX . self::TABLE;
+        $sql .= " SET initiator_ip = NULL, claim_ip = NULL, claim_user_agent = NULL";
+        $sql .= " WHERE datec < '" . $this->db->idate($cutoff) . "'";
+        $sql .= " AND " . $this->sqlPairedBySomeoneElse();
+        $sql .= " AND (initiator_ip IS NOT NULL OR claim_ip IS NOT NULL OR claim_user_agent IS NOT NULL)";
+        if (!$this->db->query($sql)) {
+            dol_syslog('[SmartAuth] SmartAuthQrPairing: deleteOld could not erase the addresses: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
+        }
+
         $sql = "DELETE FROM " . MAIN_DB_PREFIX . self::TABLE;
         $sql .= " WHERE datec < '" . $this->db->idate($cutoff) . "'";
         // A device paired for a user by someone else is kept: it is the trace
         // of who added which device to whose account, and it carries the
         // notice of the user's other devices until he acknowledges it. One
-        // row per such device, so the table stays small.
+        // row per such device, so the table stays small; its addresses are
+        // erased above.
         $sql .= " AND NOT (" . $this->sqlPairedBySomeoneElse() . ")";
 
         $resql = $this->db->query($sql);
@@ -417,19 +525,24 @@ class SmartAuthQrPairing
     }
 
     /**
-     * Remember which device a pairing gave a session to, as the sha256 of the
-     * X-DeviceId its tokens are bound to. The notice of a pairing made by
-     * someone else is shown on the user's OTHER devices only (see
-     * listPendingNotices()).
+     * Remember which device a pairing gave a session to: the rowid of its
+     * llx_smartauth_devices row, the jwt_device_id of its tokens. It comes
+     * from the token issuance, not from a header of the client. The notice of
+     * a pairing made by someone else is shown on, and acknowledged from, the
+     * user's OTHER devices only (see listPendingNotices()).
      *
-     * @param int    $rowid          Pairing row
-     * @param string $deviceUuidHash sha256 of the device UUID
+     * @param int    $rowid         Pairing row
+     * @param int    $fkDevice      rowid of the device the tokens were issued for
+     * @param string $fallbackLabel Name of the device when it was given none
      * @return bool
      */
-    public function recordPairedDevice(int $rowid, string $deviceUuidHash): bool
+    public function recordPairedDevice(int $rowid, int $fkDevice, string $fallbackLabel = ''): bool
     {
         $sql = "UPDATE " . MAIN_DB_PREFIX . self::TABLE;
-        $sql .= " SET device_uuid_hash = '" . $this->db->escape($deviceUuidHash) . "'";
+        $sql .= " SET fk_device = " . ($fkDevice > 0 ? (string) $fkDevice : "NULL");
+        if ($fallbackLabel !== '') {
+            $sql .= ", device_label = CASE WHEN device_label IS NULL OR device_label = '' THEN '" . $this->db->escape($fallbackLabel) . "' ELSE device_label END";
+        }
         $sql .= " WHERE rowid = " . ((int) $rowid);
         if (!$this->db->query($sql)) {
             dol_syslog('[SmartAuth] SmartAuthQrPairing: recordPairedDevice failed: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
@@ -441,25 +554,25 @@ class SmartAuthQrPairing
     /**
      * Notices not yet acknowledged by $fkUser: devices paired for him by
      * someone else. The device the pairing gave a session to never sees its
-     * own notice ($currentDeviceUuidHash).
+     * own notice ($currentDeviceId). The device is named as the user named it
+     * once logged in, else as at the pairing.
      *
-     * @param int         $fkUser                User the devices were paired for
-     * @param string|null $currentDeviceUuidHash sha256 of the X-DeviceId of the asking device
-     * @param int         $entity                Entity
+     * @param int $fkUser          User the devices were paired for
+     * @param int $currentDeviceId jwt_device_id of the asking device
+     * @param int $entity          Entity
      * @return list<array{id:int, device_label:string, paired_at:mixed, paired_by:string}>
      */
-    public function listPendingNotices(int $fkUser, ?string $currentDeviceUuidHash, int $entity = 1): array
+    public function listPendingNotices(int $fkUser, int $currentDeviceId, int $entity = 1): array
     {
-        $sql = "SELECT p.rowid, p.device_label, p.consumed_at, u.firstname, u.lastname, u.login";
+        $sql = "SELECT p.rowid, p.device_label, d.label as device_name, p.consumed_at, u.firstname, u.lastname, u.login";
         $sql .= " FROM " . MAIN_DB_PREFIX . self::TABLE . " as p";
         $sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "user as u ON u.rowid = p.fk_user_initiator";
+        $sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "smartauth_devices as d ON d.rowid = p.fk_device";
         $sql .= " WHERE p.fk_user = " . ((int) $fkUser);
         $sql .= " AND p.entity = " . ((int) $entity);
         $sql .= " AND " . $this->sqlPairedBySomeoneElse('p.');
         $sql .= " AND p.notice_ack_at IS NULL";
-        if ($currentDeviceUuidHash !== null && $currentDeviceUuidHash !== '') {
-            $sql .= " AND (p.device_uuid_hash IS NULL OR p.device_uuid_hash <> '" . $this->db->escape($currentDeviceUuidHash) . "')";
-        }
+        $sql .= " AND (p.fk_device IS NULL OR p.fk_device <> " . ((int) $currentDeviceId) . ")";
         $sql .= " ORDER BY p.consumed_at DESC, p.rowid DESC";
 
         $resql = $this->db->query($sql);
@@ -470,9 +583,10 @@ class SmartAuthQrPairing
         $notices = [];
         while ($obj = $this->db->fetch_object($resql)) {
             $initiatorName = trim(((string) ($obj->firstname ?? '')) . ' ' . ((string) ($obj->lastname ?? '')));
+            $deviceName = trim((string) ($obj->device_name ?? ''));
             $notices[] = [
                 'id' => (int) $obj->rowid,
-                'device_label' => (string) ($obj->device_label ?? ''),
+                'device_label' => $deviceName !== '' ? $deviceName : (string) ($obj->device_label ?? ''),
                 'paired_at' => $obj->consumed_at,
                 'paired_by' => $initiatorName !== '' ? $initiatorName : (string) ($obj->login ?? ''),
             ];
@@ -481,15 +595,21 @@ class SmartAuthQrPairing
     }
 
     /**
-     * Mark the notice of a device paired for $fkUser by someone else as seen.
+     * Mark the notice of a device paired for $fkUser by someone else as seen,
+     * from one of his OTHER devices: the device just paired is in the hands
+     * of whoever paired it, who must not make the notice disappear.
      *
-     * @param int $rowid  Pairing row (notice id)
-     * @param int $fkUser User acknowledging: must be the one the device was paired for
-     * @param int $entity Entity
+     * @param int $rowid           Pairing row (notice id)
+     * @param int $fkUser          User acknowledging: must be the one the device was paired for
+     * @param int $currentDeviceId jwt_device_id of the acknowledging device
+     * @param int $entity          Entity
      * @return bool true when a pending notice of $fkUser was acknowledged
      */
-    public function acknowledgeNotice(int $rowid, int $fkUser, int $entity = 1): bool
+    public function acknowledgeNotice(int $rowid, int $fkUser, int $currentDeviceId, int $entity = 1): bool
     {
+        if ($currentDeviceId <= 0) {
+            return false;
+        }
         $sql = "UPDATE " . MAIN_DB_PREFIX . self::TABLE;
         $sql .= " SET notice_ack_at = '" . $this->db->idate(dol_now()) . "'";
         $sql .= " WHERE rowid = " . ((int) $rowid);
@@ -497,12 +617,36 @@ class SmartAuthQrPairing
         $sql .= " AND entity = " . ((int) $entity);
         $sql .= " AND " . $this->sqlPairedBySomeoneElse();
         $sql .= " AND notice_ack_at IS NULL";
+        $sql .= " AND (fk_device IS NULL OR fk_device <> " . ((int) $currentDeviceId) . ")";
         $resql = $this->db->query($sql);
         if (!$resql) {
             dol_syslog('[SmartAuth] SmartAuthQrPairing: acknowledgeNotice failed: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
             return false;
         }
         return (int) $this->db->affected_rows($resql) > 0;
+    }
+
+    /**
+     * Whether a pairing made by someone else gave a session to this device.
+     * Such a device keeps its own identity (see AuthController::device()).
+     *
+     * @param int $fkDevice rowid of the device (jwt_device_id)
+     * @return bool
+     */
+    public function isDevicePairedBySomeoneElse(int $fkDevice): bool
+    {
+        if ($fkDevice <= 0) {
+            return false;
+        }
+        $sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . self::TABLE;
+        $sql .= " WHERE fk_device = " . ((int) $fkDevice);
+        $sql .= " AND " . $this->sqlPairedBySomeoneElse();
+        $resql = $this->db->query($sql . $this->db->plimit(1));
+        if (!$resql) {
+            dol_syslog('[SmartAuth] SmartAuthQrPairing: isDevicePairedBySomeoneElse failed: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
+            return false;
+        }
+        return (bool) $this->db->fetch_object($resql);
     }
 
     /**

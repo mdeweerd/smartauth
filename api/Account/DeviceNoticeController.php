@@ -15,7 +15,10 @@
  *   POST /account/device-notices/{id}/ack   acknowledge one notice
  *
  * Both routes are JWT-protected and operate on the authenticated user only;
- * the device asking is identified by its X-DeviceId.
+ * the device asking is the one its token was issued for (jwt_device_id, from
+ * the signed JWT, not from a header of the client). The device just paired
+ * neither sees nor acknowledges its own notice: it is in the hands of whoever
+ * paired it.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Affero General Public License as
@@ -28,7 +31,6 @@ namespace SmartAuth\Api\Account;
 dol_include_once('/smartauth/class/smartauthqrpairing.class.php');
 
 use SmartAuthQrPairing;
-use SmartAuth\Api\InputSanitizer;
 
 /**
  * Lists and acknowledges the notices of the devices paired for the
@@ -68,28 +70,31 @@ class DeviceNoticeController
         $db = $this->resolveDb();
         $entity = (int) ($payload['entity'] ?? 1);
         $repo = new SmartAuthQrPairing($db);
-        $notices = $repo->listPendingNotices($userId, $this->currentDeviceUuidHash(), $entity);
+        $notices = $repo->listPendingNotices($userId, (int) ($payload['jwt_device_id'] ?? 0), $entity);
 
-        return [
-            [
-                'notices' => array_map(function (array $notice) use ($db) {
-                    return [
-                        'id' => $notice['id'],
-                        'device_label' => $notice['device_label'],
-                        'paired_by' => $notice['paired_by'],
-                        'paired_at' => $notice['paired_at'] !== null ? (int) $db->jdate($notice['paired_at']) : null,
-                    ];
-                }, $notices),
-            ],
-            200,
-        ];
+        // A device with no name at all, or paired by a user deleted since:
+        // never an empty name in the message of the notice.
+        global $langs;
+        $langs->load('smartauth@smartauth');
+        $result = [];
+        foreach ($notices as $notice) {
+            $result[] = [
+                'id' => $notice['id'],
+                'device_label' => $notice['device_label'] !== '' ? $notice['device_label'] : $langs->transnoentities('QrPairNoticeUnnamedDevice'),
+                'paired_by' => $notice['paired_by'] !== '' ? $notice['paired_by'] : $langs->transnoentities('QrPairNoticeDeletedUser'),
+                'paired_at' => $notice['paired_at'] !== null ? (int) $db->jdate($notice['paired_at']) : null,
+            ];
+        }
+
+        return [['notices' => $result], 200];
     }
 
     /**
      * @api {post} /account/device-notices/{id}/ack Acknowledge a notice
      *
      * 200: { ok: true }. 404 when the id is not a pending notice of the
-     * authenticated user (unknown, someone else's, already acknowledged).
+     * authenticated user (unknown, someone else's, already acknowledged), or
+     * when asked from the device the notice is about.
      *
      * @param array<string, mixed> $payload Request payload
      * @return array{0: array<string, mixed>, 1: int}
@@ -105,22 +110,10 @@ class DeviceNoticeController
             return [['error' => 'invalid_id'], 400];
         }
         $repo = new SmartAuthQrPairing($this->resolveDb());
-        if (!$repo->acknowledgeNotice($noticeId, $userId, (int) ($payload['entity'] ?? 1))) {
+        if (!$repo->acknowledgeNotice($noticeId, $userId, (int) ($payload['jwt_device_id'] ?? 0), (int) ($payload['entity'] ?? 1))) {
             return [['error' => 'notice_not_found'], 404];
         }
         return [['ok' => true], 200];
-    }
-
-    /**
-     * sha256 of the X-DeviceId of the request, null when absent or invalid.
-     *
-     * @return string|null
-     */
-    private function currentDeviceUuidHash(): ?string
-    {
-        $rawDeviceId = isset($_SERVER['HTTP_X_DEVICEID']) ? (string) $_SERVER['HTTP_X_DEVICEID'] : '';
-        $deviceUuid = InputSanitizer::sanitizeUUID($rawDeviceId);
-        return ($deviceUuid !== null && $deviceUuid !== '') ? hash('sha256', $deviceUuid) : null;
     }
 
     /**
