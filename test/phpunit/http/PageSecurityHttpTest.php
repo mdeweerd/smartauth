@@ -371,7 +371,9 @@ class PageSecurityHttpTest extends SmartAuthSessionTestCase
      */
     public function testGlobalSearchDoesNotBreakTheList(string $page): void
     {
-        $response = $this->get('/custom/smartauth/' . $page . '?search_all=probe');
+        // A term no row holds: with a single match, MAIN_SEARCH_DIRECT_OPEN_IF_ONLY_ONE
+        // redirects to the card of that row instead of rendering the list.
+        $response = $this->get('/custom/smartauth/' . $page . '?search_all=nomatchsearchall');
 
         $this->assertSame(200, $response['statusCode']);
         $this->assertFalse(strpos($response['body'], 'Fatal error') !== false || strpos($response['body'], 'TypeError') !== false, $page . ' fails on search_all');
