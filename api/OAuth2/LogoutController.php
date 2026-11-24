@@ -413,7 +413,7 @@ class LogoutController
         // Plain include, in this scope: dol_include_once() includes from inside
         // its own function, where $tokensRevoked and $issuer do not exist.
         ob_start();
-        include dirname(__DIR__, 2) . '/tpl/logout.tpl.php';
+        include dol_buildpath('/smartauth/tpl/logout.tpl.php', 0);
         return (string) ob_get_clean();
     }
 }

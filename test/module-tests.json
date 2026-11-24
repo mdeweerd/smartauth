@@ -25,13 +25,5 @@
         "skip_post_actions": [
             "download"
         ]
-    },
-    "rules": {
-        "disable": {
-            "lang.code-keys": "module defect: trans('Optional') in admin/about.php:226 and trans('SmartAuth API Logs') in logs_list.php:287 have no translation key",
-            "descriptor.module-parts": "module defect: class/actions_smartauth.class.php exists but module_parts['hooks'] of modSmartauth declares no context, the hook class is never loaded",
-            "module-init.warnings": "package defect, not a module one: ModuleDeployer::initModule() records the warning of @openssl_pkey_new() in api/VapidKeyHelper.php:117, silenced on purpose before its fallback, because its error handler ignores error_reporting()",
-            "source.relative-include": "module defect: api/OAuth2/LogoutController.php:416 includes tpl/logout.tpl.php through dirname(__DIR__, 2), to fix with include dol_buildpath('/smartauth/tpl/logout.tpl.php', 0)"
-        }
     }
 }
