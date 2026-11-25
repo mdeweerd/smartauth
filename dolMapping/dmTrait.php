@@ -1489,7 +1489,9 @@ trait dmTrait
 		list($dir, $element) = $storage;
 		// dol_syslog("[SmartAuth] dmHelper : call for fieldFilterValueSmartPhoto dir=$dir");
 
-		$img = $dir . "/" . dol_sanitizeFileName($object->array_options[$doliside]);
+		// An object with no row in its extrafields table (created before the
+		// photo field existed) carries no key at all: same as an empty photo.
+		$img = $dir . "/" . dol_sanitizeFileName($object->array_options[$doliside] ?? '');
 		// dol_syslog("[SmartAuth] dmHelper : call for fieldFilterValueSmartPhoto img=$img");
 
 		$ret = new \stdClass;

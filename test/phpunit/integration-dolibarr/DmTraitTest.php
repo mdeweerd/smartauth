@@ -2082,10 +2082,10 @@ class DmTraitTest extends DolibarrRealTestCase
         $conf->societe->dir_output = DOL_DATA_ROOT . '/societe';
 
         // Capture warnings using custom error handler (expectWarning() is deprecated in PHPUnit 10)
-        $warningTriggered = false;
-        $previousHandler = set_error_handler(function ($errno, $errstr) use (&$warningTriggered) {
+        $warnings = [];
+        set_error_handler(function ($errno, $errstr) use (&$warnings) {
             if ($errno === E_WARNING || $errno === E_USER_WARNING) {
-                $warningTriggered = true;
+                $warnings[] = $errstr;
                 return true;
             }
             return false;
@@ -2097,8 +2097,52 @@ class DmTraitTest extends DolibarrRealTestCase
             restore_error_handler();
         }
 
-        // Test passes whether or not a warning was triggered - the important thing is no crash
-        $this->assertTrue(true, 'Method handled missing array_options without crashing');
+        $this->assertSame([], $warnings, 'A missing photo extrafield must not raise a PHP warning');
+        $this->assertIsObject($result);
+        $this->assertSame('SOC001', $result->filename);
+    }
+
+    /**
+     * An object loaded with extrafields but without a row for the photo field
+     * (array_options set, key absent) is read as an empty photo, without warning.
+     */
+    public function testFieldFilterValueSmartPhotoWithMissingKeyRaisesNoWarning(): void
+    {
+        global $conf;
+
+        $mockObject = new class {
+            public $element = 'societe';
+            public $entity = 1;
+            public $id = 125;
+            public $ref = 'SOC003';
+            public $parentElementToUseForExtraFields = 'societe';
+            public $array_options = ['options_other' => 'x'];
+        };
+
+        $conf->societe = new \stdClass();
+        $conf->societe->multidir_output = [1 => DOL_DATA_ROOT . '/societe'];
+        $conf->societe->dir_output = DOL_DATA_ROOT . '/societe';
+
+        $warnings = [];
+        set_error_handler(function ($errno, $errstr) use (&$warnings) {
+            if ($errno === E_WARNING || $errno === E_USER_WARNING) {
+                $warnings[] = $errstr;
+                return true;
+            }
+            return false;
+        });
+
+        try {
+            $missing = $this->mapper->exposeFieldFilterValueSmartPhoto($mockObject, 'options_smartphoto_avant');
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $warnings, 'A missing photo extrafield must not raise a PHP warning');
+
+        $mockObject->array_options['options_smartphoto_avant'] = '';
+        $empty = $this->mapper->exposeFieldFilterValueSmartPhoto($mockObject, 'options_smartphoto_avant');
+        $this->assertEquals($empty, $missing, 'A missing key must be published like an empty photo');
     }
 
     /**
