@@ -198,6 +198,11 @@ class QrPairController
      * @apiSuccess {String} [access_token] Present when status='consumed'
      * @apiSuccess {String} [refresh_token] Present when status='consumed'
      * @apiSuccess {Number} [expires_in]   Present when status='consumed'
+     * @apiSuccess {Boolean} [needs_device_pick] Present when status='consumed':
+     *             the app names the device, or attaches it to one of the
+     *             user's devices, before use (same step as after /login)
+     * @apiSuccess {Object[]} [existing_user_devices] Devices of the user
+     *             offered by that step
      * @param array $payload Request payload
      */
     public function poll($payload)
@@ -390,6 +395,14 @@ class QrPairController
                 // Echo the device list so the mobile can drive the same
                 // post-login device-choice screen that /login does.
                 'devices_choice' => $tokens['devices_choice'] ?? [],
+                // Same post-login step as /login: a device not yet attached
+                // to a logical device of the user is named, or attached to
+                // one of them, by the app (the device picker of SmartCommon's
+                // LoginComponent reads these keys on the QR path too).
+                // Without them the device kept no name and no logical
+                // device, and never showed among the user's devices.
+                'needs_device_pick' => $tokens['needs_device_pick'] ?? false,
+                'existing_user_devices' => $tokens['existing_user_devices'] ?? [],
             ],
             200,
         ];
