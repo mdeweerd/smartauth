@@ -221,6 +221,41 @@ class SubjectRevalidationTest extends DolibarrRealTestCase
     }
 
     /**
+     * The same retry with PHP and the database in different time zones (PHP
+     * in Europe/Paris, MariaDB in UTC: the usual Docker setup). The rotation
+     * was dated by the TIMESTAMP tms, written in the database zone and read
+     * back in PHP's: a rotation one second old looked an hour old, the window
+     * never applied and the retry revoked the family.
+     *
+     * @return void
+     */
+    public function testConcurrentRefreshKeepsTheFamilyWhenPhpAndDatabaseZonesDiffer(): void
+    {
+        // The SQLite database of the bench stamps tms in UTC.
+        $savedZone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Paris');
+        try {
+            $session = $this->createSession();
+            $refreshToken = $session['tokens']['refresh_token'];
+
+            $first = $this->callRefresh($refreshToken);
+            $this->assertSame(200, $first[1], 'the first rotation must succeed: ' . json_encode($first[0]));
+
+            $second = $this->callRefresh($refreshToken);
+            $this->assertNotSame(200, $second[1], 'a single-use token must not be honoured twice');
+
+            $this->assertDatabaseHas('smartauth_token_family', [
+                'rowid' => $session['family_id'],
+                'revoked' => 0,
+            ]);
+            $third = $this->callRefresh($first[0]['refresh_token']);
+            $this->assertSame(200, $third[1], 'the live session must survive a concurrent retry: ' . json_encode($third[0]));
+        } finally {
+            date_default_timezone_set($savedZone);
+        }
+    }
+
+    /**
      * Narrow on purpose: an unknown token id must NOT revoke anything, or
      * anyone could kill a session by guessing an integer.
      */

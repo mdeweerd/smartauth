@@ -304,7 +304,8 @@ class AuthController
 		// jti is now read from the verified payload only.
 		$jti = $decoded->jti ?? null;
 		if (!empty($jti)) {
-			$jtiMarked = $this->_markJtiAsUsed($jti);
+			// The token id dates the rotation for _revokeFamilyOnRefreshReuse().
+			$jtiMarked = $this->_markJtiAsUsed($jti, (int) ($decoded->token_id ?? 0));
 			if ($jtiMarked === null) {
 				// The single-use guarantee cannot be checked: refuse (fail
 				// closed), but this is a server fault, not a replay, so the
@@ -1848,7 +1849,7 @@ class AuthController
 			return false;
 		}
 
-		$sql = "SELECT status, salt, family_id, tms FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql = "SELECT status, salt, family_id FROM " . MAIN_DB_PREFIX . "smartauth_auth";
 		$sql .= " WHERE rowid = " . (int) $token_id;
 		$resql = $db->query($sql);
 		if (!$resql) {
@@ -1868,11 +1869,18 @@ class AuthController
 		// 'refresh_used' by the rotation itself, so a client that fired twice
 		// arrives here a fraction of a second later. Revoking then would log the
 		// rightful user out for retrying a request.
+		// The rotation time is the used_at the rotation wrote for this token
+		// in llx_smartauth_jti_used, a time() like the one it is compared
+		// with. It used to be the tms of the row: a TIMESTAMP the database
+		// fills in its own time zone, read back by jdate() in PHP's. With PHP
+		// in Europe/Paris and the database in UTC, a rotation done a second
+		// ago looked an hour old, the window never applied and a retry
+		// revoked the family.
 		$window = getDolGlobalInt('SMARTAUTH_REFRESH_RACE_WINDOW', 10);
-		$rotatedAt = !empty($row->tms) ? (int) $db->jdate($row->tms) : 0;
-		if ($window > 0 && $rotatedAt > 0 && (dol_now() - $rotatedAt) <= $window) {
+		$rotatedAt = self::_refreshRotationTime((int) $token_id);
+		if ($window > 0 && $rotatedAt > 0 && (time() - $rotatedAt) <= $window) {
 			dol_syslog(
-				"[SmartAuth] _revokeFamilyOnRefreshReuse: token_id=$token_id was rotated " . (dol_now() - $rotatedAt)
+				"[SmartAuth] _revokeFamilyOnRefreshReuse: token_id=$token_id was rotated " . (time() - $rotatedAt)
 				. "s ago, treating as a concurrent refresh - family kept",
 				LOG_WARNING
 			);
@@ -1887,6 +1895,29 @@ class AuthController
 
 		dol_syslog("[SmartAuth] REFRESH TOKEN REUSE detected on token_id=$token_id - revoking family $familyId", LOG_ERR);
 		return self::_revokeTokenFamily($familyId, 'refresh_token_reuse');
+	}
+
+	/**
+	 * When a refresh token was spent by a rotation: the used_at (time()) the
+	 * rotation recorded with its jti and its token id.
+	 *
+	 * @param  int $token_id  Refresh token row id
+	 * @return int            Unix time, 0 when the rotation left no record (unknown, fail-closed)
+	 */
+	private static function _refreshRotationTime($token_id)
+	{
+		global $db;
+
+		$sql = "SELECT MAX(used_at) as used_at FROM " . MAIN_DB_PREFIX . "smartauth_jti_used";
+		$sql .= " WHERE token_id = " . (int) $token_id;
+		$resql = $db->query($sql);
+		if (!$resql) {
+			dol_syslog("[SmartAuth] _refreshRotationTime: lookup failed for token_id=$token_id: " . $db->lasterror(), LOG_ERR);
+			return 0;
+		}
+		$row = $db->fetch_object($resql);
+
+		return is_object($row) ? (int) $row->used_at : 0;
 	}
 
 	/**
