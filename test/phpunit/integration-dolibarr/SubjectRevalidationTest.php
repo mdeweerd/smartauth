@@ -63,7 +63,7 @@ class SubjectRevalidationTest extends DolibarrRealTestCase
     {
         global $conf;
 
-        unset($conf->global->SMARTAUTH_REFRESH_RACE_WINDOW);
+        unset($conf->global->SMARTAUTH_REFRESH_RACE_WINDOW, $conf->global->SMARTAUTH_REFRESH_RECOVERY_WINDOW);
         unset($_SERVER['HTTP_X_DEVICEID'], $_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REMOTE_ADDR']);
 
         while (ob_get_level() > $this->initialObLevel) {
@@ -162,10 +162,11 @@ class SubjectRevalidationTest extends DolibarrRealTestCase
     // =========================================================================
 
     /**
-     * Rotation leaves the spent row in STATUS_LOGOUT with salt='refresh_used'.
-     * Presenting it again is the textbook signal that the refresh token leaked:
-     * the rightful device already spent it. It used to be answered with a plain
-     * 401, family untouched, so the thief kept whatever pair they held.
+     * Rotation leaves the spent row in STATUS_LOGOUT. Presenting it again once
+     * the pair it gave was used is the textbook signal that the refresh token
+     * leaked: the rightful device already spent it. It used to be answered
+     * with a plain 401, family untouched, so the thief kept whatever pair they
+     * held.
      */
     public function testReusingARotatedRefreshTokenRevokesTheFamily(): void
     {
@@ -180,6 +181,9 @@ class SubjectRevalidationTest extends DolibarrRealTestCase
 
         $first = $this->callRefresh($refreshToken);
         $this->assertSame(200, $first[1], 'the first rotation must succeed: ' . json_encode($first[0]));
+        // The device got the new pair and uses it: the spent token is no
+        // lost response any more.
+        $this->useAccessToken($first[0]['access_token']);
 
         // Same token again: this is the reuse.
         $second = $this->callRefresh($refreshToken);
@@ -253,6 +257,285 @@ class SubjectRevalidationTest extends DolibarrRealTestCase
         } finally {
             date_default_timezone_set($savedZone);
         }
+    }
+
+    /**
+     * A retry inside the race window is asked to try again (409), not told
+     * the session is over: the app reads a 401 on /refresh as a dead session
+     * and logs out, while a 409 keeps it.
+     *
+     * @return void
+     */
+    public function testARetryWithinTheRaceWindowIsAskedToRetry(): void
+    {
+        $session = $this->createSession();
+        $refreshToken = $session['tokens']['refresh_token'];
+
+        $first = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $first[1], 'the first rotation must succeed: ' . json_encode($first[0]));
+
+        $second = $this->callRefresh($refreshToken);
+        $this->assertSame(409, $second[1], 'a retry is not a dead session: ' . json_encode($second[0]));
+        $this->assertDatabaseHas('smartauth_token_family', [
+            'rowid' => $session['family_id'],
+            'revoked' => 0,
+        ]);
+    }
+
+    /**
+     * The response of a rotation lost on the way (network switch, VPN, a
+     * dropped connection): the server spent the token and issued a pair the
+     * device never received. The device presents its old token again a
+     * minute later. It used to lose its whole session although nobody else
+     * ever used that pair; it gets a new pair, and the lost one is revoked.
+     *
+     * @return void
+     */
+    public function testALostRefreshResponseIsRecoveredWithANewPair(): void
+    {
+        $session = $this->createSession();
+        $refreshToken = $session['tokens']['refresh_token'];
+
+        $lost = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $lost[1], 'the first rotation must succeed: ' . json_encode($lost[0]));
+        $this->rotatedSecondsAgo($refreshToken, 60);
+
+        $recovered = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $recovered[1], 'the device must get a new pair: ' . json_encode($recovered[0]));
+        $this->assertNotSame($lost[0]['refresh_token'], $recovered[0]['refresh_token']);
+        $this->assertDatabaseHas('smartauth_token_family', [
+            'rowid' => $session['family_id'],
+            'revoked' => 0,
+        ]);
+
+        // The pair nobody received is revoked, the new one carries on.
+        $lostIds = [(int) strtok($lost[0]['access_token'], '|'), (int) strtok($lost[0]['refresh_token'], '|')];
+        foreach ($lostIds as $lostId) {
+            $this->assertDatabaseHas('smartauth_auth', ['rowid' => $lostId, 'status' => 9]);
+        }
+        $next = $this->callRefresh($recovered[0]['refresh_token']);
+        $this->assertSame(200, $next[1], 'the recovered session must carry on: ' . json_encode($next[0]));
+    }
+
+    /**
+     * A thief holding a copy of the spent token and the device id presents
+     * it while the rightful device, which did receive its pair, is idle. The
+     * recovery hands the thief a pair; the rightful device then presents its
+     * own pair, which the recovery replaced: a genuine token that nobody
+     * should hold any more, so the whole family is revoked, the thief with it.
+     *
+     * @return void
+     */
+    public function testTheReplacedPairPresentedLaterRevokesTheFamily(): void
+    {
+        $session = $this->createSession();
+        $refreshToken = $session['tokens']['refresh_token'];
+
+        $rightful = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $rightful[1], 'the rotation must succeed: ' . json_encode($rightful[0]));
+        $this->rotatedSecondsAgo($refreshToken, 60);
+
+        $thief = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $thief[1], 'the copy is presented first: ' . json_encode($thief[0]));
+
+        $back = $this->callRefresh($rightful[0]['refresh_token']);
+        $this->assertSame(401, $back[1]);
+        $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $session['family_id'], 'revoked' => 1]);
+        $this->assertSame(401, $this->callRefresh($thief[0]['refresh_token'])[1], 'the thief must be out too');
+    }
+
+    /**
+     * The same, when the rightful device presents its access token first, as
+     * on any API call: a plain 401, nothing revoked yet; the app then
+     * refreshes with its refresh token, and that one revokes the family.
+     *
+     * @return void
+     */
+    public function testTheReplacedAccessTokenFirstThenItsRefreshTokenRevokesTheFamily(): void
+    {
+        global $conf;
+
+        $session = $this->createSession();
+        $refreshToken = $session['tokens']['refresh_token'];
+
+        $rightful = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $rightful[1]);
+        $this->rotatedSecondsAgo($refreshToken, 60);
+        $this->assertSame(200, $this->callRefresh($refreshToken)[1], 'the copy is presented first');
+
+        $conf->cache['smartmakers'] = [];
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $rightful[0]['access_token'];
+        ob_start();
+        try {
+            AuthController::check();
+            $this->fail('a replaced access token must be refused');
+        } catch (\JsonReplyEmittedError $e) {
+            $this->assertSame(401, $this->statusFromJsonReplyError($e));
+        } finally {
+            ob_end_clean();
+            unset($_SERVER['HTTP_AUTHORIZATION']);
+        }
+        $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $session['family_id'], 'revoked' => 0]);
+
+        $this->assertSame(401, $this->callRefresh($rightful[0]['refresh_token'])[1]);
+        $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $session['family_id'], 'revoked' => 1]);
+    }
+
+    /**
+     * Whoever got a pair by a recovery cannot move it to another device: the
+     * switch would open a new family, out of reach of the revocation the
+     * replaced pair triggers.
+     *
+     * @return void
+     */
+    public function testADeviceSwitchIsRefusedAfterARecovery(): void
+    {
+        $session = $this->createSession();
+        $refreshToken = $session['tokens']['refresh_token'];
+
+        $rightful = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $rightful[1]);
+        $this->rotatedSecondsAgo($refreshToken, 60);
+        $thief = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $thief[1]);
+
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $thief[0]['access_token'];
+        ob_start();
+        try {
+            $switch = $this->auth->device([
+                'user' => $this->testUser,
+                'uuid' => $this->uuid(),
+                'label' => 'elsewhere',
+                'entity' => 1,
+            ]);
+        } finally {
+            ob_end_clean();
+            unset($_SERVER['HTTP_AUTHORIZATION']);
+        }
+        $this->assertSame(403, (int) $switch[1], 'the switch must be refused: ' . json_encode($switch[0]));
+        $this->assertSame('device_switch_refused', $switch[0]['error']);
+
+        $this->assertSame(401, $this->callRefresh($rightful[0]['refresh_token'])[1]);
+        $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $session['family_id'], 'revoked' => 1]);
+    }
+
+    /**
+     * One recovery per spent token: presented again after a recovery, it is a
+     * reuse.
+     *
+     * @return void
+     */
+    public function testASpentTokenIsRecoveredOnlyOnce(): void
+    {
+        $session = $this->createSession();
+        $refreshToken = $session['tokens']['refresh_token'];
+
+        $this->assertSame(200, $this->callRefresh($refreshToken)[1]);
+        $this->rotatedSecondsAgo($refreshToken, 60);
+        $this->assertSame(200, $this->callRefresh($refreshToken)[1], 'the first recovery');
+
+        $this->assertSame(401, $this->callRefresh($refreshToken)[1], 'no second recovery');
+        $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $session['family_id'], 'revoked' => 1]);
+    }
+
+    /**
+     * Only the complete pair of the rotation is a lost response: with its
+     * refresh token gone (deleted from the user card), the spent token
+     * presented again is a reuse.
+     *
+     * @return void
+     */
+    public function testNoRecoveryWhenThePairOfTheRotationIsIncomplete(): void
+    {
+        $session = $this->createSession();
+        $refreshToken = $session['tokens']['refresh_token'];
+
+        $rotated = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $rotated[1]);
+        $this->rotatedSecondsAgo($refreshToken, 60);
+        $deletedId = (int) strtok($rotated[0]['refresh_token'], '|');
+        $this->assertNotFalse($this->db->query("DELETE FROM " . MAIN_DB_PREFIX . "smartauth_auth WHERE rowid = " . $deletedId));
+
+        $this->assertSame(401, $this->callRefresh($refreshToken)[1]);
+        $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $session['family_id'], 'revoked' => 1]);
+    }
+
+    /**
+     * A token rotated before this change carries 'refresh_used' over its salt
+     * and cannot be authenticated: its id alone still revokes the family, as
+     * before, but only while it has not expired.
+     *
+     * @return void
+     */
+    public function testATokenRotatedBeforeTheChangeRevokesOnlyWhileUnexpired(): void
+    {
+        global $conf;
+        $conf->global->SMARTAUTH_REFRESH_RACE_WINDOW = 0;
+
+        foreach (['unexpired' => '+1 day', 'expired' => '-1 day'] as $case => $eol) {
+            $session = $this->createSession();
+            $refreshToken = $session['tokens']['refresh_token'];
+            $this->assertSame(200, $this->callRefresh($refreshToken)[1]);
+            $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth SET salt = 'refresh_used', date_eol = '" . $this->db->idate(strtotime($eol));
+            $sql .= "' WHERE rowid = " . (int) strtok($refreshToken, '|');
+            $this->assertNotFalse($this->db->query($sql));
+
+            $this->assertSame(401, $this->callRefresh($refreshToken)[1]);
+            $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $session['family_id'], 'revoked' => ($case === 'unexpired' ? 1 : 0)]);
+        }
+    }
+
+    /**
+     * Only a genuine token, from its own device, is recovered. Presented from
+     * another device it fails its signature: refused, without recovering and
+     * without revoking anything (a token id alone must not end a session).
+     *
+     * @return void
+     */
+    public function testASpentTokenFromAnotherDeviceIsNeitherRecoveredNorAllowedToRevoke(): void
+    {
+        $session = $this->createSession();
+        $refreshToken = $session['tokens']['refresh_token'];
+
+        $lost = $this->callRefresh($refreshToken);
+        $this->assertSame(200, $lost[1], 'the first rotation must succeed: ' . json_encode($lost[0]));
+        $this->rotatedSecondsAgo($refreshToken, 60);
+
+        $_SERVER['HTTP_X_DEVICEID'] = $this->uuid();
+        $foreign = $this->callRefresh($refreshToken);
+        $this->assertSame(401, $foreign[1], 'another device must not get a pair');
+        $this->assertDatabaseHas('smartauth_token_family', [
+            'rowid' => $session['family_id'],
+            'revoked' => 0,
+        ]);
+
+        // The rightful device still recovers its session.
+        $_SERVER['HTTP_X_DEVICEID'] = $this->deviceUuid;
+        $this->assertSame(200, $this->callRefresh($refreshToken)[1], 'the device must still recover');
+    }
+
+    /**
+     * Past SMARTAUTH_REFRESH_RECOVERY_WINDOW, or with the recovery disabled
+     * (0), a spent token presented again is a reuse, as before.
+     *
+     * @return void
+     */
+    public function testNoRecoveryPastItsWindowOrWhenDisabled(): void
+    {
+        global $conf;
+
+        $late = $this->createSession();
+        $this->assertSame(200, $this->callRefresh($late['tokens']['refresh_token'])[1]);
+        $this->rotatedSecondsAgo($late['tokens']['refresh_token'], 7200);
+        $this->assertSame(401, $this->callRefresh($late['tokens']['refresh_token'])[1]);
+        $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $late['family_id'], 'revoked' => 1]);
+
+        $conf->global->SMARTAUTH_REFRESH_RECOVERY_WINDOW = 0;
+        $disabled = $this->createSession();
+        $this->assertSame(200, $this->callRefresh($disabled['tokens']['refresh_token'])[1]);
+        $this->rotatedSecondsAgo($disabled['tokens']['refresh_token'], 60);
+        $this->assertSame(401, $this->callRefresh($disabled['tokens']['refresh_token'])[1]);
+        $this->assertDatabaseHas('smartauth_token_family', ['rowid' => $disabled['family_id'], 'revoked' => 1]);
     }
 
     /**
@@ -482,6 +765,45 @@ class SubjectRevalidationTest extends DolibarrRealTestCase
         } finally {
             unset($_SERVER['HTTP_AUTHORIZATION']);
         }
+    }
+
+    /**
+     * Present an access token to a protected route, as the app does with
+     * every API call: check() records the use (date_lastused).
+     *
+     * @param string $accessToken Access token of a pair
+     * @return void
+     */
+    private function useAccessToken(string $accessToken): void
+    {
+        global $conf;
+        $conf->cache['smartmakers'] = [];
+
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $accessToken;
+        ob_start();
+        try {
+            $this->assertIsObject(AuthController::check(), 'the access token must be accepted');
+        } finally {
+            ob_end_clean();
+            unset($_SERVER['HTTP_AUTHORIZATION']);
+        }
+    }
+
+    /**
+     * Date the rotation of a refresh token some seconds back, as if the
+     * device presented it again that much later.
+     *
+     * @param string $refreshToken Refresh token already spent by a rotation
+     * @param int    $seconds      Age of the rotation
+     * @return void
+     */
+    private function rotatedSecondsAgo(string $refreshToken, int $seconds): void
+    {
+        $tokenId = (int) strtok($refreshToken, '|');
+        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_jti_used SET used_at = " . (time() - $seconds) . " WHERE token_id = " . $tokenId;
+        $resql = $this->db->query($sql);
+        $this->assertNotFalse($resql, 'could not date the rotation');
+        $this->assertSame(1, (int) $this->db->affected_rows($resql), 'the rotation of token ' . $tokenId . ' must be recorded');
     }
 
     private function statusFromJsonReplyError(\JsonReplyEmittedError $e): int
