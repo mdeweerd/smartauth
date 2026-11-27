@@ -1924,17 +1924,16 @@ class AuthController
 		// arrives here a fraction of a second later. Revoking then would log the
 		// rightful user out for retrying a request.
 		// The rotation time is the used_at the rotation wrote for this token
-		// in llx_smartauth_jti_used, a time() like the one it is compared
-		// with. It used to be the tms of the row: a TIMESTAMP the database
-		// fills in its own time zone, read back by jdate() in PHP's. With PHP
-		// in Europe/Paris and the database in UTC, a rotation done a second
-		// ago looked an hour old, the window never applied and a retry
-		// revoked the family.
+		// in llx_smartauth_jti_used, a Unix time like dol_now(). It used to
+		// be the tms of the row: a TIMESTAMP the database fills in its own
+		// time zone, read back by jdate() in PHP's. With PHP in Europe/Paris
+		// and the database in UTC, a rotation done a second ago looked an
+		// hour old, the window never applied and a retry revoked the family.
 		$window = getDolGlobalInt('SMARTAUTH_REFRESH_RACE_WINDOW', 10);
 		$rotatedAt = self::_refreshRotationTime((int) $token_id);
-		if ($window > 0 && $rotatedAt > 0 && (time() - $rotatedAt) <= $window) {
+		if ($window > 0 && $rotatedAt > 0 && (dol_now() - $rotatedAt) <= $window) {
 			dol_syslog(
-				"[SmartAuth] _revokeFamilyOnRefreshReuse: token_id=$token_id was rotated " . (time() - $rotatedAt)
+				"[SmartAuth] _revokeFamilyOnRefreshReuse: token_id=$token_id was rotated " . (dol_now() - $rotatedAt)
 				. "s ago, treating as a concurrent refresh - family kept",
 				LOG_WARNING
 			);
@@ -1952,7 +1951,7 @@ class AuthController
 	}
 
 	/**
-	 * When a refresh token was spent by a rotation: the used_at (time()) the
+	 * When a refresh token was spent by a rotation: the used_at (Unix time) the
 	 * rotation recorded with its jti and its token id.
 	 *
 	 * @param  int $token_id  Refresh token row id
