@@ -2181,7 +2181,7 @@ class AuthController
 		$spentAt = (int) $decoded->smartauth_spent_at;
 
 		if ($spentAt > 0) {
-			$elapsed = time() - $spentAt;
+			$elapsed = dol_now() - $spentAt;
 
 			$raceWindow = getDolGlobalInt('SMARTAUTH_REFRESH_RACE_WINDOW', 10);
 			if ($raceWindow > 0 && $elapsed <= $raceWindow) {
