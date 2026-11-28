@@ -22,4 +22,16 @@ parameters:
 	excludePaths:
 		analyse:
 			- dolibarr-18/htdocs
+		# The three files below hold every DOL_DOCUMENT_ROOT define of
+		# the harness tree. Its filefunc.inc.php defines the constant
+		# UNCONDITIONALLY (the official core wraps the same define in
+		# if (!defined())), and that statically computed define beat
+		# the value the .phpstan-bootstrap.php constant carried: the
+		# constant resolved to '..' and the 224 require/include path
+		# findings of the first baseline were born. The three files
+		# define no symbol the module uses, so they leave the scan.
+		analyseAndScan:
+			- dolibarr-18/htdocs/filefunc.inc.php
+			- dolibarr-18/htdocs/install/inc.php
+			- dolibarr-18/htdocs/support/inc.php
 	tmpDir: .phpstan-tmp

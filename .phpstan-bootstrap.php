@@ -5,7 +5,23 @@ if (file_exists(__DIR__ . '/vendor/autoload.php')) {
     require_once __DIR__ . '/vendor/autoload.php';
 }
 
-define('DOL_DOCUMENT_ROOT', '1');
+// Resolve the Dolibarr core checkout the analysis runs against: the
+// CI workflows put it next to the module (dolibarr-18/htdocs,
+// dolibarr-24/htdocs - see .phpstan.github.neon and
+// .phpstan.github-24.neon). Absolute through __DIR__ so the require
+// and include paths built from the constant resolve without
+// depending on the analyser's working directory. Without a checkout
+// the legacy placeholder below stays and the other setups keep their
+// current behavior.
+$dolibarr_htdocs = '1';
+foreach (array('dolibarr-24/htdocs', 'dolibarr-18/htdocs') as $dolibarr_candidate) {
+    if (is_dir(__DIR__ . '/' . $dolibarr_candidate)) {
+        $dolibarr_htdocs = __DIR__ . '/' . $dolibarr_candidate;
+        break;
+    }
+}
+
+define('DOL_DOCUMENT_ROOT', $dolibarr_htdocs);
 define('DOL_DATA_ROOT', '2');
 define('DOL_URL_ROOT', '3');
 define('DOL_MAIN_URL_ROOT', '3');
