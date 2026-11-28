@@ -451,9 +451,11 @@ class QrPairController
                 // one of them, by the app (the device picker of SmartCommon's
                 // LoginComponent reads these keys on the QR path too).
                 // Without them the device kept no name and no logical
-                // device, and never showed among the user's devices.
+                // device, and never showed among the user's devices. A
+                // device paired by someone else is only named: joining one
+                // of the user's devices is refused (UserDeviceController::link).
                 'needs_device_pick' => $tokens['needs_device_pick'] ?? false,
-                'existing_user_devices' => $tokens['existing_user_devices'] ?? [],
+                'existing_user_devices' => $pairedBySomeoneElse ? [] : ($tokens['existing_user_devices'] ?? []),
             ],
             200,
         ];
