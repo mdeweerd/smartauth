@@ -17,7 +17,7 @@ jobs:
       # to the branch (PLAN.md, phase 1).
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # Branch head, not the PR merge ref: the baseline commit
           # lands on the branch.
@@ -76,7 +76,7 @@ jobs:
           tail -12 /tmp/phpstan.log | cut -c1-400 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
       - name: Keep the raw log
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: phpstan-log
           path: /tmp/phpstan.log
