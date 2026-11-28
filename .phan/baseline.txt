@@ -1,0 +1,390 @@
+<?php
+/**
+ * This is an automatically generated baseline for Phan issues.
+ * When Phan is invoked with --load-baseline=path/to/baseline.php,
+ * The pre-existing issues listed in this file won't be emitted.
+ *
+ * This file can be updated by invoking Phan with --save-baseline=path/to/baseline.php
+ * (can be combined with --load-baseline)
+ */
+return [
+    // # Issue statistics:
+    // PhanTypeMismatchArgumentNullable : 80+ occurrences
+    // PhanUndeclaredProperty : 70+ occurrences
+    // PhanUnextractableAnnotation : 45+ occurrences
+    // PhanTypeMismatchArgument : 20+ occurrences
+    // PhanTypeMismatchArgumentNullableInternal : 20+ occurrences
+    // PhanDeprecatedProperty : 15+ occurrences
+    // PhanTypeArraySuspiciousNullable : 15+ occurrences
+    // PhanTypeMismatchArgumentProbablyReal : 15+ occurrences
+    // PhanUndeclaredClassProperty : 15+ occurrences
+    // PhanUndeclaredClassMethod : 10+ occurrences
+    // PhanUndeclaredFunction : 9 occurrences
+    // PhanPossiblyUndeclaredVariable : 7 occurrences
+    // PhanUndeclaredClassConstant : 7 occurrences
+    // PhanUndeclaredMethod : 6 occurrences
+    // PhanDeprecatedFunction : 4 occurrences
+    // PhanNonClassMethodCall : 4 occurrences
+    // PhanTypePossiblyInvalidDimOffset : 4 occurrences
+    // PhanUndeclaredConstantOfClass : 4 occurrences
+    // PhanPossiblyUndeclaredGlobalVariable : 3 occurrences
+    // PhanUndeclaredConstant : 3 occurrences
+    // PhanCommentParamOutOfOrder : 2 occurrences
+    // PhanRedefineFunction : 2 occurrences
+    // PhanTypeMismatchReturnProbablyReal : 2 occurrences
+    // PhanUndeclaredClass : 2 occurrences
+    // PhanUndeclaredVariable : 2 occurrences
+    // PhanUndeclaredVariableDim : 2 occurrences
+    // PhanEmptyForeach : 1 occurrence
+    // PhanPossiblyNullTypeMismatchProperty : 1 occurrence
+    // PhanRedundantArrayValuesCall : 1 occurrence
+    // PhanTypeExpectedObjectOrClassName : 1 occurrence
+    // PhanTypeInvalidRightOperandOfAdd : 1 occurrence
+    // PhanTypeMismatchArgumentInternal : 1 occurrence
+    // PhanTypeMismatchDeclaredParamNullable : 1 occurrence
+    // PhanTypeMismatchProperty : 1 occurrence
+    // PhanTypeMismatchReturn : 1 occurrence
+    // PhanTypeMismatchReturnNullable : 1 occurrence
+    // PhanUndeclaredGlobalVariable : 1 occurrence
+    // PhanUnreferencedUseNormal : 1 occurrence
+
+    'file_suppressions' => [
+        'admin/about.php' => [
+            'PhanUndeclaredConstant' => ['admin/about.php']
+        ],
+        'admin/setup.php' => [
+            'PhanUndeclaredConstant' => ['admin/setup.php']
+        ],
+        'admin/smartauth_oauth_client_card.php' => [
+            'PhanTypeMismatchArgument' => ['admin/smartauth_oauth_client_card.php']
+        ],
+        'api/Account/AccountController.php' => [
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\Account\\AccountController::resolveOAuthClient']
+        ],
+        'api/Account/AccountService.php' => [
+            'PhanUndeclaredFunction' => ['\\SmartAuth\\Api\\Account\\AccountService::verifyCurrentPassword']
+        ],
+        'api/Account/EmailValidationToken.php' => [
+            'PhanTypeMismatchDeclaredParamNullable' => ['\\SmartAuth\\Api\\Account\\EmailValidationToken::findActive']
+        ],
+        'api/Account/RegisterController.php' => [
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\Account\\RegisterController::loadBrandingClient']
+        ],
+        'api/Account/RegistrationService.php' => [
+            'PhanDeprecatedProperty' => ['\\SmartAuth\\Api\\Account\\RegistrationService::confirmRegistration', '\\SmartAuth\\Api\\Account\\RegistrationService::deleteSelfServiceAccount'],
+            'PhanUndeclaredClassMethod' => ['\\SmartAuth\\Api\\Account\\RegistrationService::createContact'],
+            'PhanUndeclaredClassProperty' => ['\\SmartAuth\\Api\\Account\\RegistrationService::createContact'],
+            'PhanUndeclaredFunction' => ['\\SmartAuth\\Api\\Account\\RegistrationService::confirmRegistration'],
+            'PhanUndeclaredProperty' => ['\\SmartAuth\\Api\\Account\\RegistrationService::deleteSelfServiceAccount']
+        ],
+        'api/AuthController.php' => [
+            'PhanDeprecatedProperty' => ['\\SmartAuth\\Api\\AuthController::_refreshSubjectStillActive'],
+            'PhanTypeArraySuspiciousNullable' => ['\\SmartAuth\\Api\\AuthController::_findEntityForUser'],
+            'PhanTypeMismatchArgument' => ['\\SmartAuth\\Api\\AuthController::_refreshSubjectStillActive'],
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\AuthController::device'],
+            'PhanTypeMismatchReturnProbablyReal' => ['\\SmartAuth\\Api\\AuthController::getDeviceName'],
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\Api\\AuthController']
+        ],
+        'api/JwtKeyHelper.php' => [
+            'PhanPossiblyUndeclaredVariable' => ['\\SmartAuth\\Api\\JwtKeyHelper::generateRsaKeyPair']
+        ],
+        'api/ModulePathHelper.php' => [
+            'PhanTypeMismatchArgumentNullableInternal' => ['\\SmartAuth\\Api\\ModulePathHelper::activeRouteModules']
+        ],
+        'api/OAuth2/AuthorizationController.php' => [
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\OAuth2\\AuthorizationController::validateClient']
+        ],
+        'api/OAuth2/LogoutController.php' => [
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\OAuth2\\LogoutController::handleLogout', '\\SmartAuth\\Api\\OAuth2\\LogoutController::isUriRegisteredForClient']
+        ],
+        'api/OAuth2/RevocationController.php' => [
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\OAuth2\\RevocationController::authenticateClientIfProvided']
+        ],
+        'api/OAuth2/ScopeManager.php' => [
+            'PhanRedundantArrayValuesCall' => ['\\SmartAuth\\Api\\OAuth2\\ScopeManager::normalizeScopes']
+        ],
+        'api/OAuth2/SubjectAuthenticator.php' => [
+            'PhanDeprecatedProperty' => ['\\SmartAuth\\Api\\OAuth2\\SubjectAuthenticator::authenticateUser'],
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\OAuth2\\SubjectAuthenticator::authenticateUser'],
+            'PhanUndeclaredFunction' => ['\\SmartAuth\\Api\\OAuth2\\SubjectAuthenticator::authenticateAccount', '\\SmartAuth\\Api\\OAuth2\\SubjectAuthenticator::authenticateAdherent', '\\SmartAuth\\Api\\OAuth2\\SubjectAuthenticator::legacyHashMatches']
+        ],
+        'api/OAuth2/TokenController.php' => [
+            'PhanDeprecatedProperty' => ['\\SmartAuth\\Api\\OAuth2\\TokenController::handleClientCredentials'],
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\OAuth2\\TokenController::authenticateClient']
+        ],
+        'api/OAuth2/TokenService.php' => [
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\OAuth2\\TokenService::resolveClientPk']
+        ],
+        'api/OAuth2/TokenSubject.php' => [
+            'PhanDeprecatedProperty' => ['\\SmartAuth\\Api\\OAuth2\\TokenSubject::isActive']
+        ],
+        'api/OAuth2/UserinfoController.php' => [
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\OAuth2\\UserinfoController::resolveClientPk']
+        ],
+        'api/ObjectActionController.php' => [
+            'PhanTypeMismatchArgumentNullable' => ['\\SmartAuth\\Api\\ObjectActionController::invoke']
+        ],
+        'api/ObjectController.php' => [
+            'PhanTypeArraySuspiciousNullable' => ['\\SmartAuth\\Api\\ObjectController::count', '\\SmartAuth\\Api\\ObjectController::create', '\\SmartAuth\\Api\\ObjectController::deleteBulk', '\\SmartAuth\\Api\\ObjectController::destroy', '\\SmartAuth\\Api\\ObjectController::index', '\\SmartAuth\\Api\\ObjectController::show', '\\SmartAuth\\Api\\ObjectController::update'],
+            'PhanTypeMismatchArgumentNullable' => ['\\SmartAuth\\Api\\ObjectController::columns', '\\SmartAuth\\Api\\ObjectController::count', '\\SmartAuth\\Api\\ObjectController::create', '\\SmartAuth\\Api\\ObjectController::deleteBulk', '\\SmartAuth\\Api\\ObjectController::describe', '\\SmartAuth\\Api\\ObjectController::destroy', '\\SmartAuth\\Api\\ObjectController::index', '\\SmartAuth\\Api\\ObjectController::show', '\\SmartAuth\\Api\\ObjectController::update'],
+            'PhanTypeMismatchArgumentNullableInternal' => ['\\SmartAuth\\Api\\ObjectController::count', '\\SmartAuth\\Api\\ObjectController::create', '\\SmartAuth\\Api\\ObjectController::index', '\\SmartAuth\\Api\\ObjectController::update'],
+            'PhanUndeclaredMethod' => ['\\SmartAuth\\Api\\ObjectController::create', '\\SmartAuth\\Api\\ObjectController::update']
+        ],
+        'api/ObjectDocumentController.php' => [
+            'PhanUndeclaredClass' => ['\\SmartAuth\\Api\\ObjectDocumentController::validateObjectParams']
+        ],
+        'api/ObjectLineController.php' => [
+            'PhanNonClassMethodCall' => ['\\SmartAuth\\Api\\ObjectLineController::index', '\\SmartAuth\\Api\\ObjectLineController::reorder'],
+            'PhanTypeMismatchArgumentNullable' => ['\\SmartAuth\\Api\\ObjectLineController::destroy', '\\SmartAuth\\Api\\ObjectLineController::invokeAction', '\\SmartAuth\\Api\\ObjectLineController::reorder', '\\SmartAuth\\Api\\ObjectLineController::resolveDocument', '\\SmartAuth\\Api\\ObjectLineController::store', '\\SmartAuth\\Api\\ObjectLineController::update'],
+            'PhanTypeMismatchArgumentNullableInternal' => ['\\SmartAuth\\Api\\ObjectLineController::destroy', '\\SmartAuth\\Api\\ObjectLineController::index', '\\SmartAuth\\Api\\ObjectLineController::invokeAction', '\\SmartAuth\\Api\\ObjectLineController::reorder', '\\SmartAuth\\Api\\ObjectLineController::update'],
+            'PhanUndeclaredClassMethod' => ['\\SmartAuth\\Api\\ObjectLineController::hydrateFromProduct'],
+            'PhanUndeclaredClassProperty' => ['\\SmartAuth\\Api\\ObjectLineController::hydrateFromProduct']
+        ],
+        'api/ObjectPaymentController.php' => [
+            'PhanNonClassMethodCall' => ['\\SmartAuth\\Api\\ObjectPaymentController::store'],
+            'PhanTypeExpectedObjectOrClassName' => ['\\SmartAuth\\Api\\ObjectPaymentController::resolveInvoice'],
+            'PhanTypeMismatchArgumentNullable' => ['\\SmartAuth\\Api\\ObjectPaymentController::resolveInvoice', '\\SmartAuth\\Api\\ObjectPaymentController::store'],
+            'PhanTypeMismatchArgumentNullableInternal' => ['\\SmartAuth\\Api\\ObjectPaymentController::index', '\\SmartAuth\\Api\\ObjectPaymentController::store']
+        ],
+        'api/PasswordResetController.php' => [
+            'PhanUndeclaredClassMethod' => ['\\SmartAuth\\Api\\PasswordResetController::writeSubjectPassword'],
+            'PhanUndeclaredClassProperty' => ['\\SmartAuth\\Api\\PasswordResetController::writeSubjectPassword'],
+            'PhanUndeclaredFunction' => ['\\SmartAuth\\Api\\PasswordResetController::changePassword', '\\SmartAuth\\Api\\PasswordResetController::writeSubjectPassword']
+        ],
+        'api/QrPairController.php' => [
+            'PhanCommentParamOutOfOrder' => ['\\SmartAuth\\Api\\QrPairController::issueTokensAndConsume'],
+            'PhanDeprecatedFunction' => ['\\SmartAuth\\Api\\QrPairController::issueTokensAndConsume'],
+            'PhanDeprecatedProperty' => ['\\SmartAuth\\Api\\QrPairController::issueTokensAndConsume']
+        ],
+        'api/RouteController.php' => [
+            'PhanDeprecatedFunction' => ['\\SmartAuth\\Api\\RouteController::handleAuthentication', '\\SmartAuth\\Api\\RouteController::handleOAuth2Authentication'],
+            'PhanDeprecatedProperty' => ['\\SmartAuth\\Api\\RouteController::handleAuthentication', '\\SmartAuth\\Api\\RouteController::handleOAuth2Authentication'],
+            'PhanTypeMismatchArgument' => ['\\SmartAuth\\Api\\RouteController::handleAuthentication'],
+            'PhanTypeMismatchArgumentNullable' => ['\\SmartAuth\\Api\\RouteController::insertLogs'],
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\Api\\RouteController::handleOAuth2Authentication'],
+            'PhanTypeMismatchReturnNullable' => ['\\SmartAuth\\Api\\RouteController::parseAction']
+        ],
+        'api/SyncController.php' => [
+            'PhanCommentParamOutOfOrder' => ['\\SmartAuth\\Api\\SyncController::applyDataViaMapper'],
+            'PhanPossiblyUndeclaredVariable' => ['\\SmartAuth\\Api\\SyncController::push'],
+            'PhanTypePossiblyInvalidDimOffset' => ['\\SmartAuth\\Api\\SyncController::push'],
+            'PhanUnreferencedUseNormal' => ['api/SyncController.php']
+        ],
+        'auth_card.php' => [
+            'PhanTypeMismatchArgument' => ['auth_card.php'],
+            'PhanUndeclaredGlobalVariable' => ['auth_card.php']
+        ],
+        'auth_list.php' => [
+            'PhanPossiblyUndeclaredGlobalVariable' => ['auth_list.php'],
+            'PhanTypeMismatchArgument' => ['auth_list.php'],
+            'PhanTypeMismatchProperty' => ['auth_list.php']
+        ],
+        'build/buildzip.php' => [
+            'PhanRedefineFunction' => ['\\detectModule']
+        ],
+        'build/check_nodev.php' => [
+            'PhanRedefineFunction' => ['\\detectModule,1']
+        ],
+        'class/smartauthdevices.class.php' => [
+            'PhanPossiblyNullTypeMismatchProperty' => ['\\SmartAuthDevices::validate'],
+            'PhanTypeMismatchArgumentNullable' => ['\\SmartAuthDevices::fetch', '\\SmartAuthDevices::validate'],
+            'PhanTypeMismatchArgumentNullableInternal' => ['\\SmartAuthDevices::validate']
+        ],
+        'class/smartauthobjecttraits.class.php' => [
+            'PhanTypeInvalidRightOperandOfAdd' => ['\\SmartAuthFetchAllTrait::fetchAll'],
+            'PhanUndeclaredConstantOfClass' => ['\\SmartAuthStatusLabelTrait::LibStatut'],
+            'PhanUndeclaredMethod' => ['\\SmartAuthFetchAllTrait::fetchAll'],
+            'PhanUndeclaredProperty' => ['\\SmartAuthFetchAllTrait::fetchAll', '\\SmartAuthScopesTrait::getScopesArray', '\\SmartAuthScopesTrait::setScopesArray', '\\SmartAuthStatusLabelTrait::LibStatut']
+        ],
+        'class/smartauthqrpairing.class.php' => [
+            'PhanDeprecatedProperty' => ['\\SmartAuthQrPairing::canPairForOtherUser']
+        ],
+        'core/login/functions_smartauthoauth.php' => [
+            'PhanDeprecatedProperty' => ['\\smartauth_handle_callback']
+        ],
+        'core/modules/modSmartauth.class.php' => [
+            'PhanTypeMismatchArgument' => ['\\modSmartauth::init'],
+            'PhanTypeMismatchArgumentNullableInternal' => ['\\modSmartauth::init'],
+            'PhanUndeclaredConstant' => ['\\modSmartauth::__construct']
+        ],
+        'dolMapping/dmAgendaEvent.php' => [
+            'PhanUndeclaredProperty' => ['\\SmartAuth\\DolibarrMapping\\dmAgendaEvent::canAccess']
+        ],
+        'dolMapping/dmBase.php' => [
+            'PhanTypeMismatchReturn' => ['\\SmartAuth\\DolibarrMapping\\dmBase::loadExtrafieldAttributes']
+        ],
+        'dolMapping/dmBom.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmBom']
+        ],
+        'dolMapping/dmCactiontype.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCactiontype']
+        ],
+        'dolMapping/dmCategory.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCategory']
+        ],
+        'dolMapping/dmCavailability.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCavailability']
+        ],
+        'dolMapping/dmCcivility.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCcivility']
+        ],
+        'dolMapping/dmCcountry.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCcountry']
+        ],
+        'dolMapping/dmCincoterm.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCincoterm']
+        ],
+        'dolMapping/dmContact.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmContact']
+        ],
+        'dolMapping/dmContract.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmContract']
+        ],
+        'dolMapping/dmCpaymentterm.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCpaymentterm']
+        ],
+        'dolMapping/dmCpaymenttype.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCpaymenttype']
+        ],
+        'dolMapping/dmCprospectstatus.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCprospectstatus']
+        ],
+        'dolMapping/dmCshipmentmode.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCshipmentmode']
+        ],
+        'dolMapping/dmCstate.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCstate']
+        ],
+        'dolMapping/dmCstcomm.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCstcomm']
+        ],
+        'dolMapping/dmCticketcategory.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCticketcategory']
+        ],
+        'dolMapping/dmCticketresolution.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCticketresolution']
+        ],
+        'dolMapping/dmCticketseverity.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCticketseverity']
+        ],
+        'dolMapping/dmCtickettype.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCtickettype']
+        ],
+        'dolMapping/dmCtypecontact.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCtypecontact']
+        ],
+        'dolMapping/dmCtypent.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCtypent']
+        ],
+        'dolMapping/dmCunits.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmCunits']
+        ],
+        'dolMapping/dmDonation.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmDonation']
+        ],
+        'dolMapping/dmExpenseReport.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmExpenseReport']
+        ],
+        'dolMapping/dmHelper.php' => [
+            'PhanTypeArraySuspiciousNullable' => ['\\SmartAuth\\DolibarrMapping\\dmHelper::_getCacheValue', '\\SmartAuth\\DolibarrMapping\\dmHelper::propertiesFilter'],
+            'PhanUndeclaredVariableDim' => ['\\SmartAuth\\DolibarrMapping\\dmHelper::_customFilterAttributeType', '\\SmartAuth\\DolibarrMapping\\dmHelper::_customFilterAttributeVisible'],
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmHelper']
+        ],
+        'dolMapping/dmIntervention.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmIntervention']
+        ],
+        'dolMapping/dmInvoice.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmInvoice']
+        ],
+        'dolMapping/dmMember.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmMember']
+        ],
+        'dolMapping/dmMemberType.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmMemberType']
+        ],
+        'dolMapping/dmMo.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmMo']
+        ],
+        'dolMapping/dmMulticurrency.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmMulticurrency']
+        ],
+        'dolMapping/dmOrder.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmOrder']
+        ],
+        'dolMapping/dmProduct.php' => [
+            'PhanUndeclaredClassConstant' => ['\\SmartAuth\\DolibarrMapping\\dmProduct::mapTypeFromFront', '\\SmartAuth\\DolibarrMapping\\dmProduct::mapTypeToFront'],
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmProduct']
+        ],
+        'dolMapping/dmProposal.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmProposal']
+        ],
+        'dolMapping/dmReception.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmReception']
+        ],
+        'dolMapping/dmShipment.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmShipment']
+        ],
+        'dolMapping/dmSubscription.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmSubscription']
+        ],
+        'dolMapping/dmSupplierInvoice.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmSupplierInvoice']
+        ],
+        'dolMapping/dmSupplierOrder.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmSupplierOrder']
+        ],
+        'dolMapping/dmSupplierProposal.php' => [
+            'PhanTypeMismatchArgumentProbablyReal' => ['\\SmartAuth\\DolibarrMapping\\dmSupplierProposal::updateViaSetters'],
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmSupplierProposal']
+        ],
+        'dolMapping/dmThirdparty.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmThirdparty']
+        ],
+        'dolMapping/dmTicket.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmTicket']
+        ],
+        'dolMapping/dmTrait.php' => [
+            'PhanPossiblyUndeclaredVariable' => ['\\SmartAuth\\DolibarrMapping\\dmTrait::exportExtrafieldData'],
+            'PhanTypeMismatchArgumentInternal' => ['\\SmartAuth\\DolibarrMapping\\dmTrait::exportExtrafieldData'],
+            'PhanUndeclaredClassMethod' => ['\\SmartAuth\\DolibarrMapping\\dmTrait::categoryCodeFromId', '\\SmartAuth\\DolibarrMapping\\dmTrait::getCategoriesForObject'],
+            'PhanUndeclaredProperty' => ['\\SmartAuth\\DolibarrMapping\\dmTrait::_exportWants', '\\SmartAuth\\DolibarrMapping\\dmTrait::_objectDesc', '\\SmartAuth\\DolibarrMapping\\dmTrait::_publishesStatusField', '\\SmartAuth\\DolibarrMapping\\dmTrait::_resolveForeignKeyLabels', '\\SmartAuth\\DolibarrMapping\\dmTrait::_resolveStatusLabel', '\\SmartAuth\\DolibarrMapping\\dmTrait::_validateDeclaration', '\\SmartAuth\\DolibarrMapping\\dmTrait::boot', '\\SmartAuth\\DolibarrMapping\\dmTrait::exportExtrafieldData', '\\SmartAuth\\DolibarrMapping\\dmTrait::exportMappedData', '\\SmartAuth\\DolibarrMapping\\dmTrait::fieldFilterValueSmartListPhoto', '\\SmartAuth\\DolibarrMapping\\dmTrait::getStoragePath', '\\SmartAuth\\DolibarrMapping\\dmTrait::importMappedData', '\\SmartAuth\\DolibarrMapping\\dmTrait::objectType'],
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmTrait']
+        ],
+        'dolMapping/dmUser.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmUser']
+        ],
+        'dolMapping/dmWarehouse.php' => [
+            'PhanUnextractableAnnotation' => ['\\SmartAuth\\DolibarrMapping\\dmWarehouse']
+        ],
+        'lib/tools.php' => [
+            'PhanTypeMismatchArgument' => ['\\getCountryFromIP']
+        ],
+        'logs_list.php' => [
+            'PhanTypeMismatchArgument' => ['logs_list.php']
+        ],
+        'push_logs_list.php' => [
+            'PhanEmptyForeach' => ['push_logs_list.php'],
+            'PhanTypeMismatchArgument' => ['push_logs_list.php']
+        ],
+        'smartauthdevices_card.php' => [
+            'PhanTypeMismatchArgument' => ['smartauthdevices_card.php'],
+            'PhanTypeMismatchArgumentProbablyReal' => ['smartauthdevices_card.php'],
+            'PhanUndeclaredProperty' => ['smartauthdevices_card.php']
+        ],
+        'smartauthdevices_list.php' => [
+            'PhanTypeMismatchArgument' => ['\\closure', 'smartauthdevices_list.php'],
+            'PhanTypeMismatchArgumentNullable' => ['smartauthdevices_list.php'],
+            'PhanUndeclaredVariable' => ['smartauthdevices_list.php']
+        ],
+        'user_tab.php' => [
+            'PhanDeprecatedFunction' => ['user_tab.php'],
+            'PhanPossiblyUndeclaredGlobalVariable' => ['user_tab.php'],
+            'PhanTypeArraySuspiciousNullable' => ['user_tab.php'],
+            'PhanTypeMismatchArgument' => ['user_tab.php'],
+            'PhanTypeMismatchArgumentNullable' => ['user_tab.php'],
+            'PhanUndeclaredClassMethod' => ['user_tab.php']
+        ],
+    ],
+    // 'directory_suppressions' => ['src/directory_name' => ['PhanIssueName1', 'PhanIssueName2']] can be manually added if needed.
+    // (directory_suppressions will currently be ignored by subsequent calls to --save-baseline, but may be preserved in future Phan releases)
+];
