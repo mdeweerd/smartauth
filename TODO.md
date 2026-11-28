@@ -14,3 +14,7 @@ tracker, not here.
   the agent sandbox). Run composer update phpstan/phpstan -W on a
   machine with composer 2.x and confirm the lock diff shows only
   the phpstan entry.
+
+- [ ] Verify the first phan run of the analyse workflow (job phan):
+  it generates and commits .phan/baseline.txt on its first push run,
+  then only findings new after that fail the job.

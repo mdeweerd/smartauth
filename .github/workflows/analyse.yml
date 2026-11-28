@@ -194,3 +194,102 @@ jobs:
           name: phpstan-log-dolibarr-24
           path: /tmp/phpstan.log
           retention-days: 7
+
+  # Phan (phan.phar, php-ast) over the module code, using the same
+  # official Dolibarr 24.0.4 sources as the phpstan-24 leg. Runs after
+  # both phpstan legs so the baseline commits of a first run land in
+  # order instead of racing on the branch.
+  phan:
+    needs: phpstan-24
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      # The first run commits the generated analysis baseline back
+      # to the branch (PLAN.md, phase 1).
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Branch head, not the PR merge ref: the baseline commit
+          # lands on the branch. Fetched after both phpstan legs, so
+          # it includes their baseline commits if there were any.
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          # ast: Phan refuses the slower polyfill parse without it.
+          extensions: curl, ast
+          coverage: none
+      - name: Restore the composer cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+      # Runtime dependencies only (firebase/php-jwt): Phan parses them
+      # for context, the analyser itself is the standalone phan.phar.
+      - name: composer install (runtime dependencies only)
+        run: composer install --prefer-dist --no-progress --no-interaction --no-dev
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The Dolibarr checkout IS the cache: nothing core-side is
+      # redone per pipeline as long as the ref does not change.
+      - name: Restore the Dolibarr 24.0.4 sources from cache
+        id: dolibarr-cache
+        uses: actions/cache@v6
+        with:
+          path: dolibarr-24/
+          key: analyse-dolibarr-24.0.4-v1
+          restore-keys: |
+            analyse-dolibarr-24.0.4-
+      - name: Download the Dolibarr 24.0.4 sources (cache miss only)
+        if: steps.dolibarr-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          curl -sSLo dolibarr.tar.gz "https://codeload.github.com/Dolibarr/dolibarr/tar.gz/24.0.4"
+          mkdir -p dolibarr-24
+          tar -xzf dolibarr.tar.gz -C dolibarr-24 --strip-components=1
+          rm -f dolibarr.tar.gz
+      - name: Phan
+        run: |
+          set -euo pipefail
+          curl -fsSLo phan.phar https://github.com/phan/phan/releases/latest/download/phan.phar
+          # Baseline bootstrap: no committed baseline means no snapshot
+          # exists yet. Generate it; the commit step below stores it.
+          # --save-baseline exits 1 when findings exist: the load runs
+          # of the next pushes decide, so do not fail the step here.
+          if [ ! -f .phan/baseline.txt ]; then
+            echo "No Phan baseline yet: generating it."
+            php -d memory_limit=2G phan.phar --no-progress-bar --save-baseline .phan/baseline.txt 2>&1 | tee /tmp/phan.log || true
+          else
+            php -d memory_limit=2G phan.phar --no-progress-bar --load-baseline .phan/baseline.txt 2>&1 | tee /tmp/phan.log
+          fi
+      - name: Surface the failure as annotations
+        if: failure()
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/phan.log ]; then
+            echo "::error::phan produced no readable output; see the raw log of the run"
+            exit 0
+          fi
+          tail -12 /tmp/phan.log | cut -c1-400 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+      - name: Keep the raw log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: phan-log
+          path: /tmp/phan.log
+          retention-days: 7
+      - name: Commit the freshly generated baseline (push events only)
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add .phan/baseline.txt
+          if git diff --cached --quiet; then
+            echo '.phan/baseline.txt unchanged: nothing to commit.'
+          else
+            git commit -m 'phan: commit the baseline of the first GitHub run'
+            git push
+          fi
