@@ -28,6 +28,14 @@
 --
 -- The table holds NO clear secrets. claim_token is stored as sha256.
 -- Pairings live at most a few minutes (TTL 60s pending, 300s once claimed).
+--
+-- fk_user_initiator: the Dolibarr user who generated and confirmed the QR,
+-- when it is not fk_user himself (an admin pairing a device for a user, with
+-- the "pairforothers" permission), and initiator_label his name and login at
+-- that time. Such a pairing is kept a year: it leaves a notice on each device
+-- of the user until that device acknowledges it (llx_smartauth_qr_pairing_acks),
+-- except on fk_device, the llx_smartauth_devices row its tokens were issued
+-- for. device_info describes that device from its browser at the scan.
 -- =============================================================================
 CREATE TABLE llx_smartauth_qr_pairings (
     rowid               INTEGER AUTO_INCREMENT PRIMARY KEY NOT NULL,
@@ -44,5 +52,9 @@ CREATE TABLE llx_smartauth_qr_pairings (
     datec               DATETIME NOT NULL,
     confirmed_at        DATETIME NULL,
     consumed_at         DATETIME NULL,
+    fk_user_initiator   INTEGER NULL,
+    initiator_label     VARCHAR(255) NULL,
+    fk_device           INTEGER NULL,
+    device_info         VARCHAR(128) NULL,
     entity              INTEGER DEFAULT 1 NOT NULL
 ) ENGINE=innodb;

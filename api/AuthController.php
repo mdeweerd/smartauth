@@ -28,12 +28,14 @@ dol_include_once('/smartauth/api/tools.php');
 dol_include_once('/smartauth/api/PasswordChangeFlag.php');
 dol_include_once('/smartauth/class/smartauthdevices.class.php');
 dol_include_once('/smartauth/class/smartauthuserdevice.class.php');
+dol_include_once('/smartauth/class/smartauthqrpairing.class.php');
 
 use User;
 use Exception;
 use SmartAuth;
 use SmartAuthDevices;
 use SmartAuthUserDevice;
+use SmartAuthQrPairing;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use SmartAuth\Api\RateLimiter;
@@ -245,6 +247,7 @@ class AuthController
 	 * @apiError (401) InvalidTokenPayload Token payload is invalid
 	 * @apiError (401) SecurityViolation Token replay attack detected, all sessions revoked
 	 * @apiError (401) MaxRefreshExceeded Maximum refresh limit reached, login required
+	 * @apiError (409) RefreshInProgress The token was rotated a moment ago (SMARTAUTH_REFRESH_RACE_WINDOW): retry later, the session is kept
 	 * @param array $arr Request payload
 	 */
 	public function refresh($arr = null)
@@ -298,13 +301,20 @@ class AuthController
 		// attacker poison llx_smartauth_jti_used with a victim's known jti and
 		// force the next legitimate refresh to be classified as a replay,
 		// triggering family revocation.
-		$decoded = $this->_decodeJWT($refresh_token, SmartTokenConfig::TYPE_REFRESH);
+		$decoded = $this->_decodeJWT($refresh_token, SmartTokenConfig::TYPE_REFRESH, true);
+
+		// A refresh token that already left STATUS_VALID (spent by a
+		// rotation, or revoked with its salt kept), authenticated all the
+		// same by _decodeJWT(): _answerEndedRefreshToken() decides what it
+		// means. Its jti, when spent, is used by construction.
+		$ended = isset($decoded->smartauth_spent_at);
 
 		// === REPLAY ATTACK PREVENTION ===
 		// jti is now read from the verified payload only.
 		$jti = $decoded->jti ?? null;
-		if (!empty($jti)) {
-			$jtiMarked = $this->_markJtiAsUsed($jti);
+		if (!empty($jti) && !$ended) {
+			// The token id dates the rotation for _revokeFamilyOnRefreshReuse().
+			$jtiMarked = $this->_markJtiAsUsed($jti, (int) ($decoded->token_id ?? 0));
 			if ($jtiMarked === null) {
 				// The single-use guarantee cannot be checked: refuse (fail
 				// closed), but this is a server fault, not a replay, so the
@@ -384,8 +394,35 @@ class AuthController
 		// }
 
 		// === TOKEN ROTATION ===
-		// Invalidate current refresh token (one-time use)
-		$this->_revokeToken($decoded->token_id, 'refresh_used');
+		if ($ended) {
+			$endedAnswer = $this->_answerEndedRefreshToken($decoded, (int) $family_id);
+			if ($endedAnswer !== null) {
+				return $endedAnswer;
+			}
+			// Lost response: the pair that rotation issued never reached the
+			// device and was just revoked, a new one is issued below.
+		} else {
+			// Invalidate current refresh token (one-time use), salt kept: see
+			// _revokeToken().
+			$revoked = $this->_revokeToken($decoded->token_id, null);
+			if ($revoked === null) {
+				// A database fault (a lock, typically), not a reuse: the jti
+				// is released so that the device's retry is not taken for a
+				// replay, and the family is kept.
+				if (!empty($jti)) {
+					self::_unmarkJtiAsUsed($jti);
+				}
+				return [['error' => 'Service temporarily unavailable, please retry.'], 503];
+			}
+			if ($revoked === false) {
+				// No longer valid: a recovery or a revocation ended it between
+				// its check and here. Issuing a pair now would leave two live
+				// chains in the family.
+				dol_syslog("[SmartAuth] refresh: token_id=" . $decoded->token_id . " ended during its rotation - revoking family $family_id", LOG_ERR);
+				self::_revokeTokenFamily($family_id, 'refresh_token_reuse');
+				return [['error' => 'Security violation detected. Token reuse is not allowed.'], 401];
+			}
+		}
 
 		// Generate new token pair
 		// Carry the rotation counter forward so the MAX_REFRESH_COUNT bound is
@@ -929,6 +966,24 @@ class AuthController
 					dol_syslog("[SmartAuth] AuthController::device rename ignored, device " . ((int) $device->id) . " belongs to another user (caller " . ((int) $user->id) . ")", LOG_WARNING);
 					return [['message' => 'device belongs to another user, name unchanged'], 200];
 				}
+				// A device paired for the user by someone else stays a device
+				// of its own in his list: giving it the name of another of his
+				// active devices would merge it into that one (see
+				// _syncLogicalDeviceForRenamedTechnical()). Its own name, given
+				// again after a new pairing, is fine.
+				$pairingRepo = new SmartAuthQrPairing($db);
+				if ($device->id > 0 && $pairingRepo->isDevicePairedBySomeoneElse((int) $device->id, (int) $user->id)) {
+					$ownSql = "SELECT fk_user_device, entity FROM " . MAIN_DB_PREFIX . "smartauth_devices WHERE rowid = " . (int) $device->id;
+					$ownRes = $db->query($ownSql);
+					$ownRow = $ownRes ? $db->fetch_object($ownRes) : null;
+					$userDeviceRepo = new SmartAuthUserDevice($db);
+					$sameName = $userDeviceRepo->findByLabel((int) $user->id, SmartAuthUserDevice::normaliseLabel($new_name), $ownRow !== null ? (int) $ownRow->entity : (int) ($user->entity ?? 1));
+					if ($sameName !== null && (int) $sameName['status'] === SmartAuthUserDevice::STATUS_ACTIVE
+						&& (int) $sameName['rowid'] !== (int) ($ownRow->fk_user_device ?? 0)) {
+						dol_syslog("[SmartAuth] AuthController::device rename refused, device " . ((int) $device->id) . " paired by someone else would join another device of user " . ((int) $user->id), LOG_WARNING);
+						return [['error' => 'device_label_taken'], 409];
+					}
+				}
 				if ($device->id > 0) {
 					$device->label = $new_name;
 					$result = $device->update($user);
@@ -988,6 +1043,27 @@ class AuthController
 			if ($new_uuid !== '' && $chosen->fetch(null, null, $new_uuid) > 0 && (int) $chosen->fk_user_creat !== (int) $user->id) {
 				dol_syslog("[SmartAuth] AuthController::device switch refused, device " . ((int) $chosen->id) . " belongs to another user (caller " . ((int) $user->id) . ")", LOG_WARNING);
 				return [['error' => 'device_not_owned'], 403];
+			}
+			// A device paired for the user by someone else (QR code of his
+			// user card) keeps its own identity. Taking over one of his
+			// existing devices would hide the notice from that device, and
+			// let the new one, held by whoever paired it, acknowledge it.
+			$currentDeviceId = (int) ($decoded->device_id ?? 0);
+			$pairingRepo = new SmartAuthQrPairing($db);
+			if ($pairingRepo->isDevicePairedBySomeoneElse($currentDeviceId, (int) $user->id)) {
+				dol_syslog("[SmartAuth] AuthController::device switch refused, device " . $currentDeviceId . " was paired for user " . ((int) $user->id) . " by someone else", LOG_WARNING);
+				return [['error' => 'device_paired_by_someone_else'], 403];
+			}
+
+			// A family where a lost-response recovery replaced a pair may be
+			// held by whoever presented a copy of a spent token: a switch
+			// would move that session to a new family, out of reach of the
+			// revocation the replaced pair triggers when it shows up
+			// (_answerEndedRefreshToken()). The device is chosen right after
+			// the login, not in such a family.
+			if (self::_familyHadRecovery((int) $decoded->family_id)) {
+				dol_syslog("[SmartAuth] AuthController::device switch refused, a lost-response recovery replaced a pair in family " . ((int) $decoded->family_id), LOG_WARNING);
+				return [['error' => 'device_switch_refused'], 403];
 			}
 
 			//revoke temporary tokens - sorry for them
@@ -1837,6 +1913,12 @@ class AuthController
 	 * Deliberately narrow: revoking on any unknown token id would let anyone
 	 * kill a session by guessing an integer.
 	 *
+	 * Rotations no longer write 'refresh_used': they keep the salt, and a
+	 * token presented again is authenticated first (_endedRefreshTokenRow(),
+	 * _answerEndedRefreshToken()). This covers the tokens rotated before,
+	 * which cannot be authenticated any more: the decision still rests on the
+	 * token id alone, so it is limited to those that have not expired.
+	 *
 	 * @param  int $token_id
 	 * @return bool  true when a reuse was detected AND the family revoked
 	 */
@@ -1848,7 +1930,7 @@ class AuthController
 			return false;
 		}
 
-		$sql = "SELECT status, salt, family_id, tms FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql = "SELECT status, salt, family_id, date_eol FROM " . MAIN_DB_PREFIX . "smartauth_auth";
 		$sql .= " WHERE rowid = " . (int) $token_id;
 		$resql = $db->query($sql);
 		if (!$resql) {
@@ -1863,13 +1945,22 @@ class AuthController
 		if ((int) $row->status !== self::STATUS_LOGOUT || $row->salt !== 'refresh_used') {
 			return false;
 		}
+		if (empty($row->date_eol) || $db->jdate($row->date_eol) < dol_now()) {
+			return false;
+		}
 
 		// Same grace window as the jti path: the row was flipped to
 		// 'refresh_used' by the rotation itself, so a client that fired twice
 		// arrives here a fraction of a second later. Revoking then would log the
 		// rightful user out for retrying a request.
+		// The rotation time is the used_at the rotation wrote for this token
+		// in llx_smartauth_jti_used, a Unix time like dol_now(). It used to
+		// be the tms of the row: a TIMESTAMP the database fills in its own
+		// time zone, read back by jdate() in PHP's. With PHP in Europe/Paris
+		// and the database in UTC, a rotation done a second ago looked an
+		// hour old, the window never applied and a retry revoked the family.
 		$window = getDolGlobalInt('SMARTAUTH_REFRESH_RACE_WINDOW', 10);
-		$rotatedAt = !empty($row->tms) ? (int) $db->jdate($row->tms) : 0;
+		$rotatedAt = self::_refreshRotationTime((int) $token_id);
 		if ($window > 0 && $rotatedAt > 0 && (dol_now() - $rotatedAt) <= $window) {
 			dol_syslog(
 				"[SmartAuth] _revokeFamilyOnRefreshReuse: token_id=$token_id was rotated " . (dol_now() - $rotatedAt)
@@ -1887,6 +1978,147 @@ class AuthController
 
 		dol_syslog("[SmartAuth] REFRESH TOKEN REUSE detected on token_id=$token_id - revoking family $familyId", LOG_ERR);
 		return self::_revokeTokenFamily($familyId, 'refresh_token_reuse');
+	}
+
+	/**
+	 * Revoke every token of a family, for a caller outside this class (a
+	 * session issued but not handed out, see QrPairController::poll()).
+	 *
+	 * @param int $family_id Token family row id
+	 * @param string $reason Revocation reason stored on the tokens
+	 * @return bool
+	 */
+	public static function revokeTokenFamily($family_id, $reason = 'family_revoked')
+	{
+		return self::_revokeTokenFamily($family_id, $reason);
+	}
+
+	/**
+	 * rowid of the existing llx_smartauth_devices row a token issued by
+	 * generateTokenForAuthenticatedUser() for $device_uuid would go to, 0 when
+	 * there is none yet.
+	 *
+	 * @param string $device_uuid X-DeviceId of the device, or its User-Agent when it sent none
+	 * @return int
+	 */
+	public static function findDeviceIdForUuid($device_uuid)
+	{
+		// The hash only squeezes the User-Agent fallback into the 64-char
+		// column (see generateTokenForAuthenticatedUser()).
+		$isRealUuid = InputSanitizer::sanitizeUUID($device_uuid) !== null;
+		$device_id = (int) self::getDeviceIDFromUUID($isRealUuid ? $device_uuid : hash('sha256', $device_uuid));
+		if ($device_id <= 0 && $isRealUuid) {
+			// Backward compatibility: rows written before the unification carry
+			// the hash. Reuse them instead of creating a duplicate.
+			$device_id = (int) self::getDeviceIDFromUUID(hash('sha256', $device_uuid));
+			if ($device_id > 0) {
+				dol_syslog('[SmartAuth] findDeviceIdForUuid: reusing the legacy hashed device row for this UUID', LOG_INFO);
+			}
+		}
+		return max(0, $device_id);
+	}
+
+	/**
+	 * Whether $userId still has a session on the device $deviceId: a refresh
+	 * token neither revoked nor expired. A failed lookup answers true, so
+	 * that a security check relying on it refuses rather than lets through.
+	 *
+	 * @param int $userId   User
+	 * @param int $deviceId rowid of the llx_smartauth_devices row
+	 * @return bool
+	 */
+	public static function hasValidSessionOnDevice($userId, $deviceId)
+	{
+		global $db;
+
+		if ((int) $userId <= 0 || (int) $deviceId <= 0) {
+			return false;
+		}
+		$sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql .= " WHERE fk_user_creat = " . ((int) $userId);
+		$sql .= " AND fk_device_id = " . ((int) $deviceId);
+		$sql .= " AND token_type = '" . $db->escape(SmartTokenConfig::TYPE_REFRESH) . "'";
+		$sql .= " AND status = " . self::STATUS_VALID;
+		$sql .= " AND date_eol > '" . $db->idate(dol_now()) . "'";
+		$resql = $db->query($sql . $db->plimit(1));
+		if (!$resql) {
+			dol_syslog("[SmartAuth] hasValidSessionOnDevice failed: " . $db->lasterror(), LOG_ERR);
+			return true;
+		}
+		return (bool) $db->fetch_object($resql);
+	}
+
+	/**
+	 * When a refresh token was spent by a rotation: the used_at (Unix time) the
+	 * rotation recorded with its jti and its token id.
+	 *
+	 * @param  int $token_id  Refresh token row id
+	 * @return int            Unix time, 0 when the rotation left no record (unknown, fail-closed)
+	 */
+	private static function _refreshRotationTime($token_id)
+	{
+		global $db;
+
+		$sql = "SELECT MAX(used_at) as used_at FROM " . MAIN_DB_PREFIX . "smartauth_jti_used";
+		$sql .= " WHERE token_id = " . (int) $token_id;
+		$resql = $db->query($sql);
+		if (!$resql) {
+			dol_syslog("[SmartAuth] _refreshRotationTime: lookup failed for token_id=$token_id: " . $db->lasterror(), LOG_ERR);
+			return 0;
+		}
+		$row = $db->fetch_object($resql);
+
+		return is_object($row) ? (int) $row->used_at : 0;
+	}
+
+	/**
+	 * Release a jti marked by a rotation that could not be completed (the
+	 * database refused to spend the token), so that the retry of the device
+	 * is not taken for a replay.
+	 *
+	 * @param  string $jti  JWT ID marked by _markJtiAsUsed()
+	 * @return void
+	 */
+	private static function _unmarkJtiAsUsed($jti)
+	{
+		global $db;
+
+		$sql = "DELETE FROM " . MAIN_DB_PREFIX . "smartauth_jti_used";
+		$sql .= " WHERE jti = '" . $db->escape((string) $jti) . "'";
+		if (!$db->query($sql)) {
+			dol_syslog("[SmartAuth] _unmarkJtiAsUsed: jti=" . substr((string) $jti, 0, 8) . "... not released: " . $db->lasterror(), LOG_ERR);
+		}
+	}
+
+	/**
+	 * Whether a lost-response recovery replaced a pair in this family: a
+	 * refresh token revoked with its salt kept and never spent by a rotation
+	 * (see _revokeUnusedPairAfter()).
+	 *
+	 * @param  int  $family_id  Token family
+	 * @return bool
+	 */
+	private static function _familyHadRecovery($family_id)
+	{
+		global $db;
+
+		$sql = "SELECT rowid, salt FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql .= " WHERE family_id = " . (int) $family_id;
+		$sql .= " AND token_type = '" . $db->escape(SmartTokenConfig::TYPE_REFRESH) . "'";
+		$sql .= " AND status = " . self::STATUS_LOGOUT;
+		$resql = $db->query($sql);
+		if (!$resql) {
+			dol_syslog("[SmartAuth] _familyHadRecovery: lookup failed for family $family_id: " . $db->lasterror(), LOG_ERR);
+			// Cannot tell: refuse what depends on it (fail closed).
+			return true;
+		}
+		while ($row = $db->fetch_object($resql)) {
+			if (preg_match('/^[0-9a-f]{32}$/', (string) $row->salt) && self::_refreshRotationTime((int) $row->rowid) <= 0) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -1937,8 +2169,21 @@ class AuthController
 
 	/**
 	 * Revoke single token
-	 * @param int $token_id Token row id
-	 * @param string $reason Revocation reason stored on the token
+	 *
+	 * The reason is written over the salt, which also makes the token
+	 * impossible to authenticate again. Without a reason (null) the row
+	 * leaves STATUS_VALID but keeps its salt, so a later presentation can
+	 * still be verified as the genuine token from the same device: that is
+	 * what tells a retry, a lost response and a stolen copy apart
+	 * (_answerEndedRefreshToken()). The rotation revokes so: it used to write
+	 * 'refresh_used' there, it is recorded in llx_smartauth_jti_used now.
+	 *
+	 * Only a VALID row is revoked, false tells that something else ended
+	 * the token in between; null that the database refused the update.
+	 *
+	 * @param int         $token_id Token row id
+	 * @param string|null $reason   Revocation reason stored on the token, null to keep the salt
+	 * @return bool|null            True when this call revoked the token, false when it was no longer valid, null on a database failure
 	 */
 	private function _revokeToken($token_id, $reason = 'manual')
 	{
@@ -1946,15 +2191,178 @@ class AuthController
 
 		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth";
 		$sql .= " SET status = " . self::STATUS_LOGOUT;
-		$sql .= ", salt = '" . $db->escape($reason) . "'";
+		if ($reason !== null) {
+			$sql .= ", salt = '" . $db->escape($reason) . "'";
+		}
 		$sql .= " WHERE rowid = " . (int) $token_id;
+		$sql .= " AND status = " . self::STATUS_VALID;
 
 		$resql = $db->query($sql);
-		if ($resql) {
-			dol_syslog("[SmartAuth] revokeToken success");
-		} else {
-			dol_syslog("[SmartAuth] revokeToken error", LOG_ERR);
+		if (!$resql) {
+			dol_syslog("[SmartAuth] revokeToken error: " . $db->lasterror(), LOG_ERR);
+			return null;
 		}
+		if ((int) $db->affected_rows($resql) !== 1) {
+			dol_syslog("[SmartAuth] revokeToken: token $token_id was no longer valid", LOG_WARNING);
+			return false;
+		}
+		dol_syslog("[SmartAuth] revokeToken success");
+		return true;
+	}
+
+	/**
+	 * The row of a refresh token that left STATUS_VALID with its salt kept,
+	 * so that it can still be authenticated:
+	 *   - spent by a rotation: spent_at is the time of that rotation,
+	 *     recorded in llx_smartauth_jti_used;
+	 *   - revoked without being spent (the pair a lost-response recovery
+	 *     replaced, or a revocation that only sets the status): spent_at 0.
+	 * Unknown ids and tokens revoked with a reason written over the salt
+	 * (logout, admin, reuse) are null and stay refused as before.
+	 *
+	 * @param  int         $token_id  Refresh token row id
+	 * @return object|null            Row as _decodeJWT() loads it, with spent_at
+	 */
+	private static function _endedRefreshTokenRow($token_id)
+	{
+		global $db;
+
+		$sql = "SELECT rowid as token_id, salt, token_type, fk_authid, entity, date_eol, status, family_id, refresh_count";
+		$sql .= " FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql .= " WHERE rowid = " . (int) $token_id;
+		$sql .= " AND status = " . self::STATUS_LOGOUT;
+		$sql .= " AND token_type = '" . $db->escape(SmartTokenConfig::TYPE_REFRESH) . "'";
+		$resql = $db->query($sql);
+		if (!$resql) {
+			dol_syslog("[SmartAuth] _endedRefreshTokenRow: lookup failed for token_id=$token_id: " . $db->lasterror(), LOG_ERR);
+			return null;
+		}
+		$row = $db->fetch_object($resql);
+		// A salt is 32 hex characters (_generateToken()), a revocation reason never is.
+		if (!is_object($row) || !preg_match('/^[0-9a-f]{32}$/', (string) $row->salt)) {
+			return null;
+		}
+		$row->spent_at = self::_refreshRotationTime((int) $token_id);
+
+		return $row;
+	}
+
+	/**
+	 * Answer a refresh token that already left STATUS_VALID, once
+	 * _decodeJWT() authenticated it (genuine token, same device).
+	 *
+	 *   - Revoked without being spent: the pair a lost-response recovery
+	 *     replaced never reached the device that asked for the recovery, so
+	 *     whoever presents it holds a copy (or the session was ended). The
+	 *     whole family is revoked.
+	 *   - Spent within SMARTAUTH_REFRESH_RACE_WINDOW (10 s): the same device
+	 *     fired twice, or another tab of the app refreshed with the same
+	 *     token. 409, the caller retries. It used to be a 401, which the app
+	 *     reads as the end of the session.
+	 *   - Spent within SMARTAUTH_REFRESH_RECOVERY_WINDOW (seconds, 300 by
+	 *     default, 0 disables) and the pair that rotation issued is complete
+	 *     and was never used: the response was lost on the way (network
+	 *     switch, VPN, a dropped connection). Without this, the device had
+	 *     only the spent token left and its session ended at once, although
+	 *     nobody else had used it. That pair is revoked (salt kept, so that
+	 *     it betrays a copy if it ever shows up) and null tells refresh() to
+	 *     issue a new one. Once per spent token.
+	 *   - Otherwise a reuse: the whole family is revoked.
+	 *
+	 * @param  object  $decoded    Payload of the refresh token, with smartauth_spent_at
+	 * @param  int     $family_id  Its token family
+	 * @return array|null          Response to send, null to issue a new pair
+	 */
+	private function _answerEndedRefreshToken($decoded, $family_id)
+	{
+		$tokenId = (int) $decoded->token_id;
+		$spentAt = (int) $decoded->smartauth_spent_at;
+
+		if ($spentAt > 0) {
+			$elapsed = dol_now() - $spentAt;
+
+			$raceWindow = getDolGlobalInt('SMARTAUTH_REFRESH_RACE_WINDOW', 10);
+			if ($raceWindow > 0 && $elapsed <= $raceWindow) {
+				dol_syslog("[SmartAuth] refresh: token_id=$tokenId was rotated {$elapsed}s ago, concurrent refresh, asked to retry - family kept", LOG_WARNING);
+				return [['error' => 'Refresh already in progress, please retry.'], 409];
+			}
+
+			$recoveryWindow = getDolGlobalInt('SMARTAUTH_REFRESH_RECOVERY_WINDOW', 300);
+			if ($recoveryWindow > 0 && $elapsed <= $recoveryWindow
+				&& self::_revokeUnusedPairAfter($family_id, (int) ($decoded->refresh_count ?? 0))) {
+				dol_syslog("[SmartAuth] refresh: token_id=$tokenId was rotated {$elapsed}s ago and the pair it gave was never used: lost response, new pair issued for family $family_id", LOG_WARNING);
+				return null;
+			}
+		}
+
+		dol_syslog("[SmartAuth] REFRESH TOKEN REUSE detected on token_id=$tokenId (" . ($spentAt > 0 ? "spent" : "revoked, never spent") . ") - revoking family $family_id", LOG_ERR);
+		self::_revokeTokenFamily($family_id, 'refresh_token_reuse');
+		return [['error' => 'Security violation detected. Token reuse is not allowed.'], 401];
+	}
+
+	/**
+	 * Revoke the pair a rotation issued, provided it is exactly that pair
+	 * (one access token, one refresh token, nothing else issued since) and
+	 * neither token was ever used: the access token never presented
+	 * (date_lastused, set by check()), the refresh token still valid. The
+	 * salts are kept: presented later with a genuine signature, a token of
+	 * this pair betrays a copy (_answerEndedRefreshToken()).
+	 *
+	 * @param  int  $family_id      Token family
+	 * @param  int  $refresh_count  Rotation counter of the spent refresh token
+	 * @return bool                 True when the pair was unused and is now revoked; false otherwise, the caller then revokes the whole family (a token the conditional update may have revoked meanwhile goes with it)
+	 */
+	private static function _revokeUnusedPairAfter($family_id, $refresh_count)
+	{
+		global $db;
+
+		if ($family_id <= 0) {
+			return false;
+		}
+		$sql = "SELECT rowid, token_type, status, date_lastused FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql .= " WHERE family_id = " . (int) $family_id;
+		$sql .= " AND refresh_count > " . (int) $refresh_count;
+		$resql = $db->query($sql);
+		if (!$resql) {
+			dol_syslog("[SmartAuth] _revokeUnusedPairAfter: lookup failed for family $family_id: " . $db->lasterror(), LOG_ERR);
+			return false;
+		}
+		$pair = array();
+		while ($row = $db->fetch_object($resql)) {
+			// Spent, revoked or already replaced by a recovery: used, or a
+			// second recovery for the same spent token.
+			if ((int) $row->status !== self::STATUS_VALID) {
+				return false;
+			}
+			if ($row->token_type === SmartTokenConfig::TYPE_ACCESS && !empty($row->date_lastused)) {
+				return false;
+			}
+			$pair[(string) $row->token_type][] = (int) $row->rowid;
+		}
+		// Exactly the pair of that rotation: a missing token (deleted by an
+		// admin, a generation that failed) is not a lost response.
+		if (count($pair) !== 2 || count($pair[SmartTokenConfig::TYPE_ACCESS] ?? array()) !== 1 || count($pair[SmartTokenConfig::TYPE_REFRESH] ?? array()) !== 1) {
+			return false;
+		}
+		$ids = array($pair[SmartTokenConfig::TYPE_ACCESS][0], $pair[SmartTokenConfig::TYPE_REFRESH][0]);
+
+		// The same conditions in the UPDATE: a token used meanwhile is not
+		// revoked, and the count tells it apart.
+		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql .= " SET status = " . self::STATUS_LOGOUT;
+		$sql .= " WHERE rowid IN (" . implode(',', $ids) . ")";
+		$sql .= " AND status = " . self::STATUS_VALID . " AND date_lastused IS NULL";
+		$resupdate = $db->query($sql);
+		if (!$resupdate) {
+			dol_syslog("[SmartAuth] _revokeUnusedPairAfter: revocation failed for family $family_id: " . $db->lasterror(), LOG_ERR);
+			return false;
+		}
+		if ((int) $db->affected_rows($resupdate) !== 2) {
+			dol_syslog("[SmartAuth] _revokeUnusedPairAfter: a token of family $family_id changed meanwhile, not a lost response", LOG_WARNING);
+			return false;
+		}
+
+		return true;
 	}
 
 	/**
@@ -2235,6 +2643,7 @@ class AuthController
 	 *
 	 * @param string $token     The JWT token to decode (format: "rowid|jwt_token")
 	 * @param string $checktype The expected token type to validate ('access' or 'refresh')
+	 * @param bool   $allowEnded Accept a refresh token that left STATUS_VALID with its salt kept (refresh() only)
 	 *
 	 * @return object{
 	 *     login: string,
@@ -2248,14 +2657,18 @@ class AuthController
 	 *     exp: int,
 	 *     jti?: string,
 	 *     socid?: int,
-	 *     sub?: string
+	 *     sub?: string,
+	 *     smartauth_spent_at?: int
 	 * }|null Decoded token payload object with user info, or null on failure (calls json_reply on error)
 	 *
-	 * The last three are optional: _generateToken() does not emit them. jti
+	 * jti, socid and sub are optional: _generateToken() does not emit them. jti
 	 * comes with the anti-replay claims, socid with the thirdparty tokens
 	 * obapi issues, sub from the OAuth2 side. Every reader guards them.
+	 * smartauth_spent_at is not a claim: with $allowEnded (refresh() only), it
+	 * is set on a refresh token that left STATUS_VALID with its salt kept, to
+	 * the time of its rotation (0 when it was revoked without being spent).
 	 */
-	private static function _decodeJWT($token, $checktype)
+	private static function _decodeJWT($token, $checktype, $allowEnded = false)
 	{
 		global $db, $smartAuthAppID, $conf;
 
@@ -2298,7 +2711,18 @@ class AuthController
 			SmartAuthLogger::debug("smartauth : get token data from db " . $sql);
 			$resql = $db->query($sql);
 
-			if (!$resql || $db->num_rows($resql) == 0) {
+			$token_data = ($resql && $db->num_rows($resql) > 0) ? $db->fetch_object($resql) : null;
+
+			// A refresh token that left STATUS_VALID with its salt kept (spent
+			// by its rotation, or replaced by a lost-response recovery) is
+			// authenticated below like a valid one (signature, device,
+			// expiry), for refresh() only: it tells a retry, a lost response
+			// and a copy apart (_answerEndedRefreshToken()).
+			if ($token_data === null && $checktype === SmartTokenConfig::TYPE_REFRESH && $allowEnded) {
+				$token_data = self::_endedRefreshTokenRow((int) $token_id);
+			}
+
+			if ($token_data === null) {
 				dol_syslog("[SmartAuth] token rejected: no VALID row for token_id=$token_id (unknown, cancelled or revoked)", LOG_WARNING);
 				// REFRESH TOKEN REUSE. A pair that rotated left its old row in
 				// STATUS_LOGOUT with salt='refresh_used'. Seeing it come back is
@@ -2308,19 +2732,23 @@ class AuthController
 				// so -- this very query rejected the token first -- which left
 				// the family untouched and the thief free to keep using the
 				// pair they may have obtained in parallel.
+				// Rotations no longer write that marker (_revokeToken() with no
+				// reason): this covers the tokens rotated before.
 				if ($checktype === SmartTokenConfig::TYPE_REFRESH) {
 					self::_revokeFamilyOnRefreshReuse((int) $token_id);
 				}
 				json_reply('Invalid or revoked token', 401);
 			}
 
-			$token_data = $db->fetch_object($resql);
-
-			// Cache token data
-			$conf->cache['smartmakers'][$cache_key] = $token_data;
+			// Cache token data. Not an ended refresh token: only refresh()
+			// accepts one, another caller of the same request must not find
+			// it in the cache.
+			if (!isset($token_data->spent_at)) {
+				$conf->cache['smartmakers'][$cache_key] = $token_data;
+			}
+		} else {
+			$token_data = $conf->cache['smartmakers'][$cache_key];
 		}
-
-		$token_data = $conf->cache['smartmakers'][$cache_key];
 
 		// Verify token type
 		if ($token_data->token_type !== $checktype) {
@@ -2328,8 +2756,8 @@ class AuthController
 			json_reply(['error' => 'Invalid token type.'], 401);
 		}
 
-		// Verify token status
-		if ($token_data->status != self::STATUS_VALID) {
+		// Verify token status (an ended refresh token is answered by refresh())
+		if ($token_data->status != self::STATUS_VALID && !isset($token_data->spent_at)) {
 			dol_syslog("[SmartAuth] token rejected: status != VALID for token_id=$token_id (status=" . $token_data->status . ")", LOG_WARNING);
 			json_reply(['error' => 'Token revoked'], 401);
 		}
@@ -2420,6 +2848,12 @@ class AuthController
 			}
 
 			$decoded->token_id = $token_id;
+			// Never taken from the payload: only set here, for refresh(), on
+			// an ended refresh token (see _answerEndedRefreshToken()).
+			unset($decoded->smartauth_spent_at);
+			if (isset($token_data->spent_at)) {
+				$decoded->smartauth_spent_at = (int) $token_data->spent_at;
+			}
 		}
 		return $decoded;
 	}
@@ -2476,15 +2910,7 @@ class AuthController
 		$device_uuid_for_db = $isRealUuid ? $device_uuid : hash('sha256', $device_uuid);
 
 		// Create/get device directly (bypass _createDeviceIdIfNeeded which requires HTTP_X_DEVICEID)
-		$device_id = self::getDeviceIDFromUUID($device_uuid_for_db);
-		if ($device_id <= 0 && $isRealUuid) {
-			// Backward compatibility: rows written before the unification carry
-			// the hash. Reuse them instead of creating a duplicate.
-			$device_id = self::getDeviceIDFromUUID(hash('sha256', $device_uuid));
-			if ($device_id > 0) {
-				dol_syslog('[SmartAuth] generateTokenForAuthenticatedUser: reusing the legacy hashed device row for this UUID', LOG_INFO);
-			}
-		}
+		$device_id = self::findDeviceIdForUuid($device_uuid);
 		if ($device_id <= 0) {
 			$sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_devices";
 			$sql .= " (uuid, fk_user_creat, label, date_creation, status, entity)";
@@ -2533,6 +2959,8 @@ class AuthController
 			'refresh_token' => $tokens['refresh_token'],
 			'expires_in' => SmartTokenConfig::ACCESS_TOKEN_LIFETIME,
 			'device_uuid' => $device_uuid_for_db,
+			'device_id' => (int) $device_id,
+			'family_id' => (int) $family_id,
 			'devices_choice' => $this->_getAllDevicesForUser($user->id),
 			'needs_device_pick' => $logicalDeviceContext['needs_device_pick'],
 			'existing_user_devices' => $logicalDeviceContext['existing_user_devices'],
