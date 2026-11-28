@@ -179,3 +179,79 @@ analyser rule silenced, no module code touched.
 Next step: watch the run this push starts; each analyse leg
 generates its baseline on its first run and only findings new
 after that fail the job.
+
+## 2026-11-28 - Phan static analysis job
+
+Actor: Vibe agent (Mario's environment), GitHub connector.
+
+Goal: add Phan next to phpstan in the analyse workflow (user
+request).
+
+State observed before this session: both phpstan legs are green
+and their baselines are committed (0f321dfa for the Dolibarr 18
+leg, c175e4ea for the Dolibarr 24.0.4 leg, both by
+github-actions[bot]).
+
+Actions:
+
+- New .phan/config.php: module directories (admin, api, build,
+  class, core, dolMapping, lib, public) and the ten root entry
+  pages analysed, the official Dolibarr 24.0.4 sources parsed for
+  context (dolibarr-24/htdocs/core, user/class, societe/class,
+  projet/class, comm/action/class, fichinter/class, ecm/class,
+  supplier_proposal/class, each verified to exist at the 24.0.4
+  tag and to hold a class the module references), plus
+  vendor/firebase/php-jwt for the JWT context. Legacy findings
+  live in .phan/baseline.txt, generated and committed by the
+  workflow on its first run; only findings new after that fail
+  the job.
+- New .ci/dolibarr-runtime.php: constants and page functions the
+  entry scripts define at runtime (DOL_DOCUMENT_ROOT, DOL_DATA_ROOT,
+  DOL_URL_ROOT, DOL_MAIN_URL_ROOT, MAIN_DB_PREFIX, NOLOGIN,
+  llxHeader, llxFooter, newToken). Signatures copied from the
+  actual 24.0.4 tag: htdocs/main.inc.php (llxHeader 13 params,
+  llxFooter 3 params) and htdocs/core/lib/functions.lib.php
+  (newToken). Same model as dolibarr-extraitcompte; the guards keep
+  the file harmless against the real definitions.
+- analyse.yml, new job phan (needs: phpstan-24, so the three
+  baseline commits of a first run land in order instead of racing
+  on the branch): phan.phar from the latest Phan release (6.0.11
+  today), php-ast extension, composer install --no-dev for the
+  runtime dependency context, the same Dolibarr 24.0.4 cache key
+  as the phpstan-24 leg (analyse-dolibarr-24.0.4-v1), baseline
+  bootstrap then load, failure annotations, raw log artifact
+  (phan-log), baseline commit gated on push events.
+- PLAN.md: Phan recorded in Later with a Started note. TODO.md:
+  verify-first-phan-run item added.
+- Byte-verified every pushed file against the authored copy.
+
+Decisions:
+
+- target_php_version 7.4: the module floor (composer.json php
+  >=7.4, platform 7.4.33), consistent with the phpstan phpVersion
+  70400 of .phpstan.dist.neon. The runner stays PHP 8.2 like the
+  other jobs.
+- Context directories chosen from the symbols the module actually
+  references (grep over the analysed tree): Form, FormAdmin,
+  FormFile, ExtraFields, CommonObject, Conf, HookManager,
+  Translate, DoliDB, User, Societe, Project, Task, ActionComm,
+  Fichinter, EcmFiles, SupplierProposal. MenuManager checked and
+  NOT referenced: the menumanager entry of the extraitcompte
+  globals map is dropped here.
+- composer install --no-dev in the phan job: firebase/php-jwt is
+  the runtime dependency the module calls (JWT), phpstan sees it
+  through the composer autoloader, Phan needs the sources parsed
+  for the same context quality.
+- Phan is inline in the workflow, not in run-suite.sh: same as
+  dolibarr-extraitcompte, phan.phar carries its own version.
+- Job name: analyse/phan.
+
+Security pass of the session: no secret added (the job downloads
+the public phan.phar release and reuses the public codeload
+tarball), no analyser rule silenced (the baseline is the snapshot
+of the legacy findings, new findings still fail), no module code
+touched.
+
+Next step: watch the first phan run (TODO.md); it generates and
+commits .phan/baseline.txt, then only findings new after that
+fail the job.

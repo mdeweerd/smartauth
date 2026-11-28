@@ -65,6 +65,12 @@ what failed, and the issue numbers of the findings.
   Dolibarr 24.0.4 sources, job phpstan-24 (2026-11-28). The PHPUnit
   suites stay on the harness Dolibarr 18, the only harness version
   published on Packagist, and the PHP matrix remains open.
+- A Phan static analysis pass next to phpstan.
+
+  Started: job phan of the analyse workflow runs Phan (phan.phar
+  latest, php-ast) over the module code with the official Dolibarr
+  24.0.4 sources and the runtime composer dependencies as context,
+  and commits its own baseline on the first run (2026-11-28).
 - A coverage job (pcov) on the default branch.
 - A port of the GitLab-only jobs (DoliNews announcement, zip build),
   if the GitHub side ever releases.
