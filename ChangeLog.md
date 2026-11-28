@@ -1,5 +1,9 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.74 -- 20261128
+
+Keep a device signed in when it retries a refresh (thanks to contrib from Robot Solauv)
+
 ## 2.0.72 -- 20261120
 
 Open the application of a module from the QR code of the SmartAuth tab, shown with its address
