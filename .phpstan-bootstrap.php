@@ -27,3 +27,15 @@ define('DOL_URL_ROOT', '3');
 define('DOL_MAIN_URL_ROOT', '3');
 define("NOLOGIN", '1');
 define("MAIN_DB_PREFIX", '1');
+
+// DOL_VERSION fallback: the Dolibarr 24 checkout defines the
+// constant unconditionally in htdocs/version.inc.php and that
+// define wins over this bootstrap value (the precedence that let
+// the unguarded harness define beat the old '1' placeholder). The
+// harness 18 tree defines it only in htdocs/filefunc.inc.php,
+// which the scan excludes (.phpstan.github.neon), so without this
+// fallback the 18 leg reports the constant as not found. Value of
+// the harness tree (18.0.9); the module only reads it.
+if (!defined('DOL_VERSION')) {
+    define('DOL_VERSION', '18.0.9');
+}

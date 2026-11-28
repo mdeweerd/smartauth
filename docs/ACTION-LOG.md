@@ -334,3 +334,74 @@ definitions, not checks), no module code touched.
 Next step: watch the two phpstan legs of this push (TODO.md): each
 regenerates and commits its baseline; the regenerated baselines
 must hold no "Path in require/include" finding anymore.
+
+## 2026-11-28 - phpstan: DOL_VERSION fallback for the 18-leg exclusion
+
+Actor: Vibe agent (Mario's environment), GitHub connector.
+
+Goal: close the follow-up of the DOL_DOCUMENT_ROOT fix (user: also
+a phpstan configuration issue, or a real issue in the module
+inclusion method).
+
+State observed before this session:
+
+- Both phpstan legs regenerated and committed their baselines
+  after the DOL_DOCUMENT_ROOT push: 7ba36f60 (18 leg) and 8a59bdc8
+  (24.0.4 leg). Zero "Path in require/include" finding remains in
+  either baseline: the path findings were configuration noise. The
+  module inclusion method is sound (require_once over the resolved
+  DOL_DOCUMENT_ROOT, plus dev-tree fallbacks behind file_exists
+  guards that phpstan does not fold).
+- The regenerated 18-leg baseline held 43 entries, of which 3 were
+  "Constant DOL_VERSION not found" (admin/about.php,
+  admin/setup.php, core/modules/modSmartauth.class.php): the scan
+  exclusion of htdocs/filefunc.inc.php had removed the only
+  DOL_VERSION define of the 18 tree (line 37, guarded, '18.0.9').
+- The 24.0.4 leg is unaffected: htdocs/version.inc.php defines the
+  constant unconditionally (line 44, computed from
+  DOL_MAJOR_VERSION . '.' . DOL_MINOR_VERSION), and an
+  unconditional computable define of a scanned file beats the
+  bootstrap value (the precedence that let the unguarded harness
+  define of DOL_DOCUMENT_ROOT beat the old '1' placeholder). The
+  regenerated 24-leg baseline holds no constant.notFound entry.
+
+Module usage check (six DOL_VERSION references): string
+concatenations, one explode('.', DOL_VERSION), and version_compare
+calls behind defined('DOL_VERSION') guards. The 24 leg already
+analyses with the constant known and reports no finding on these
+lines, so a known value introduces no new finding class on the 18
+leg either; phpstan does not fold version_compare (proven by the
+24 leg on modSmartauth.class.php line 436, absent from its
+baseline).
+
+Actions:
+
+- .phpstan-bootstrap.php (third edit of an upstream file, after
+  .phpstan.dist.neon and the previous bootstrap edit; it will
+  surface on the next upstream sync): guarded DOL_VERSION fallback
+  with the harness value '18.0.9'. The 24 leg keeps its own value
+  through the scanned version.inc.php define; the 18 leg regains
+  the constant; setups without a checkout get a defined value
+  where phpstan saw none.
+- .phpstan/github-baseline.neon: reset to the placeholder state
+  (phpstan 2 shape, ignoreErrors). The workflow regenerates and
+  re-commits it on the next run; the expected result is the current
+  43 entries minus the 3 DOL_VERSION entries. The 24-leg baseline
+  is not reset: nothing changes for that leg.
+- TODO.md: the baseline verification item now targets this push.
+- Byte-verified every pushed file.
+
+Decisions:
+
+- Fallback in the bootstrap rather than an ignoreErrors regex in
+  .phpstan.github.neon: the bootstrap exists exactly to provide the
+  runtime constants of the analysis (NOLOGIN, MAIN_DB_PREFIX,
+  DOL_DOCUMENT_ROOT); a baseline regex would hide a real
+  undefined-constant finding instead. The guard keeps the same
+  fallback idiom as the Dolibarr trees themselves.
+
+Security pass of the session: no secret added, no analyser rule
+silenced, no module code touched.
+
+Next step: watch the 18 leg re-commit its baseline (TODO.md); the
+24.0.4 leg and its baseline stay as committed (8a59bdc8).
