@@ -19,7 +19,7 @@ namespace SmartAuth\Tests\Http;
  *     the card launched himself, nor the one a colleague runs, nor, on his own
  *     card, the one an admin runs for him; generating cancels only one's own.
  */
-class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
+class QrPairForOtherUserHttpTest extends SmartAuthSessionTestCase
 {
     /** Admin holding smartauth->pairforothers */
     private const PAIRING_ADMIN = 'qrpair_admin';
@@ -48,25 +48,18 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
     private static int $managerId = 0;
     private static int $strangerId = 0;
 
-    protected static function portOffset(): int
-    {
-        return 5;
-    }
-
     public static function setUpBeforeClass(): void
     {
         parent::setUpBeforeClass();
-        self::seedOrRestore(static function (): void {
-            self::$pairingAdminId = self::createAndLoginUser(self::PAIRING_ADMIN, true, ['pairforothers']);
-            self::grantUserRight(self::$pairingAdminId, 'password');
-            self::createAndLoginUser(self::PLAIN_ADMIN, true);
-            $noPasswordUserId = self::createAndLoginUser(self::NO_PASSWORD_USER, false, ['read', 'pairforothers']);
-            self::grantUserRight($noPasswordUserId, 'lire');
-            self::$managerId = self::createAndLoginUser(self::MANAGER, false, ['read', 'pairforothers']);
-            self::grantUserRight(self::$managerId, 'lire');
-            self::grantUserRight(self::$managerId, 'password');
-            self::createAndLoginUser(self::COLLEAGUE_ADMIN, true, ['pairforothers']);
-            $pdo = self::pdo();
+        self::setUpSharedState(static function (): void {
+            $readUsers = self::rightIdOf('user', 'user', 'lire');
+            $changePasswords = self::rightIdOf('user', 'user', 'password');
+            self::$pairingAdminId = self::createSessionUser(self::PAIRING_ADMIN, [...self::smartauthRights(['pairforothers']), $changePasswords], true);
+            self::createSessionUser(self::PLAIN_ADMIN, [], true);
+            self::createSessionUser(self::NO_PASSWORD_USER, [...self::smartauthRights(['read', 'pairforothers']), $readUsers]);
+            self::$managerId = self::createSessionUser(self::MANAGER, [...self::smartauthRights(['read', 'pairforothers']), $readUsers, $changePasswords]);
+            self::createSessionUser(self::COLLEAGUE_ADMIN, self::smartauthRights(['pairforothers']), true);
+            $pdo = self::databaseHandle();
             $pdo->exec("INSERT INTO llx_user (entity, login, lastname, firstname, statut, datec, admin, fk_user)"
                 . " VALUES (1, 'qrpair_technician', 'Tech', 'Paul', 1, '2026-01-01 00:00:00', 0, " . self::$managerId . ")");
             self::$technicianId = (int) $pdo->lastInsertId();
@@ -80,21 +73,6 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
         });
     }
 
-    /**
-     * Give $userId a permission of the Users module (user->user->$subperms).
-     */
-    private static function grantUserRight(int $userId, string $subperms): void
-    {
-        $pdo = self::pdo();
-        $stmt = $pdo->prepare("SELECT id FROM llx_rights_def WHERE module = 'user' AND perms = 'user' AND subperms = ? AND entity = 1");
-        $stmt->execute([$subperms]);
-        $rightId = (int) $stmt->fetchColumn();
-        if ($rightId <= 0) {
-            throw new \RuntimeException('Unknown user permission: ' . $subperms);
-        }
-        $pdo->exec("INSERT INTO llx_user_rights (entity, fk_user, fk_id) VALUES (1, " . $userId . ", " . $rightId . ")");
-    }
-
     private static function cardPath(?int $userId = null): string
     {
         return '/custom/smartauth/user_tab.php?id=' . ($userId ?? self::$technicianId);
@@ -104,7 +82,7 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
      * Click "Générer un QR code" on the card of $userId (the technician by
      * default) as $login.
      *
-     * @return array{status:int, body:string}
+     * @return array{statusCode:int,headers:array<string,string>,headers_all:array<string,string[]>,body:string,json:mixed}
      */
     private static function generateAs(string $login, ?int $userId = null): array
     {
@@ -112,7 +90,7 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
         return self::requestAs($login, 'POST', self::cardPath($userId), [
             'action' => 'qrpairgenerate',
             'id' => (string) $userId,
-            'token' => self::csrfTokenOf($login, self::cardPath($userId)),
+            'token' => self::csrfToken($login, self::cardPath($userId)),
         ]);
     }
 
@@ -133,7 +111,7 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
      */
     private static function pairingsOf(int $userId): array
     {
-        $stmt = self::pdo()->prepare("SELECT rowid, pairing_id, status, fk_user_initiator, initiator_label FROM llx_smartauth_qr_pairings WHERE fk_user = ? ORDER BY rowid");
+        $stmt = self::databaseHandle()->prepare("SELECT rowid, pairing_id, status, fk_user_initiator, initiator_label FROM llx_smartauth_qr_pairings WHERE fk_user = ? ORDER BY rowid");
         $stmt->execute([$userId]);
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
     }
@@ -145,7 +123,7 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
     private function assertCannotPairFor(string $login, int $userId, string $why): void
     {
         $card = self::requestAs($login, 'GET', self::cardPath($userId));
-        $this->assertSame(200, $card['status'], 'the card itself is visible: ' . $why);
+        $this->assertSame(200, $card['statusCode'], 'the card itself is visible: ' . $why);
         $this->assertStringNotContainsString('id="smartauth-qrpair-card"', $card['body'], 'no QR block: ' . $why);
 
         $before = count(self::pairingsOf($userId));
@@ -156,21 +134,21 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
     public function testWithoutThePermissionAnAdminCannotPairForAnotherUser(): void
     {
         $card = self::requestAs(self::PLAIN_ADMIN, 'GET', self::cardPath());
-        $this->assertSame(200, $card['status']);
+        $this->assertSame(200, $card['statusCode']);
         $this->assertStringNotContainsString('id="smartauth-qrpair-card"', $card['body'], 'no QR block on someone else\'s card');
 
         self::generateAs(self::PLAIN_ADMIN);
         $this->assertSame([], self::pairingsOfTechnician(), 'no pairing generated');
 
         $status = self::requestAs(self::PLAIN_ADMIN, 'GET', self::cardPath() . '&action=qrpairstatus&pairing_id=' . str_repeat('a', 32));
-        $this->assertSame(403, $status['status']);
+        $this->assertSame(403, $status['statusCode']);
         $this->assertStringContainsString('forbidden_not_self', $status['body']);
     }
 
     public function testWithThePermissionTheQrIsGeneratedAndConfirmedForTheUserOfTheCard(): void
     {
         $generated = self::generateAs(self::PAIRING_ADMIN);
-        $this->assertSame(303, $generated['status']);
+        $this->assertSame(303, $generated['statusCode']);
 
         $pairings = self::pairingsOfTechnician();
         $this->assertCount(1, $pairings);
@@ -184,15 +162,15 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
         $this->assertStringContainsString('data-pairing-id="' . $pairings[0]['pairing_id'] . '"', $card['body'], 'the real QR of this pairing is shown');
 
         // The mobile scanned the QR (claim), the admin confirms.
-        self::pdo()->exec("UPDATE llx_smartauth_qr_pairings SET status = 'claimed', claim_token_hash = 'x', expires_at = '2099-01-01 00:00:00'"
+        self::databaseHandle()->exec("UPDATE llx_smartauth_qr_pairings SET status = 'claimed', claim_token_hash = 'x', expires_at = '2099-01-01 00:00:00'"
             . " WHERE rowid = " . (int) $pairings[0]['rowid']);
         $confirmed = self::requestAs(self::PAIRING_ADMIN, 'POST', self::cardPath(), [
             'action' => 'qrpairconfirm',
             'id' => (string) self::$technicianId,
             'pairing_id' => $pairings[0]['pairing_id'],
-            'token' => self::csrfTokenOf(self::PAIRING_ADMIN, self::cardPath()),
+            'token' => self::csrfToken(self::PAIRING_ADMIN, self::cardPath()),
         ]);
-        $this->assertSame(200, $confirmed['status']);
+        $this->assertSame(200, $confirmed['statusCode']);
         $this->assertSame('confirmed', json_decode($confirmed['body'], true)['status'] ?? null, $confirmed['body']);
         $this->assertSame('confirmed', self::pairingsOfTechnician()[0]['status']);
     }
@@ -204,9 +182,9 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
             'action' => 'qrpairconfirm',
             'id' => (string) self::$technicianId,
             'pairing_id' => $pairingId,
-            'token' => self::csrfTokenOf(self::PLAIN_ADMIN, self::cardPath()),
+            'token' => self::csrfToken(self::PLAIN_ADMIN, self::cardPath()),
         ]);
-        $this->assertSame(403, $confirmed['status']);
+        $this->assertSame(403, $confirmed['statusCode']);
         $this->assertSame('claimed', self::statusOf($pairingId));
     }
 
@@ -219,14 +197,14 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
     private static function insertClaimedPairing(int $userId, ?int $initiatorId): string
     {
         $pairingId = bin2hex(random_bytes(16));
-        self::pdo()->exec("INSERT INTO llx_smartauth_qr_pairings (pairing_id, claim_token_hash, fk_user, status, expires_at, datec, entity, fk_user_initiator)"
+        self::databaseHandle()->exec("INSERT INTO llx_smartauth_qr_pairings (pairing_id, claim_token_hash, fk_user, status, expires_at, datec, entity, fk_user_initiator)"
             . " VALUES ('" . $pairingId . "', 'x', " . $userId . ", 'claimed', '2099-01-01 00:00:00', '2026-01-01 00:00:00', 1, " . ($initiatorId !== null ? $initiatorId : 'NULL') . ")");
         return $pairingId;
     }
 
     private static function statusOf(string $pairingId): string
     {
-        return (string) self::pdo()->query("SELECT status FROM llx_smartauth_qr_pairings WHERE pairing_id = '" . $pairingId . "'")->fetchColumn();
+        return (string) self::databaseHandle()->query("SELECT status FROM llx_smartauth_qr_pairings WHERE pairing_id = '" . $pairingId . "'")->fetchColumn();
     }
 
     /**
@@ -238,14 +216,14 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
         $card = self::requestAs($login, 'GET', self::cardPath($userId));
         $this->assertStringNotContainsString('data-pairing-id="' . $pairingId . '"', $card['body'], 'not shown: ' . $why);
         $status = self::requestAs($login, 'GET', self::cardPath($userId) . '&action=qrpairstatus&pairing_id=' . $pairingId);
-        $this->assertSame(403, $status['status'], 'not followed: ' . $why);
+        $this->assertSame(403, $status['statusCode'], 'not followed: ' . $why);
         $confirmed = self::requestAs($login, 'POST', self::cardPath($userId), [
             'action' => 'qrpairconfirm',
             'id' => (string) $userId,
             'pairing_id' => $pairingId,
-            'token' => self::csrfTokenOf($login, self::cardPath($userId)),
+            'token' => self::csrfToken($login, self::cardPath($userId)),
         ]);
-        $this->assertSame(403, $confirmed['status'], 'not confirmed: ' . $why);
+        $this->assertSame(403, $confirmed['statusCode'], 'not confirmed: ' . $why);
         $this->assertSame('claimed', self::statusOf($pairingId), $why);
     }
 
@@ -282,11 +260,11 @@ class QrPairForOtherUserHttpTest extends DolibarrPageTestCase
 
     public function testNoPairingForAnotherUserWhileTheFeatureIsOff(): void
     {
-        self::pdo()->exec("UPDATE llx_const SET value = '0' WHERE name = 'SMARTAUTH_QRPAIR_FOR_OTHERS'");
+        self::databaseHandle()->exec("UPDATE llx_const SET value = '0' WHERE name = 'SMARTAUTH_QRPAIR_FOR_OTHERS'");
         try {
             $this->assertCannotPairFor(self::PAIRING_ADMIN, self::$technicianId, 'SMARTAUTH_QRPAIR_FOR_OTHERS off');
         } finally {
-            self::pdo()->exec("UPDATE llx_const SET value = '1' WHERE name = 'SMARTAUTH_QRPAIR_FOR_OTHERS'");
+            self::databaseHandle()->exec("UPDATE llx_const SET value = '1' WHERE name = 'SMARTAUTH_QRPAIR_FOR_OTHERS'");
         }
     }
 
