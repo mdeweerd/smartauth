@@ -1843,8 +1843,8 @@ document.addEventListener('keydown', function(e) {
 		msgEl.textContent = text;
 		infoEl.style.display = 'none';
 		actionsEl.style.display = 'none';
-		// On expired/cancelled the QR is no longer usable; blur it and
-		// reveal the "regenerate" button on top so the user can request
+		// On expired/cancelled/consumed the QR is no longer usable; blur it
+		// and reveal the "regenerate" button on top so the user can request
 		// a fresh pairing without leaving the tab. Form submit (the
 		// button click handler set up above) handles the actual reload.
 		if (showRefresh && qrEl && overlayEl) {
@@ -1896,9 +1896,13 @@ document.addEventListener('keydown', function(e) {
 						pollHandle = setTimeout(poll, 2000);
 						break;
 					case 'consumed':
-						// Pairing successfully used by the mobile; no need
-						// to regenerate, the QR has done its job.
-						setTerminal(i18n.confirmed, false);
+						// Pairing successfully used by the mobile. The QR
+						// used to stay sharp on screen with no way to get
+						// a new one but reloading the page: scanned again,
+						// for a second device or after a logout, it only
+						// got "already used" in the app. Blur it and offer
+						// a new one, as on expired or cancelled.
+						setTerminal(i18n.confirmed, true);
 						break;
 					case 'cancelled':
 						setTerminal(i18n.cancelled, true);
