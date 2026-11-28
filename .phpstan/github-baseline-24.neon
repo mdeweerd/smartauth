@@ -1,4 +1,355 @@
-# BASELINE PLACEHOLDER: regenerated and committed by the analyse
-# workflow on its next run (PLAN.md, phase 1). Do not edit by hand.
 parameters:
-	ignoreErrors: []
+	ignoreErrors:
+		-
+			message: '#^Call to function method_exists\(\) with SmartAuthOAuthClient and ''isEnabled'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/Account/AccountController.php
+
+		-
+			message: '#^Property Societe\:\:\$errors \(array\<string\>\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: ../api/Account/RegistrationService.php
+
+		-
+			message: '#^Function json_decode invoked with 4 parameters, 1\-2 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../api/AnnotationsHelper.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: ../api/AnnotationsHelper.php
+
+		-
+			message: '#^Call to function is_object\(\) with User will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/AuthController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with User and ''isNotIntoValidityDa…'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/AuthController.php
+
+		-
+			message: '#^Loose comparison using \!\= between non\-falsy\-string and '''' will always evaluate to true\.$#'
+			identifier: notEqual.alwaysTrue
+			count: 1
+			path: ../api/AuthController.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 4
+			path: ../api/DocumentLineInvoker.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../api/InputSanitizer.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: ../api/OAuth2/DiscoveryController.php
+
+		-
+			message: '#^Call to function is_array\(\) with \*NEVER\* will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/OAuth2/HookHelper.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/OAuth2/HookHelper.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\{\} will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/OAuth2/HookHelper.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: ../api/OAuth2/RevocationController.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: ../api/OAuth2/RevokedJtiController.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: ../api/OAuth2/ScopeManager.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: ../api/OAuth2/TokenController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with User and ''isNotIntoValidityDa…'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/OAuth2/TokenSubject.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: ../api/OAuth2/UserinfoController.php
+
+		-
+			message: '#^Call to function is_string\(\) with non\-falsy\-string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: ../api/ObjectDocumentController.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../api/ObjectDocumentController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\{\} will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/ObjectRegistry.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../api/PwaController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with User and ''isNotIntoValidityDa…'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: ../api/RouteController.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../api/RouteController.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../api/SmartTempFile.php
+
+		-
+			message: '#^Call to function is_string\(\) with non\-falsy\-string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../api/SmartUpload.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../api/SmartUpload.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../api/tools.php
+
+		-
+			message: '#^Parameter \#2 \$array of method Form\:\:multiSelectArrayWithCheckbox\(\) expects array\<string, array\{label\: string, checked\?\: string, enabled\?\: string, type\?\: string, langfile\?\: string, position\?\: int, help\?\: string\}\>, array\<non\-falsy\-string, array\{label\: string, checked\: 0\|1, enabled\: bool, position\: int, help\: string\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../auth_list.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuth\:\:\$ismultientitymanaged is not covariant with PHPDoc type int\<0, 1\>\|string\|null of overridden property CommonObject\:\:\$ismultientitymanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauth.class.php
+
+		-
+			message: '#^Property SmartAuth\:\:\$fields \(array\<string, array\{type\: string, label\: string, enabled\: int\<0, 2\>\|string, position\: int, visible\: int\<\-6, 6\>\|string, langfile\?\: string, notnull\?\: int\<\-1, 1\>, noteditable\?\: int\<0, 1\>, \.\.\.\}\>\) does not accept default value of type array\{rowid\: array\{type\: ''integer'', label\: ''TechnicalID'', enabled\: ''1'', position\: 10, notnull\: 1, visible\: \-1, showoncombobox\: 1\}, appuid\: array\{type\: ''integer'', label\: ''smartAuthAppuid'', enabled\: ''1'', position\: 15, notnull\: 0, visible\: 1\}, salt\: array\{type\: ''varchar\(32\)'', label\: ''smartAuthSalt'', enabled\: ''1'', position\: 20, notnull\: 0, visible\: 0\}, date_creation\: array\{type\: ''datetime'', label\: ''Datecreation'', enabled\: ''1'', position\: 25, notnull\: 1, visible\: 1\}, date_lastused\: array\{type\: ''datetime'', label\: ''Datelastused'', enabled\: ''1'', position\: 30, notnull\: 0, visible\: 1\}, ip\: array\{type\: ''varchar\(50\)'', label\: ''smartAuthLastIP'', enabled\: ''1'', position\: 35, notnull\: 0, visible\: 1, default\: '''', searchall\: 1\}, refresh_count\: array\{type\: ''integer'', label\: ''smartAuthRefreshCou…'', enabled\: ''1'', position\: 36, notnull\: 0, visible\: 0\}, date_eol\: array\{type\: ''datetime'', label\: ''Dateeol'', enabled\: ''1'', position\: 38, notnull\: 0, visible\: 1\}, \.\.\.\}\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: ../class/smartauth.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthDevices\:\:\$ismultientitymanaged is not covariant with PHPDoc type int\<0, 1\>\|string\|null of overridden property CommonObject\:\:\$ismultientitymanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthdevices.class.php
+
+		-
+			message: '#^Property SmartAuthDevices\:\:\$fields \(array\<string, array\{type\: string, label\: string, enabled\: int\<0, 2\>\|string, position\: int, visible\: int\<\-6, 6\>\|string, langfile\?\: string, notnull\?\: int\<\-1, 1\>, noteditable\?\: int\<0, 1\>, \.\.\.\}\>\) does not accept default value of type array\{rowid\: array\{type\: ''integer'', label\: ''TechnicalID'', enabled\: ''1'', position\: 1, notnull\: 1, visible\: 0, noteditable\: ''1'', index\: 1, \.\.\.\}, ref\: array\{type\: ''varchar\(128\)'', label\: ''Ref'', enabled\: ''1'', position\: 20, notnull\: 1, visible\: 4, noteditable\: ''1'', default\: ''\(PROV\)'', \.\.\.\}, label\: array\{type\: ''varchar\(255\)'', label\: ''Label'', enabled\: ''1'', position\: 30, notnull\: 0, visible\: 1, alwayseditable\: ''1'', searchall\: 1, \.\.\.\}, description\: array\{type\: ''text'', label\: ''Description'', enabled\: ''1'', position\: 60, notnull\: 0, visible\: 3, validate\: ''1''\}, uuid\: array\{type\: ''varchar\(40\)'', label\: ''UUID'', enabled\: ''1'', position\: 65, notnull\: 0, visible\: 1, validate\: ''1'', noteditable\: ''1''\}, date_creation\: array\{type\: ''datetime'', label\: ''DateCreation'', enabled\: ''1'', position\: 500, notnull\: 1, visible\: \-2\}, tms\: array\{type\: ''timestamp'', label\: ''DateModification'', enabled\: ''1'', position\: 501, notnull\: 0, visible\: \-2\}, fk_user_creat\: array\{type\: ''integer\:User\:user…'', label\: ''UserAuthor'', picto\: ''user'', enabled\: ''1'', position\: 510, notnull\: 1, visible\: \-2, foreignkey\: ''user\.rowid'', \.\.\.\}, \.\.\.\}\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: ../class/smartauthdevices.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthOAuthClient\:\:\$isextrafieldmanaged is not covariant with PHPDoc type int\<0, 1\> of overridden property CommonObject\:\:\$isextrafieldmanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthoauthclient.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthOAuthClient\:\:\$ismultientitymanaged is not covariant with PHPDoc type int\<0, 1\>\|string\|null of overridden property CommonObject\:\:\$ismultientitymanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthoauthclient.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthOAuthCode\:\:\$isextrafieldmanaged is not covariant with PHPDoc type int\<0, 1\> of overridden property CommonObject\:\:\$isextrafieldmanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthoauthcode.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthOAuthCode\:\:\$ismultientitymanaged is not covariant with PHPDoc type int\<0, 1\>\|string\|null of overridden property CommonObject\:\:\$ismultientitymanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthoauthcode.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthOAuthConsent\:\:\$isextrafieldmanaged is not covariant with PHPDoc type int\<0, 1\> of overridden property CommonObject\:\:\$isextrafieldmanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthoauthconsent.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthOAuthConsent\:\:\$ismultientitymanaged is not covariant with PHPDoc type int\<0, 1\>\|string\|null of overridden property CommonObject\:\:\$ismultientitymanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthoauthconsent.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthOAuthToken\:\:\$isextrafieldmanaged is not covariant with PHPDoc type int\<0, 1\> of overridden property CommonObject\:\:\$isextrafieldmanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthoauthtoken.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthOAuthToken\:\:\$ismultientitymanaged is not covariant with PHPDoc type int\<0, 1\>\|string\|null of overridden property CommonObject\:\:\$ismultientitymanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthoauthtoken.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartAuthPushLog\:\:\$ismultientitymanaged is not covariant with PHPDoc type int\<0, 1\>\|string\|null of overridden property CommonObject\:\:\$ismultientitymanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartauthpushlog.class.php
+
+		-
+			message: '#^Property SmartAuthPushLog\:\:\$fields \(array\<string, array\{type\: string, label\: string, enabled\: int\<0, 2\>\|string, position\: int, visible\: int\<\-6, 6\>\|string, langfile\?\: string, notnull\?\: int\<\-1, 1\>, noteditable\?\: int\<0, 1\>, \.\.\.\}\>\) does not accept default value of type array\{rowid\: array\{type\: ''integer'', label\: ''TechnicalID'', enabled\: ''1'', position\: 1, notnull\: 1, visible\: 0, noteditable\: ''1'', index\: 1, \.\.\.\}, date_creation\: array\{type\: ''datetime'', label\: ''DateCreation'', enabled\: ''1'', position\: 10, notnull\: 1, visible\: 1, noteditable\: ''1'', csslist\: ''nowraponall''\}, subject_type\: array\{type\: ''varchar\(16\)'', label\: ''PushLogSubjectType'', enabled\: ''1'', position\: 20, notnull\: 1, visible\: 1, noteditable\: ''1'', index\: 1, \.\.\.\}, fk_user\: array\{type\: ''integer\:User\:user…'', label\: ''PushLogUser'', enabled\: ''1'', position\: 25, notnull\: 1, visible\: 1, noteditable\: ''1'', index\: 1, \.\.\.\}, fk_societe_account\: array\{type\: ''integer'', label\: ''PushLogAccount'', enabled\: ''1'', position\: 26, notnull\: 0, visible\: \-1, noteditable\: ''1'', index\: 1, \.\.\.\}, fk_adherent\: array\{type\: ''integer'', label\: ''PushLogMember'', enabled\: ''1'', position\: 27, notnull\: 0, visible\: \-1, noteditable\: ''1'', index\: 1, \.\.\.\}, entity\: array\{type\: ''integer'', label\: ''Entity'', picto\: ''company'', enabled\: ''1'', position\: 30, notnull\: 1, visible\: \-1, index\: 1, \.\.\.\}, notification_type\: array\{type\: ''varchar\(64\)'', label\: ''PushLogType'', enabled\: ''1'', position\: 40, notnull\: 0, visible\: 1, noteditable\: ''1'', index\: 1, \.\.\.\}, \.\.\.\}\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: ../class/smartauthpushlog.class.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 4
+			path: ../class/smartauthpushlog.class.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../class/smartauthuploadidempotency.class.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 3
+			path: ../class/smartauthuserdevice.class.php
+
+		-
+			message: '#^PHPDoc type int of property SmartLogs\:\:\$ismultientitymanaged is not covariant with PHPDoc type int\<0, 1\>\|string\|null of overridden property CommonObject\:\:\$ismultientitymanaged\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: ../class/smartlogs.class.php
+
+		-
+			message: '#^Property SmartLogs\:\:\$fields \(array\<string, array\{type\: string, label\: string, enabled\: int\<0, 2\>\|string, position\: int, visible\: int\<\-6, 6\>\|string, langfile\?\: string, notnull\?\: int\<\-1, 1\>, noteditable\?\: int\<0, 1\>, \.\.\.\}\>\) does not accept default value of type array\{rowid\: array\{type\: ''integer'', label\: ''TechnicalID'', enabled\: ''1'', position\: 1, notnull\: 1, visible\: 0, noteditable\: ''1'', index\: 1, \.\.\.\}, appuid\: array\{type\: ''integer'', label\: ''smartAuthAppuid'', enabled\: ''1'', position\: 15, notnull\: 0, visible\: 1, noteditable\: ''1''\}, fk_key\: array\{type\: ''integer\:SmartAuth…'', label\: ''AuthElementKey'', enabled\: ''1'', position\: 20, notnull\: 1, visible\: 1, noteditable\: ''1''\}, fk_user\: array\{type\: ''integer\:User\:user…'', label\: ''User'', picto\: ''user'', enabled\: ''1'', position\: 25, notnull\: \-1, visible\: 1, index\: 1, \.\.\.\}, entity\: array\{type\: ''integer'', label\: ''Entity'', picto\: ''company'', enabled\: ''1'', position\: 30, notnull\: \-1, visible\: 1, index\: 1, \.\.\.\}, dol_element\: array\{type\: ''varchar\(32\)'', label\: ''SmartAuthLogElement'', enabled\: ''1'', position\: 40, notnull\: \-1, visible\: 0, index\: 1, css\: ''maxwidth500…'', \.\.\.\}, ip\: array\{type\: ''varchar\(45\)'', label\: ''IP'', enabled\: ''1'', position\: 45, notnull\: \-1, visible\: 1, index\: 1, css\: ''maxwidth500…'', \.\.\.\}, method\: array\{type\: ''varchar\(8\)'', label\: ''SmartAuthLogMethod'', enabled\: ''1'', position\: 50, notnull\: \-1, visible\: 1, index\: 1, css\: ''maxwidth500…'', \.\.\.\}, \.\.\.\}\.$#'
+			identifier: property.defaultValue
+			count: 1
+			path: ../class/smartlogs.class.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: ../core/modules/modSmartauth.class.php
+
+		-
+			message: '#^Property DolibarrModules\:\:\$menu \(1\|array\<array\{commentgroup\?\: string, mainmenu\: string, leftmenu\: string, langs\: string, enabled\: int\|string, target\: string, titre\: string, user\: int, \.\.\.\}\>\) does not accept non\-empty\-array\<array\{commentgroup\?\: string, mainmenu\: string, leftmenu\: string, langs\: string, enabled\: int\|string, target\: string, titre\: string, user\: int, \.\.\.\}\|array\{fk_menu\: ''fk_mainmenu\=tools'', type\: ''left'', titre\: ''SmartAuthMainMenu'', prefix\: '''', mainmenu\: ''tools'', leftmenu\: ''smartauth'', url\: ''/smartauth/index\.php'', langs\: ''smartauth@smartauth'', \.\.\.\}\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: ../core/modules/modSmartauth.class.php
+
+		-
+			message: '#^Trait SmartAuth\\DolibarrMapping\\dmLinkedObjectsTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: ../dolMapping/dmLinkedObjectsTrait.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: ../dolMapping/dmTask.php
+
+		-
+			message: '#^Call to function property_exists\(\) with \$this\(SmartAuth\\DolibarrMapping\\dmBase\) and ''statusLabelKey'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: ../dolMapping/dmTrait.php
+
+		-
+			message: '#^Parameter \#2 \$array of method Form\:\:multiSelectArrayWithCheckbox\(\) expects array\<string, array\{label\: string, checked\?\: string, enabled\?\: string, type\?\: string, langfile\?\: string, position\?\: int, help\?\: string\}\>, array\<non\-falsy\-string, array\{label\: string, checked\: 0\|1, enabled\: bool, position\: int, help\: string\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../logs_list.php
+
+		-
+			message: '#^Function json_encode invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: ../public/index.php
+
+		-
+			message: '#^Parameter \#2 \$array of method Form\:\:multiSelectArrayWithCheckbox\(\) expects array\<string, array\{label\: string, checked\?\: string, enabled\?\: string, type\?\: string, langfile\?\: string, position\?\: int, help\?\: string\}\>, array\<non\-falsy\-string, array\{label\: string, checked\: 0\|1, enabled\: bool, position\: int, help\: string\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../push_logs_list.php
+
+		-
+			message: '#^Parameter \#2 \$array of method Form\:\:multiSelectArrayWithCheckbox\(\) expects array\<string, array\{label\: string, checked\?\: string, enabled\?\: string, type\?\: string, langfile\?\: string, position\?\: int, help\?\: string\}\>, array\<non\-falsy\-string, array\{label\: string, checked\: 0\|1, enabled\: bool, position\: int, help\: string\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../smartauthdevices_list.php
+
+		-
+			message: '#^Parameter \#2 \$array of method Form\:\:multiSelectArrayWithCheckbox\(\) expects array\<string, array\{label\: string, checked\?\: string, enabled\?\: string, type\?\: string, langfile\?\: string, position\?\: int, help\?\: string\}\>, array\<non\-falsy\-string, array\{label\: string, checked\: 0\|1, enabled\: bool, position\: int, help\: string\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: ../user_tab.php
