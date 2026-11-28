@@ -1559,10 +1559,14 @@ trait dmTrait
 		// llx_ecm_files.src_object_type holds the table_element (projet,
 		// socpeople...), which is what addFileIntoDatabaseIndex() writes;
 		// the element (project, contact...) differs for several objects.
-		// A mapper whose extrafields live on a parent object (Smartinter over
-		// fichinter) declares that parent table: the photos are filed under it,
-		// never under the companion table of the exported object.
-		$element = (string) ($this->parentTableElementToUseForExtraFields ?? '');
+		// An object published through a companion class (the Smartinter of a
+		// fichinter) declares the Dolibarr object its files belong to in
+		// parentElementToUseForExtraFields, as getStoragePath() reads it:
+		// its files are indexed under the table_element of that object.
+		$element = '';
+		if (!empty($object->parentElementToUseForExtraFields)) {
+			$element = self::tableElementOfElement((string) $object->parentElementToUseForExtraFields);
+		}
 		if ($element === '') {
 			$element = (string) (!empty($object->table_element) ? $object->table_element : ($object->element ?? ''));
 		}
@@ -1583,6 +1587,42 @@ trait dmTrait
 			unset($photos[$i]['filepath']);
 		}
 		return $photos;
+	}
+
+	/**
+	 * table_element of a Dolibarr element ("project" -> "projet"), the value
+	 * llx_ecm_files.src_object_type holds for its files. getElementProperties()
+	 * only gives it on recent Dolibarr versions: otherwise it is read on the
+	 * class the element designates. Falls back on the element itself.
+	 *
+	 * @param   string  $element  Dolibarr element (fichinter, project...)
+	 *
+	 * @return  string
+	 */
+	public static function tableElementOfElement($element)
+	{
+		global $db;
+		static $tableElements = [];
+		if (isset($tableElements[$element])) {
+			return $tableElements[$element];
+		}
+		$properties = getElementProperties($element);
+		$tableElement = (string) ($properties['table_element'] ?? '');
+		if ($tableElement === '' && !empty($properties['classname'])) {
+			if (!class_exists($properties['classname']) && !empty($properties['classpath']) && !empty($properties['classfile'])) {
+				dol_include_once('/' . $properties['classpath'] . '/' . $properties['classfile'] . '.class.php');
+			}
+			if (class_exists($properties['classname'])) {
+				$parentObject = new $properties['classname']($db);
+				$tableElement = (string) ($parentObject->table_element ?? '');
+			}
+		}
+		if ($tableElement === '') {
+			dol_syslog('[SmartAuth] dmTrait::tableElementOfElement - no table_element found for element ' . $element . ', element used as is', LOG_WARNING);
+			$tableElement = $element;
+		}
+		$tableElements[$element] = $tableElement;
+		return $tableElement;
 	}
 
 	/**
