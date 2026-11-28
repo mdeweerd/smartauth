@@ -1,10 +1,14 @@
 # PHPStan configuration for the GitHub Actions analysis
-# (.github/workflows/analyse.yml).
+# (.github/workflows/analyse.yml, job phpstan).
 #
 # Same shape as .phpstan.gitlab.neon, but the Dolibarr core symbols
-# come from the real Dolibarr 18 sources that the SQLite test harness
-# installs in vendor/. The GitLab runners scan the private
-# dolibarr-stubs-all clone, which is unreachable from GitHub.
+# come from the real Dolibarr 18 sources of the SQLite test harness
+# that composer installs in vendor/. The workflow copies them to
+# dolibarr-18/ before the analysis: .phpstan.dist.neon keeps vendor/*
+# out of analyseAndScan, and phpstan applies those exclusions to
+# scanDirectories entries too, so the scan cannot point into
+# vendor/. The GitLab runners scan the private dolibarr-stubs-all
+# clone, which is unreachable from GitHub.
 #
 # The first run regenerates the baseline committed at
 # .phpstan/github-baseline.neon (the workflow commits it back). From
@@ -14,8 +18,8 @@ includes:
 	- .phpstan/github-baseline.neon
 parameters:
 	scanDirectories:
-		- vendor/cap-rel/dolibarr-integration-sqlite/htdocs
+		- dolibarr-18/htdocs
 	excludePaths:
 		analyse:
-			- vendor/cap-rel/dolibarr-integration-sqlite/htdocs
+			- dolibarr-18/htdocs
 	tmpDir: .phpstan-tmp

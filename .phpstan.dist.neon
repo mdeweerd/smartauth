@@ -148,7 +148,6 @@ parameters:
 		- '#Method SmartAuth\\Api\\WebPushCrypto::newEcKey\(\) never returns (resource|object) so it can be removed from the return type#'
 	internalErrorsCountLimit: 50
 	cache:
-	    nodesByFileCountMax: 512
 	    nodesByStringCountMax: 512
 	# Off on purpose: several ignores below only match on part of the supported
 	# Dolibarr range (a core signature that changed, a property that appeared

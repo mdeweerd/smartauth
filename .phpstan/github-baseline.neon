@@ -1,4 +1,4 @@
 # BASELINE PLACEHOLDER: regenerated and committed by the analyse
 # workflow on its first run (PLAN.md, phase 1). Do not edit by hand.
 parameters:
-	baseline: []
+	ignoreErrors: []

@@ -113,3 +113,69 @@ that is not valid plain YAML), no module code touched.
 Next step: verify the pipeline run started by this push under
 phpstan 2 (TODO.md), then regenerate composer.lock with a real
 composer.
+
+## 2026-11-28 - Analyse matrix: Dolibarr 24.0.4 leg; phpstan 2 config fixes
+
+Actor: Vibe agent (Mario's environment), GitHub connector.
+
+Goal: add Dolibarr 24.0.4 to the CI matrix (PLAN.md, Later) and make
+the analyse workflow run under phpstan 2 at all.
+
+Diagnosis (the analyse job was red on both pushes so far; the run
+annotations name the causes):
+
+- phpstan 2 rejects parameters.cache.nodesByFileCountMax, removed
+  in 2.0: the parameter sits in the upstream .phpstan.dist.neon.
+- phpstan 2 rejects parameters.baseline: the baseline placeholder
+  was written with the 1.x "baseline:" key instead of the 2.x
+  "ignoreErrors:".
+- phpstan 2 source read (FileExcluderFactory): the analyseAndScan
+  exclusions apply to scanDirectories entries too. The default leg
+  scanned vendor/cap-rel/dolibarr-integration-sqlite/htdocs while
+  .phpstan.dist.neon excludes vendor/* from analyseAndScan, so the
+  scan would have silently covered nothing. Caught before a first
+  successful run baselined a flood of unknown-class findings.
+
+Actions:
+
+- .phpstan.dist.neon: removed the single line
+  "cache.nodesByFileCountMax: 512". The only edit of an upstream
+  file so far; it will surface on the next upstream sync.
+- .phpstan/github-baseline.neon: the placeholder now writes
+  "ignoreErrors: []"; new .phpstan/github-baseline-24.neon with the
+  same shape.
+- analyse.yml, job phpstan: new step copies the harness htdocs to
+  dolibarr-18/htdocs (hardlinks, vendor/ exclusion no longer
+  applies) and .phpstan.github.neon scans that path instead of the
+  vendor one.
+- analyse.yml, new job phpstan-24 (needs: phpstan, so the two
+  baseline commits of a first run land in order instead of racing
+  on the branch): downloads the official Dolibarr 24.0.4 sources
+  (actions/cache, key analyse-dolibarr-24.0.4-v1), analyses
+  through the new .phpstan.github-24.neon, regenerates and commits
+  its own baseline on the first run. Same idiom as the analyse
+  workflows of dolibarr-extraitcompte and dolibarr-shippingtracker,
+  at the exact tag 24.0.4.
+- run-suite.sh: new phpstan-24 target; the usage line follows.
+- Byte-verified every pushed file.
+
+Decisions:
+
+- The PHPUnit suites stay on the harness Dolibarr 18 alone:
+  cap-rel/dolibarr-integration-sqlite publishes exactly one version
+  (18.0.x-dev) on Packagist, checked on the p2 dev endpoint, and
+  the upstream GitLab matrix drives phpstan per Dolibarr version
+  (phpstan-php-82-doli-24), not the suites. The matrix today is the
+  analysis matrix: 18 (harness sources) and 24.0.4 (official tag).
+- Two jobs, not a strategy.matrix: each leg needs its own baseline
+  file, so its own config include, and serialized baseline commits
+  beat a per-job push race.
+- Job names: analyse/phpstan, analyse/phpstan-24.
+
+Security pass of the session: no secret added (the leg downloads
+the public codeload tarball of the Dolibarr 24.0.4 tag), no
+analyser rule silenced, no module code touched.
+
+Next step: watch the run this push starts; each analyse leg
+generates its baseline on its first run and only findings new
+after that fail the job.

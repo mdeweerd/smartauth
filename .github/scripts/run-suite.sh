@@ -2,7 +2,7 @@
 # run-suite.sh - run one suite of the project, the same script the CI
 # jobs and build.sh call.
 #
-# Usage: bash .github/scripts/run-suite.sh <lint|phpstan|unit|integration|http>
+# Usage: bash .github/scripts/run-suite.sh <lint|phpstan|phpstan-24|unit|integration|http>
 #
 # Provenance: same commands as the upstream GitLab jobs of
 # cap-rel/plugin-smartauth (.gitlab-ci.yml), kept in one canonical
@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-target="${1:?usage: run-suite.sh <lint|phpstan|unit|integration|http>}"
+target="${1:?usage: run-suite.sh <lint|phpstan|phpstan-24|unit|integration|http>}"
 mkdir -p .phpunit.cache
 
 case "$target" in
@@ -23,6 +23,11 @@ lint)
 	;;
 phpstan)
 	php vendor/bin/phpstan analyse -c .phpstan.github.neon --no-progress --memory-limit=2G
+	;;
+phpstan-24)
+	# No direct upstream command: the GitLab runners drive the same
+	# TARGETDOL=24 analysis through their private phpstan.sh.
+	php vendor/bin/phpstan analyse -c .phpstan.github-24.neon --no-progress --memory-limit=2G
 	;;
 unit)
 	php vendor/bin/phpunit -c phpunit.xml --colors=never \

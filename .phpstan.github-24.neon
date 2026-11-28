@@ -1,0 +1,20 @@
+# PHPStan configuration for the Dolibarr 24.0.4 analysis leg
+# (.github/workflows/analyse.yml, job phpstan-24): the same module
+# rules as the default leg, but the Dolibarr core symbols come from
+# the official Dolibarr 24.0.4 sources that the workflow downloads
+# next to the checkout. Upstream covers the same version on GitLab
+# through TARGETDOL=24.
+#
+# The first run regenerates the baseline committed at
+# .phpstan/github-baseline-24.neon (the workflow commits it back).
+# From then on, only NEW findings fail the job.
+includes:
+	- .phpstan.dist.neon
+	- .phpstan/github-baseline-24.neon
+parameters:
+	scanDirectories:
+		- dolibarr-24/htdocs
+	excludePaths:
+		analyse:
+			- dolibarr-24/htdocs
+	tmpDir: .phpstan-tmp
