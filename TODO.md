@@ -19,8 +19,9 @@ tracker, not here.
   it generates and commits .phan/baseline.txt on its first push run,
   then only findings new after that fail the job.
 
-- [ ] Verify the regenerated phpstan baselines of the
-  DOL_DOCUMENT_ROOT fix push: both workflows re-commit
-  .phpstan/github-baseline.neon and .phpstan/github-baseline-24.neon,
-  and the new baselines must hold no "Path in require/include"
-  finding anymore.
+- [ ] Verify the regenerated 18-leg phpstan baseline of the
+  DOL_VERSION fallback push: the workflow re-commits
+  .phpstan/github-baseline.neon and the new baseline must hold no
+  "Constant DOL_VERSION not found" entry. The DOL_DOCUMENT_ROOT push
+  was verified path-free on both legs (7ba36f60, 8a59bdc8); the
+  24.0.4 leg is untouched by this push.
