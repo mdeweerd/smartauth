@@ -34,6 +34,7 @@ use SmartAuth\Api\QrPairController;
 use SmartAuth\Api\ThirdpartyMediaController;
 use SmartAuth\Api\PushController;
 use SmartAuth\Api\Account\UserDeviceController;
+use SmartAuth\Api\Account\DeviceNoticeController;
 
 // ========== Health ========== //
 
@@ -260,6 +261,14 @@ Route::post('account/device-install-state', UserDeviceController::class, 'setIns
 // Cascade-revoke a logical device: every PWA session attached to it is
 // terminated in one shot.
 Route::delete('account/user-devices/{id}', UserDeviceController::class, 'revoke', true);
+
+// Devices added to the account by someone else (an admin pairing a device
+// for the user with the QR code of his user card), not yet acknowledged.
+// The device asking never gets the notice of its own pairing.
+Route::get('account/device-notices', DeviceNoticeController::class, 'index', true);
+
+// Acknowledge one of these notices.
+Route::post('account/device-notices/{id}/ack', DeviceNoticeController::class, 'acknowledge', true);
 
 // ========== Cross-device QR pairing (mobile side) ========== //
 

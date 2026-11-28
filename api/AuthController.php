@@ -28,12 +28,14 @@ dol_include_once('/smartauth/api/tools.php');
 dol_include_once('/smartauth/api/PasswordChangeFlag.php');
 dol_include_once('/smartauth/class/smartauthdevices.class.php');
 dol_include_once('/smartauth/class/smartauthuserdevice.class.php');
+dol_include_once('/smartauth/class/smartauthqrpairing.class.php');
 
 use User;
 use Exception;
 use SmartAuth;
 use SmartAuthDevices;
 use SmartAuthUserDevice;
+use SmartAuthQrPairing;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use SmartAuth\Api\RateLimiter;
@@ -929,6 +931,24 @@ class AuthController
 					dol_syslog("[SmartAuth] AuthController::device rename ignored, device " . ((int) $device->id) . " belongs to another user (caller " . ((int) $user->id) . ")", LOG_WARNING);
 					return [['message' => 'device belongs to another user, name unchanged'], 200];
 				}
+				// A device paired for the user by someone else stays a device
+				// of its own in his list: giving it the name of another of his
+				// active devices would merge it into that one (see
+				// _syncLogicalDeviceForRenamedTechnical()). Its own name, given
+				// again after a new pairing, is fine.
+				$pairingRepo = new SmartAuthQrPairing($db);
+				if ($device->id > 0 && $pairingRepo->isDevicePairedBySomeoneElse((int) $device->id, (int) $user->id)) {
+					$ownSql = "SELECT fk_user_device, entity FROM " . MAIN_DB_PREFIX . "smartauth_devices WHERE rowid = " . (int) $device->id;
+					$ownRes = $db->query($ownSql);
+					$ownRow = $ownRes ? $db->fetch_object($ownRes) : null;
+					$userDeviceRepo = new SmartAuthUserDevice($db);
+					$sameName = $userDeviceRepo->findByLabel((int) $user->id, SmartAuthUserDevice::normaliseLabel($new_name), $ownRow !== null ? (int) $ownRow->entity : (int) ($user->entity ?? 1));
+					if ($sameName !== null && (int) $sameName['status'] === SmartAuthUserDevice::STATUS_ACTIVE
+						&& (int) $sameName['rowid'] !== (int) ($ownRow->fk_user_device ?? 0)) {
+						dol_syslog("[SmartAuth] AuthController::device rename refused, device " . ((int) $device->id) . " paired by someone else would join another device of user " . ((int) $user->id), LOG_WARNING);
+						return [['error' => 'device_label_taken'], 409];
+					}
+				}
 				if ($device->id > 0) {
 					$device->label = $new_name;
 					$result = $device->update($user);
@@ -988,6 +1008,16 @@ class AuthController
 			if ($new_uuid !== '' && $chosen->fetch(null, null, $new_uuid) > 0 && (int) $chosen->fk_user_creat !== (int) $user->id) {
 				dol_syslog("[SmartAuth] AuthController::device switch refused, device " . ((int) $chosen->id) . " belongs to another user (caller " . ((int) $user->id) . ")", LOG_WARNING);
 				return [['error' => 'device_not_owned'], 403];
+			}
+			// A device paired for the user by someone else (QR code of his
+			// user card) keeps its own identity. Taking over one of his
+			// existing devices would hide the notice from that device, and
+			// let the new one, held by whoever paired it, acknowledge it.
+			$currentDeviceId = (int) ($decoded->device_id ?? 0);
+			$pairingRepo = new SmartAuthQrPairing($db);
+			if ($pairingRepo->isDevicePairedBySomeoneElse($currentDeviceId, (int) $user->id)) {
+				dol_syslog("[SmartAuth] AuthController::device switch refused, device " . $currentDeviceId . " was paired for user " . ((int) $user->id) . " by someone else", LOG_WARNING);
+				return [['error' => 'device_paired_by_someone_else'], 403];
 			}
 
 			//revoke temporary tokens - sorry for them
@@ -1890,6 +1920,74 @@ class AuthController
 	}
 
 	/**
+	 * Revoke every token of a family, for a caller outside this class (a
+	 * session issued but not handed out, see QrPairController::poll()).
+	 *
+	 * @param int $family_id Token family row id
+	 * @param string $reason Revocation reason stored on the tokens
+	 * @return bool
+	 */
+	public static function revokeTokenFamily($family_id, $reason = 'family_revoked')
+	{
+		return self::_revokeTokenFamily($family_id, $reason);
+	}
+
+	/**
+	 * rowid of the existing llx_smartauth_devices row a token issued by
+	 * generateTokenForAuthenticatedUser() for $device_uuid would go to, 0 when
+	 * there is none yet.
+	 *
+	 * @param string $device_uuid X-DeviceId of the device, or its User-Agent when it sent none
+	 * @return int
+	 */
+	public static function findDeviceIdForUuid($device_uuid)
+	{
+		// The hash only squeezes the User-Agent fallback into the 64-char
+		// column (see generateTokenForAuthenticatedUser()).
+		$isRealUuid = InputSanitizer::sanitizeUUID($device_uuid) !== null;
+		$device_id = (int) self::getDeviceIDFromUUID($isRealUuid ? $device_uuid : hash('sha256', $device_uuid));
+		if ($device_id <= 0 && $isRealUuid) {
+			// Backward compatibility: rows written before the unification carry
+			// the hash. Reuse them instead of creating a duplicate.
+			$device_id = (int) self::getDeviceIDFromUUID(hash('sha256', $device_uuid));
+			if ($device_id > 0) {
+				dol_syslog('[SmartAuth] findDeviceIdForUuid: reusing the legacy hashed device row for this UUID', LOG_INFO);
+			}
+		}
+		return max(0, $device_id);
+	}
+
+	/**
+	 * Whether $userId still has a session on the device $deviceId: a refresh
+	 * token neither revoked nor expired. A failed lookup answers true, so
+	 * that a security check relying on it refuses rather than lets through.
+	 *
+	 * @param int $userId   User
+	 * @param int $deviceId rowid of the llx_smartauth_devices row
+	 * @return bool
+	 */
+	public static function hasValidSessionOnDevice($userId, $deviceId)
+	{
+		global $db;
+
+		if ((int) $userId <= 0 || (int) $deviceId <= 0) {
+			return false;
+		}
+		$sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . "smartauth_auth";
+		$sql .= " WHERE fk_user_creat = " . ((int) $userId);
+		$sql .= " AND fk_device_id = " . ((int) $deviceId);
+		$sql .= " AND token_type = '" . $db->escape(SmartTokenConfig::TYPE_REFRESH) . "'";
+		$sql .= " AND status = " . self::STATUS_VALID;
+		$sql .= " AND date_eol > '" . $db->idate(dol_now()) . "'";
+		$resql = $db->query($sql . $db->plimit(1));
+		if (!$resql) {
+			dol_syslog("[SmartAuth] hasValidSessionOnDevice failed: " . $db->lasterror(), LOG_ERR);
+			return true;
+		}
+		return (bool) $db->fetch_object($resql);
+	}
+
+	/**
 	 * @param int $family_id Token family row id
 	 * @param string $reason Revocation reason stored on the tokens
 	 */
@@ -2476,15 +2574,7 @@ class AuthController
 		$device_uuid_for_db = $isRealUuid ? $device_uuid : hash('sha256', $device_uuid);
 
 		// Create/get device directly (bypass _createDeviceIdIfNeeded which requires HTTP_X_DEVICEID)
-		$device_id = self::getDeviceIDFromUUID($device_uuid_for_db);
-		if ($device_id <= 0 && $isRealUuid) {
-			// Backward compatibility: rows written before the unification carry
-			// the hash. Reuse them instead of creating a duplicate.
-			$device_id = self::getDeviceIDFromUUID(hash('sha256', $device_uuid));
-			if ($device_id > 0) {
-				dol_syslog('[SmartAuth] generateTokenForAuthenticatedUser: reusing the legacy hashed device row for this UUID', LOG_INFO);
-			}
-		}
+		$device_id = self::findDeviceIdForUuid($device_uuid);
 		if ($device_id <= 0) {
 			$sql = "INSERT INTO " . MAIN_DB_PREFIX . "smartauth_devices";
 			$sql .= " (uuid, fk_user_creat, label, date_creation, status, entity)";
@@ -2533,6 +2623,8 @@ class AuthController
 			'refresh_token' => $tokens['refresh_token'],
 			'expires_in' => SmartTokenConfig::ACCESS_TOKEN_LIFETIME,
 			'device_uuid' => $device_uuid_for_db,
+			'device_id' => (int) $device_id,
+			'family_id' => (int) $family_id,
 			'devices_choice' => $this->_getAllDevicesForUser($user->id),
 			'needs_device_pick' => $logicalDeviceContext['needs_device_pick'],
 			'existing_user_devices' => $logicalDeviceContext['existing_user_devices'],

@@ -165,6 +165,13 @@ $item = $formSetup->newItem('SMARTAUTH_NEW_LOGIN_NOTIFY_LOOKBACK_DAYS')->setAsSe
 $item->defaultFieldValue = '30';
 $item->helpText = $langs->transnoentities('SMARTAUTH_NEW_LOGIN_NOTIFY_LOOKBACK_DAYSTooltip');
 
+// Pairing a device for another user from the QR code of his user card (with
+// the "pairforothers" permission, see SmartAuthQrPairing::canPairForOtherUser).
+// Off by default: activating the module gives every admin all its permissions.
+$item = $formSetup->newItem('SMARTAUTH_QRPAIR_FOR_OTHERS')->setAsYesNo();
+$item->defaultFieldValue = '0';
+$item->helpText = $langs->transnoentities('SMARTAUTH_QRPAIR_FOR_OTHERSTooltip');
+
 // Trusted proxies for X-Forwarded-For header
 $item = $formSetup->newItem('SMARTAUTH_TRUSTED_PROXIES');
 $item->helpText = $langs->transnoentities('SMARTAUTH_TRUSTED_PROXIESTooltip');
