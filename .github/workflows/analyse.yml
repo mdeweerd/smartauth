@@ -1,0 +1,83 @@
+name: analyse
+on:
+  push:
+    branches: [mdeweerd, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phpstan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      # The first run commits the regenerated analysis baseline back
+      # to the branch (PLAN.md, phase 1).
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Branch head, not the PR merge ref: the baseline commit
+          # lands on the branch.
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, iconv, xml, sqlite3, pdo_sqlite, openssl
+          coverage: none
+      - name: Restore the composer cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+      - name: composer install
+        run: composer install --prefer-dist --no-progress --no-interaction
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Generate the analysis baseline (first run only)
+        id: baseline
+        run: |
+          set -euo pipefail
+          if grep -q 'BASELINE PLACEHOLDER' .phpstan/github-baseline.neon; then
+            php vendor/bin/phpstan analyse -c .phpstan.github.neon --no-progress --memory-limit=2G \
+              --generate-baseline .phpstan/github-baseline.neon || true
+            if grep -q "message:" .phpstan/github-baseline.neon; then
+              echo "regenerated=1" >> "$GITHUB_OUTPUT"
+            else
+              printf 'parameters:\n\tbaseline: []\n' > .phpstan/github-baseline.neon
+              echo "regenerated=0" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "regenerated=0" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Commit the regenerated baseline (push events only)
+        if: steps.baseline.outputs.regenerated == '1' && github.event_name == 'push'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add .phpstan/github-baseline.neon
+          git commit -m 'phpstan: commit the analysis baseline of the first GitHub run'
+          git push
+      - name: Run the analysis (decides the job)
+        run: |
+          set -o pipefail
+          bash .github/scripts/run-suite.sh phpstan 2>&1 | tee /tmp/phpstan.log
+      - name: Surface the failure as annotations
+        if: failure()
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/phpstan.log ]; then
+            echo "::error::phpstan produced no readable output; see the raw log of the run"
+            exit 0
+          fi
+          tail -12 /tmp/phpstan.log | cut -c1-400 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+      - name: Keep the raw log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: phpstan-log
+          path: /tmp/phpstan.log
+          retention-days: 7

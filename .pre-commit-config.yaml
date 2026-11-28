@@ -1,0 +1,10 @@
+# Read-only hooks on purpose: this mirror must not rewrite upstream
+# files in CI. Fixing hooks (end of file, whitespace) would produce
+# diffs on every sync.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-json

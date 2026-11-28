@@ -1,0 +1,176 @@
+name: test
+on:
+  push:
+    branches: [mdeweerd, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PHP_VERSION: '8.2'
+  PHP_EXTENSIONS: curl, mbstring, iconv, xml, gd, intl, zip, fileinfo, sqlite3, pdo_sqlite, openssl, pcntl
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+      - name: Restore the composer cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+      - name: composer install
+        run: composer install --prefer-dist --no-progress --no-interaction
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run the unit suite
+        run: |
+          set -o pipefail
+          bash .github/scripts/run-suite.sh unit 2>&1 | tee /tmp/suite.log
+      - name: Surface the failure as annotations
+        if: failure()
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/suite.log ]; then
+            echo "::error::the suite produced no readable output; see the raw log of the run"
+            exit 0
+          fi
+          tail -12 /tmp/suite.log | cut -c1-400 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+      - name: PHP messages summary
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          log=".phpunit.cache/php-errors-unit.log"
+          if [ -s "$log" ]; then
+            echo "PHP messages outside vendor/ deprecations (full log in the artifacts):"
+            grep -aE "(Deprecated|Warning|Notice|Fatal error|Parse error):" "$log" \
+              | grep -avE "Deprecated:.*/vendor/" \
+              | sed -E "s/^PHP +//; s/: +/: /" \
+              | sort | uniq -c | sort -rn | head -60 || true
+            echo "$(grep -acE "Deprecated:.*/vendor/" "$log" || true) deprecation line(s) raised from vendor/ left out"
+          fi
+      - name: Keep the run artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-unit
+          path: .phpunit.cache/
+          retention-days: 7
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+      - name: Restore the composer cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+      - name: composer install
+        run: composer install --prefer-dist --no-progress --no-interaction
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run the integration suite (real Dolibarr 18 on SQLite)
+        run: |
+          set -o pipefail
+          bash .github/scripts/run-suite.sh integration 2>&1 | tee /tmp/suite.log
+      - name: Surface the failure as annotations
+        if: failure()
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/suite.log ]; then
+            echo "::error::the suite produced no readable output; see the raw log of the run"
+            exit 0
+          fi
+          tail -12 /tmp/suite.log | cut -c1-400 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+      - name: PHP messages summary
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          log=".phpunit.cache/php-errors-integration.log"
+          if [ -s "$log" ]; then
+            echo "PHP messages outside vendor/ deprecations (full log in the artifacts):"
+            grep -aE "(Deprecated|Warning|Notice|Fatal error|Parse error):" "$log" \
+              | grep -avE "Deprecated:.*/vendor/" \
+              | sed -E "s/^PHP +//; s/: +/: /" \
+              | sort | uniq -c | sort -rn | head -60 || true
+            echo "$(grep -acE "Deprecated:.*/vendor/" "$log" || true) deprecation line(s) raised from vendor/ left out"
+          fi
+      - name: Keep the run artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-integration
+          path: .phpunit.cache/
+          retention-days: 7
+
+  http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+      - name: Restore the composer cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+      - name: composer install
+        run: composer install --prefer-dist --no-progress --no-interaction
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run the http functional suite
+        run: |
+          set -o pipefail
+          bash .github/scripts/run-suite.sh http 2>&1 | tee /tmp/suite.log
+      - name: Surface the failure as annotations
+        if: failure()
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/suite.log ]; then
+            echo "::error::the suite produced no readable output; see the raw log of the run"
+            exit 0
+          fi
+          tail -12 /tmp/suite.log | cut -c1-400 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+      - name: PHP messages summary
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          log=".phpunit.cache/php-errors-http.log"
+          if [ -s "$log" ]; then
+            echo "PHP messages outside vendor/ deprecations (full log in the artifacts):"
+            grep -aE "(Deprecated|Warning|Notice|Fatal error|Parse error):" "$log" \
+              | grep -avE "Deprecated:.*/vendor/" \
+              | sed -E "s/^PHP +//; s/: +/: /" \
+              | sort | uniq -c | sort -rn | head -60 || true
+            echo "$(grep -acE "Deprecated:.*/vendor/" "$log" || true) deprecation line(s) raised from vendor/ left out"
+          fi
+      - name: Keep the run artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-http
+          path: .phpunit.cache/
+          retention-days: 7
