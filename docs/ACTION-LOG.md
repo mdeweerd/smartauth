@@ -255,3 +255,82 @@ touched.
 Next step: watch the first phan run (TODO.md); it generates and
 commits .phan/baseline.txt, then only findings new after that
 fail the job.
+
+## 2026-11-28 - phpstan: DOL_DOCUMENT_ROOT resolves to the analysed core
+
+Actor: Vibe agent (Mario's environment), GitHub connector.
+
+Goal: kill the require/include path findings (user report: a
+phpstan configuration issue, with many alike entries in the
+baseline).
+
+State observed before this session: the phan leg ran green and
+committed its baseline (260b4b03).
+
+Diagnosis:
+
+- Each committed phpstan baseline held 224 path findings (145
+  require_once, 74 include, 5 include_once; 95 distinct targets),
+  all DOL_DOCUMENT_ROOT-relative: the constant carried a
+  placeholder, not a filesystem location.
+- 24 leg: the constant value came straight from the bootstrap
+  placeholder ('1' - the "1/" prefixes of the messages). The
+  official 24.0.4 tree defines the constant only behind
+  if (!defined()) guards (filefunc.inc.php, install/inc.php,
+  install/step5.php): a guarded define never beat the bootstrap
+  value.
+- 18 leg: the constant resolved to '..' (the "../" prefixes). The
+  harness tree (rycks/dolibarr-integration-sqlite at f3df90a2,
+  the lock reference) holds the only UNGUARDED define of either
+  tree: htdocs/filefunc.inc.php line 189. A define phpstan can
+  compute statically from the scan beat the bootstrap value there.
+- All 95 distinct targets exist in BOTH core trees (verified file
+  by file against the harness sources and the official 24.0.4
+  tarball): with the constant pointing at the real htdocs, all
+  224 findings resolve to actual files.
+
+Actions:
+
+- .phpstan-bootstrap.php (second edit of an upstream file, after
+  .phpstan.dist.neon; it will surface on the next upstream sync):
+  DOL_DOCUMENT_ROOT now resolves to the core checkout next to the
+  module, dolibarr-24/htdocs first then dolibarr-18/htdocs,
+  absolute through __DIR__. Without a checkout the legacy '1'
+  placeholder stays, so the upstream GitLab runs keep their
+  current behavior.
+- .phpstan.github.neon: the three files holding a
+  DOL_DOCUMENT_ROOT define in the harness tree (filefunc.inc.php,
+  install/inc.php, support/inc.php) leave the scan through
+  excludePaths.analyseAndScan. None defines a symbol the module
+  uses (verified by grep). The 24 leg needs no exclusion: its
+  committed baseline proves the guarded defines of the official
+  tree never overrode the bootstrap value.
+- .phpstan/github-baseline.neon and
+  .phpstan/github-baseline-24.neon: reset to the placeholder state
+  (phpstan 2 shape, ignoreErrors). The workflow regenerates and
+  re-commits both on the next run, through the existing
+  self-committing mechanism.
+- Byte-verified every pushed file.
+
+Decisions:
+
+- Absolute constant (via __DIR__) rather than relative: phpstan's
+  resolution base for relative include paths is not reliably
+  documented, absolute removes the ambiguity. All 95 targets
+  exist, so no absolute path should ever appear in a baseline
+  message; the runner workdir is constant for the residue case.
+- With the paths resolving, phpstan follows the real core files:
+  the regenerated baselines may hold NEW findings (always-true
+  file_exists calls, unreachable else branches, richer types
+  through the followed chains). That is the point: analysis of
+  real paths instead of baseline noise. The first regenerated run
+  stays green (the regeneration is the snapshot); only findings
+  new AFTER it fail a later run.
+
+Security pass of the session: no secret added, no analyser rule
+silenced (the scan exclusions remove competing constant
+definitions, not checks), no module code touched.
+
+Next step: watch the two phpstan legs of this push (TODO.md): each
+regenerates and commits its baseline; the regenerated baselines
+must hold no "Path in require/include" finding anymore.

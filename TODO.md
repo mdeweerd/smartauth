@@ -18,3 +18,9 @@ tracker, not here.
 - [ ] Verify the first phan run of the analyse workflow (job phan):
   it generates and commits .phan/baseline.txt on its first push run,
   then only findings new after that fail the job.
+
+- [ ] Verify the regenerated phpstan baselines of the
+  DOL_DOCUMENT_ROOT fix push: both workflows re-commit
+  .phpstan/github-baseline.neon and .phpstan/github-baseline-24.neon,
+  and the new baselines must hold no "Path in require/include"
+  finding anymore.
