@@ -8,6 +8,7 @@
  *   - claim wrong-id -> 404 / claim already-claimed -> 409
  *   - poll without correct claim_token -> 403
  *   - poll on a confirmed row -> issues access+refresh tokens, marks consumed
+ *   - poll on a confirmed row -> asks the app to name the new device
  *   - poll twice on a confirmed row -> only the first delivers tokens
  *   - poll on a cancelled row -> status:cancelled, no tokens
  *   - poll on an expired pending row -> status:expired
@@ -21,6 +22,7 @@ namespace SmartAuth\Tests\IntegrationDolibarr;
 require_once __DIR__ . '/../../../api/QrPairController.php';
 require_once __DIR__ . '/../../../api/AuthController.php';
 require_once __DIR__ . '/../../../class/smartauthqrpairing.class.php';
+require_once __DIR__ . '/../../../class/smartauthuserdevice.class.php';
 
 use SmartAuth\Api\QrPairController;
 use SmartAuth\Api\AuthController;
@@ -178,6 +180,38 @@ class QrPairControllerTest extends DolibarrRealTestCase
         $this->assertSame(200, $second[1]);
         $this->assertSame(SmartAuthQrPairing::STATUS_CONSUMED, $second[0]['status']);
         $this->assertArrayNotHasKey('access_token', $second[0]);
+    }
+
+    /**
+     * A device paired by QR code is named by the app before use, as after a
+     * password login: the poll asks for it (needs_device_pick) and lists the
+     * phones the user already has, to attach the device to one of them.
+     * Without it the app never showed that step: the device stayed with no
+     * name and no phone, missing from the devices of the user card.
+     */
+    public function testPollAsksTheAppToNameTheNewDevice(): void
+    {
+        $owner = $this->createTestUser();
+        $userDevices = new \SmartAuthUserDevice($this->db);
+        $phoneId = $userDevices->create((int) $owner->id, 'Phone already known', \SmartAuthUserDevice::ICON_PHONE, 1);
+        $this->assertGreaterThan(0, $phoneId);
+        $pairingId = SmartAuthQrPairing::generatePairingId();
+        $rowid = $this->repo->createPending($pairingId, (int) $owner->id, null, 1);
+        $claim = $this->controller->claim(['pairing_id' => $pairingId]);
+        $this->assertTrue($this->repo->markConfirmed($rowid, (int) $owner->id));
+
+        $result = $this->controller->poll([
+            'pairing_id' => $pairingId,
+            'claim_token' => $claim[0]['claim_token'],
+        ]);
+
+        $this->assertSame(SmartAuthQrPairing::STATUS_CONSUMED, $result[0]['status']);
+        $this->assertTrue($result[0]['needs_device_pick'] ?? null, 'The app must be asked to name the new device');
+        $this->assertSame(
+            [$phoneId],
+            array_column($result[0]['existing_user_devices'] ?? [], 'id'),
+            'The phones the user already has must be offered'
+        );
     }
 
     public function testPollOnCancelledRowReturnsCancelledNoTokens(): void
