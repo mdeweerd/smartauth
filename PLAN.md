@@ -59,6 +59,12 @@ what failed, and the issue numbers of the findings.
 
 - A PHP and Dolibarr version matrix on GitHub Actions, mirroring the
   upstream GitLab matrix.
+
+  Started: the analyse matrix now covers Dolibarr 18 (the harness
+  sources of the single leg, copied out of vendor/) and the official
+  Dolibarr 24.0.4 sources, job phpstan-24 (2026-11-28). The PHPUnit
+  suites stay on the harness Dolibarr 18, the only harness version
+  published on Packagist, and the PHP matrix remains open.
 - A coverage job (pcov) on the default branch.
 - A port of the GitLab-only jobs (DoliNews announcement, zip build),
   if the GitHub side ever releases.
