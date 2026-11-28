@@ -340,6 +340,46 @@ class QrPairController
             return [['error' => 'user_disabled'], 403];
         }
 
+        // Paired for the user by someone else: still allowed now? The option,
+        // the permissions of the initiator or the target may have changed
+        // since the QR was generated (up to 5 minutes after the scan).
+        $initiatorId = (int) ($row['fk_user_initiator'] ?? 0);
+        $pairedBySomeoneElse = $initiatorId > 0 && $initiatorId !== $userId;
+        if ($pairedBySomeoneElse) {
+            $initiator = new \User($db);
+            if ($initiator->fetch($initiatorId) > 0) {
+                $initiator->getrights();
+            }
+            if (empty($initiator->id) || (int) ($initiator->statut ?? 0) !== 1 || !SmartAuthQrPairing::canPairForOtherUser($initiator, $user)) {
+                dol_syslog('[SmartAuth] QrPairController::poll - pairing of user_id=' . $userId . ' by user_id=' . $initiatorId . ' no longer allowed, no tokens issued', LOG_WARNING);
+                return [['error' => 'pairing_not_allowed'], 403];
+            }
+        }
+
+        // Use X-DEVICEID sent by the mobile so salt2 derived at token
+        // emission matches the one recomputed by _getSalt2() at every
+        // subsequent verification. Without this, emission falls back to
+        // the User-Agent hash while verification uses X-DEVICEID -> all
+        // protected calls return 401 even with a valid-looking token.
+        $rawDeviceId = isset($_SERVER['HTTP_X_DEVICEID']) ? (string) $_SERVER['HTTP_X_DEVICEID'] : '';
+        $deviceUuid = InputSanitizer::sanitizeUUID($rawDeviceId) ?? '';
+
+        // Never pair for the user, by someone else, a device that still
+        // carries one of his sessions: it would be the identity of his own
+        // device (its X-DeviceId is no secret: admins see it in the device
+        // list), and his device would never see the notice. A device he no
+        // longer uses (logged out, session revoked or expired) can be paired
+        // again; to re-pair one whose session is still alive, revoke it from
+        // his user card first. Checked before consuming, so that nothing of
+        // his session is touched.
+        if ($pairedBySomeoneElse) {
+            $knownDeviceId = AuthController::findDeviceIdForUuid($deviceUuid !== '' ? $deviceUuid : (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'));
+            if ($knownDeviceId > 0 && AuthController::hasValidSessionOnDevice($userId, $knownDeviceId)) {
+                dol_syslog('[SmartAuth] QrPairController::poll - pairing of user_id=' . $userId . ' by user_id=' . $initiatorId . ' refused, device ' . $knownDeviceId . ' still has a session of the user', LOG_WARNING);
+                return [['error' => 'device_has_active_session'], 409];
+            }
+        }
+
         // Reserve the row first: this transitions confirmed -> consumed
         // atomically. If another concurrent poll already consumed it, we
         // bail out to avoid issuing a second pair of tokens for the same
@@ -359,14 +399,6 @@ class QrPairController
             ? (string) $row['device_label']
             : '';
 
-        // Use X-DEVICEID sent by the mobile so salt2 derived at token
-        // emission matches the one recomputed by _getSalt2() at every
-        // subsequent verification. Without this, emission falls back to
-        // the User-Agent hash while verification uses X-DEVICEID -> all
-        // protected calls return 401 even with a valid-looking token.
-        $rawDeviceId = isset($_SERVER['HTTP_X_DEVICEID']) ? (string) $_SERVER['HTTP_X_DEVICEID'] : '';
-        $deviceUuid = InputSanitizer::sanitizeUUID($rawDeviceId) ?? '';
-
         try {
             $tokens = $auth->generateTokenForAuthenticatedUser($user, $entity, $deviceLabel, $deviceUuid);
         } catch (\Throwable $e) {
@@ -375,6 +407,22 @@ class QrPairController
         }
 
         dol_syslog('[SmartAuth] QrPairController::poll - issued tokens for user_id=' . $userId . ' pairing=' . $row['pairing_id'], LOG_INFO);
+
+        // Paired for the user by someone else: remember which device got the
+        // session (its SmartAuth device, whatever header the mobile sent), so
+        // that it keeps its own identity and is never told about itself, and
+        // describe it from its browser at the scan. Without that record, the
+        // tokens are not handed out.
+        if ($pairedBySomeoneElse) {
+            $pairedDeviceId = (int) ($tokens['device_id'] ?? 0);
+            $deviceInfo = SmartAuthQrPairing::deviceLabelFromUserAgent((string) ($row['claim_user_agent'] ?? ''));
+            if (!$repo->recordPairedDevice((int) $row['rowid'], $pairedDeviceId, $deviceInfo)) {
+                dol_syslog('[SmartAuth] QrPairController::poll - device of the pairing of user_id=' . $userId . ' by user_id=' . $initiatorId . ' not recorded, tokens withheld and revoked', LOG_ERR);
+                AuthController::revokeTokenFamily((int) ($tokens['family_id'] ?? 0), 'qr pairing for another user: device not recorded');
+                return [['error' => 'pairing_record_failed'], 500];
+            }
+            dol_syslog('[SmartAuth] QrPairController::poll - device ' . $pairedDeviceId . ' paired for user_id=' . $userId . ' by user_id=' . $initiatorId, LOG_NOTICE);
+        }
 
         // Surface the same identity fields as /login so the mobile's
         // onSuccess handler (which often hydrates a Redux store keyed by
@@ -393,8 +441,11 @@ class QrPairController
                 'user' => $userlogin,
                 'entity' => $entity,
                 // Echo the device list so the mobile can drive the same
-                // post-login device-choice screen that /login does.
-                'devices_choice' => $tokens['devices_choice'] ?? [],
+                // post-login device-choice screen that /login does. A device
+                // paired by someone else keeps its own identity (taking over
+                // an existing device is refused, see AuthController::device):
+                // it is only asked for a name.
+                'devices_choice' => $pairedBySomeoneElse ? [] : ($tokens['devices_choice'] ?? []),
                 // Same post-login step as /login: a device not yet attached
                 // to a logical device of the user is named, or attached to
                 // one of them, by the app (the device picker of SmartCommon's

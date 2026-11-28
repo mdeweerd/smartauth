@@ -14,3 +14,5 @@
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 CREATE INDEX idx_used_at ON llx_smartauth_jti_used (used_at);
+-- _refreshRotationTime(): when a refresh token was spent by its rotation
+CREATE INDEX idx_smartauth_jti_used_token_id ON llx_smartauth_jti_used (token_id);

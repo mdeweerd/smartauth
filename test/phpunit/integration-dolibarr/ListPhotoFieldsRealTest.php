@@ -148,28 +148,32 @@ class ListPhotoFieldsRealTest extends DolibarrRealTestCase
     }
 
     /**
-     * A companion object has its own table_element, but its photos are
-     * indexed under the parent object that carries the extrafields: the
-     * mapper's parent table element wins over the object's table_element.
+     * An object published through a companion class has its own
+     * table_element and names the Dolibarr object its files belong to in
+     * parentElementToUseForExtraFields (SmartInterventions publishes a
+     * fichinter through Smartinter): the photos are read under the
+     * table_element of that object, not of the companion.
      */
-    public function testMapperReadsThePhotosOfTheParentOfACompanionObject(): void
+    public function testMapperReadsThePhotosOfTheParentElementOfACompanion(): void
     {
-        $project = $this->project(910006);
-        $this->addPhoto($project, 'smartlistphoto_avant', 'dddddd1');
-        $this->addPhoto($project, 'smartlistphoto_avant', 'dddddd2');
+        $project = $this->project(910005);
+        $this->addPhoto($project, 'smartlistphoto_avant', 'cccccc1');
+        $this->addPhoto($project, 'smartlistphoto_avant', 'cccccc2');
 
         $companion = new class ($this->db) extends \Project {
             /** @var string */
-            public $element = 'mymodule_companion';
+            public $element = 'listphoto_companion';
             /** @var string */
-            public $table_element = 'mymodule_companion';
+            public $table_element = 'listphoto_companion';
+            /** @var string */
+            public $parentElementToUseForExtraFields = 'project';
         };
         $companion->id = $project->id;
         $companion->ref = $project->ref;
 
-        $mapped = (new ListPhotoCompanionTestMapper($this->db))->exportMappedData($companion);
+        $mapped = (new ListPhotoTestMapper($this->db))->exportMappedData($companion);
 
-        $this->assertSame(['dddddd1', 'dddddd2'], array_column($mapped->avant, 'uid'));
+        $this->assertSame(['cccccc1', 'cccccc2'], array_column($mapped->avant, 'uid'));
         $this->assertSame('projet', $mapped->avant[0]['element']);
     }
 
