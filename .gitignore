@@ -42,3 +42,10 @@ Makefile.local
 /stubs/
 .phpunit.result.cache
 .capture_tmp*
+# --- GitHub project setup (mdeweerd mirror): re-inclusions on purpose.
+# The upstream team rules above keep SPEC*/TODO* files out of the
+# repository. Only the project files below are versioned on this mirror.
+!docs/SPECIFICATION.md
+!TODO.md
+# PHPStan working directory of the GitHub analysis job
+.phpstan-tmp/
