@@ -3,8 +3,10 @@
 # diffs on every sync.
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
       - id: check-merge-conflict
       - id: check-yaml
+        # .gitlab-ci.yml uses GitLab !reference tags, not plain YAML.
+        exclude: ^\.gitlab-ci\.yml$
       - id: check-json
