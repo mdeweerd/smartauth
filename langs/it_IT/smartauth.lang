@@ -54,7 +54,7 @@ Datelastused=Visto su
 Dateeol=Scade il
 SMARTAUTH_TOKEN_EOL_DAYS=Tempo (in giorni) dopo il quale un token scade
 SMARTAUTH_TRUSTED_PROXIES=IP dei proxy affidabili
-SMARTAUTH_TRUSTED_PROXIESTooltip=Elenco degli indirizzi IP dei proxy affidabili, separati da virgole (es: 10.0.0.1,172.17.0.1). Quando una richiesta proviene da uno di questi IP, l'intestazione X-Forwarded-For verrà utilizzata per determinare l'IP reale del client. Gli IP privati (127.x, 10.x, 172.16-31.x, 192.168.x) sono automaticamente affidabili. Lasciare vuoto se non si utilizza un reverse proxy con IP pubblico.
+SMARTAUTH_TRUSTED_PROXIESTooltip=Elenco degli indirizzi IP dei proxy affidabili, separati da virgole (es: 10.0.0.1,172.17.0.1). Quando una richiesta proviene da uno di questi IP, l'intestazione X-Forwarded-For verrà utilizzata per determinare l'IP reale del client. Senza questo elenco, solo la macchina locale (127.x, ::1) è affidabile. Indicare qui ogni reverse proxy su un altro host o in una rete Docker, altrimenti tutti i client appariranno con l'IP del proxy.
 
 # QR pair (cross-device pairing)
 QrPairWaitingScan=In attesa della scansione...

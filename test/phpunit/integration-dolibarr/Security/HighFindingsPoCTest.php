@@ -130,15 +130,29 @@ class HighFindingsPoCTest extends DolibarrRealTestCase
             );
         });
 
-        // ---- Private source: header IS honoured (typical reverse proxy) ----
+        // ---- Private source without allow-list: header is ignored ----
+        // Any device of a shop or office network has a private address: it must
+        // not be able to choose its own rate-limit bucket with X-Real-IP.
         $this->withServer([
             'REMOTE_ADDR' => '10.0.0.5',
             'HTTP_X_REAL_IP' => '5.6.7.8',
         ], function () {
             $this->assertSame(
+                '10.0.0.5',
+                RouteController::get_client_ip(),
+                'Private REMOTE_ADDR without SMARTAUTH_TRUSTED_PROXIES must not honour X-Real-IP'
+            );
+        });
+
+        // ---- Loopback source: header IS honoured (reverse proxy on the same host) ----
+        $this->withServer([
+            'REMOTE_ADDR' => '127.0.0.1',
+            'HTTP_X_REAL_IP' => '5.6.7.8',
+        ], function () {
+            $this->assertSame(
                 '5.6.7.8',
                 RouteController::get_client_ip(),
-                'Private REMOTE_ADDR + X-Real-IP must yield the forwarded value'
+                'Loopback REMOTE_ADDR + X-Real-IP must yield the forwarded value'
             );
         });
 

@@ -90,6 +90,10 @@ class RouteControllerTest extends DolibarrRealTestCase
         // Save original
         $originalRemoteAddr = $_SERVER['REMOTE_ADDR'] ?? null;
         $originalForwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        global $conf;
+        $originalTrusted = $conf->global->SMARTAUTH_TRUSTED_PROXIES ?? null;
+        // A private peer is only trusted once declared as a proxy.
+        $conf->global->SMARTAUTH_TRUSTED_PROXIES = '10.0.0.1';
 
         // Set private REMOTE_ADDR and public X-Forwarded-For
         $_SERVER['REMOTE_ADDR'] = '10.0.0.1';
@@ -97,7 +101,7 @@ class RouteControllerTest extends DolibarrRealTestCase
 
         $ip = RouteController::get_client_ip();
 
-        // Should return first IP from X-Forwarded-For
+        // Should return the client seen by the trusted proxy
         $this->assertEquals('203.0.113.100', $ip);
 
         // Restore
@@ -110,6 +114,11 @@ class RouteControllerTest extends DolibarrRealTestCase
             $_SERVER['HTTP_X_FORWARDED_FOR'] = $originalForwarded;
         } else {
             unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+        }
+        if ($originalTrusted !== null) {
+            $conf->global->SMARTAUTH_TRUSTED_PROXIES = $originalTrusted;
+        } else {
+            unset($conf->global->SMARTAUTH_TRUSTED_PROXIES);
         }
     }
 
@@ -150,6 +159,10 @@ class RouteControllerTest extends DolibarrRealTestCase
         // Save original
         $originalRemoteAddr = $_SERVER['REMOTE_ADDR'] ?? null;
         $originalForwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        global $conf;
+        $originalTrusted = $conf->global->SMARTAUTH_TRUSTED_PROXIES ?? null;
+        // A private peer is only trusted once declared as a proxy.
+        $conf->global->SMARTAUTH_TRUSTED_PROXIES = '192.168.1.100';
 
         // Set private REMOTE_ADDR
         $_SERVER['REMOTE_ADDR'] = '192.168.1.100';
@@ -169,6 +182,11 @@ class RouteControllerTest extends DolibarrRealTestCase
         } else {
             unset($_SERVER['HTTP_X_FORWARDED_FOR']);
         }
+        if ($originalTrusted !== null) {
+            $conf->global->SMARTAUTH_TRUSTED_PROXIES = $originalTrusted;
+        } else {
+            unset($conf->global->SMARTAUTH_TRUSTED_PROXIES);
+        }
     }
 
     /**
@@ -179,6 +197,10 @@ class RouteControllerTest extends DolibarrRealTestCase
         // Save original
         $originalRemoteAddr = $_SERVER['REMOTE_ADDR'] ?? null;
         $originalForwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        global $conf;
+        $originalTrusted = $conf->global->SMARTAUTH_TRUSTED_PROXIES ?? null;
+        // A private peer is only trusted once declared as a proxy.
+        $conf->global->SMARTAUTH_TRUSTED_PROXIES = '172.16.0.1';
 
         // Set private REMOTE_ADDR (172.16.x.x range)
         $_SERVER['REMOTE_ADDR'] = '172.16.0.1';
@@ -197,6 +219,11 @@ class RouteControllerTest extends DolibarrRealTestCase
             $_SERVER['HTTP_X_FORWARDED_FOR'] = $originalForwarded;
         } else {
             unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+        }
+        if ($originalTrusted !== null) {
+            $conf->global->SMARTAUTH_TRUSTED_PROXIES = $originalTrusted;
+        } else {
+            unset($conf->global->SMARTAUTH_TRUSTED_PROXIES);
         }
     }
 
@@ -893,6 +920,10 @@ class RouteControllerTest extends DolibarrRealTestCase
         // Save originals
         $originalRemoteAddr = $_SERVER['REMOTE_ADDR'] ?? null;
         $originalForwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        global $conf;
+        $originalTrusted = $conf->global->SMARTAUTH_TRUSTED_PROXIES ?? null;
+        // A private peer is only trusted once declared as a proxy.
+        $conf->global->SMARTAUTH_TRUSTED_PROXIES = '10.5.10.20,172.20.0.1,192.168.100.50';
 
         // Test Class A private (10.x.x.x)
         $_SERVER['REMOTE_ADDR'] = '10.5.10.20';
@@ -922,6 +953,11 @@ class RouteControllerTest extends DolibarrRealTestCase
             $_SERVER['HTTP_X_FORWARDED_FOR'] = $originalForwarded;
         } else {
             unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+        }
+        if ($originalTrusted !== null) {
+            $conf->global->SMARTAUTH_TRUSTED_PROXIES = $originalTrusted;
+        } else {
+            unset($conf->global->SMARTAUTH_TRUSTED_PROXIES);
         }
     }
 
