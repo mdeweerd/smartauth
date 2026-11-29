@@ -121,6 +121,13 @@ class UserinfoController
             $user = new \User($this->db);
             if ($user->fetch($subject->getId()) > 0) {
                 $claims = UserGroupClaims::add($claims, $this->db, $user, $scopes);
+                // Scope-gated: expose the user's own Dolibarr REST API key so OAuth
+                // clients (e.g. dolibarr-mcp) can call the Dolibarr API with the
+                // user's rights instead of a shared service key. User::fetch()
+                // decrypts llx_user.api_key. Never log this value.
+                if (in_array('dolibarr_api', $scopes, true) && !empty($user->api_key)) {
+                    $claims['dolibarr_api_key'] = $user->api_key;
+                }
             } else {
                 dol_syslog('[SmartAuth] UserinfoController: user ' . $subject->getId() . ' could not be loaded, groups/roles claims skipped', LOG_WARNING);
             }

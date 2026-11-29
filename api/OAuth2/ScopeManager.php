@@ -13,6 +13,7 @@
  * - groups: Dolibarr user groups
  * - roles: Derived roles from permissions
  * - offline_access: Allows refresh token
+ * - dolibarr_api: Exposes the user's Dolibarr REST API key (dolibarr_api_key claim)
  *
  * Copyright (c) 2025 Eric Seigne <eric.seigne@cap-rel.fr>
  *
@@ -84,6 +85,12 @@ class ScopeManager
             'description' => 'Accès hors ligne',
             'description_long' => 'Permet à l\'application d\'accéder à vos données même lorsque vous n\'êtes pas connecté.',
             'claims' => [],
+            'required_for_oidc' => false,
+        ],
+        'dolibarr_api' => [
+            'description' => 'Accéder à votre clef API Dolibarr',
+            'description_long' => 'Expose votre clef API Dolibarr (llx_user.api_key) dans le claim dolibarr_api_key de /oauth/userinfo, afin que les clients OAuth puissent appeler l\'API REST Dolibarr avec vos droits.',
+            'claims' => ['dolibarr_api_key'],
             'required_for_oidc' => false,
         ],
     ];
