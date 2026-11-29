@@ -198,9 +198,17 @@ if (!OAuthConfig::isEnabled() && !$isDiscoveryEndpoint) {
 // (needed by tpl/layout.tpl.php). The API entry point (api.php) keeps
 // the default tight CSP ("default-src 'none'"). frame-ancestors stays
 // 'none' here too: the OAuth2 portal must never be embeddable.
+//
+// NOTE: no "form-action 'self'" here on purpose. Browsers apply
+// form-action to the REDIRECT TARGET of a form submission too, so with
+// form-action 'self' the 302 that /oauth/authorize sends to the client's
+// cross-origin redirect_uri after the consent POST is blocked
+// (net::ERR_ABORTED) and the user stays on the consent page. The OAuth2
+// flow requires cross-origin redirects after POST, so the directive
+// must not be set on this portal.
 if (!(defined('PHPUNIT_RUNNING') && PHPUNIT_RUNNING)) {
     \SmartAuth\Api\RouteController::emitSecurityHeaders(
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
     );
 }
 
