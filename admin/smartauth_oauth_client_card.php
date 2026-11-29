@@ -343,7 +343,8 @@ if ($action == 'create') {
 	// Redirect URIs
 	print '<tr><td class="fieldrequired">' . $langs->trans("RedirectURIs") . '</td>';
 	print '<td>';
-	print '<textarea class="flat minwidth400" name="redirect_uris" rows="3" placeholder="https://example.com/callback">' . dol_escape_htmltag(GETPOST('redirect_uris', 'restricthtml')) . '</textarea>';
+	// keepn=1: without it dol_escape_htmltag turns real newlines into a literal "\n"
+	print '<textarea class="flat minwidth400" name="redirect_uris" rows="3" placeholder="https://example.com/callback">' . dol_escape_htmltag(GETPOST('redirect_uris', 'restricthtml'), 0, 1) . '</textarea>';
 	print '<br><span class="opacitymedium small">' . $langs->trans("RedirectURIsHelp") . '</span>';
 	print '</td></tr>';
 
@@ -467,7 +468,7 @@ if ($action == 'edit' && $object->id > 0) {
 	// A literal "\n" (backslash-n) stored in a URI is shown as a real line
 	// return so the textarea keeps one URI per line.
 	$uris = str_replace('\\n', "\n", implode("\n", $object->getRedirectUrisArray()));
-	print '<textarea class="flat minwidth400" name="redirect_uris" rows="3">' . dol_escape_htmltag($uris) . '</textarea>';
+	print '<textarea class="flat minwidth400" name="redirect_uris" rows="3">' . dol_escape_htmltag($uris, 0, 1) . '</textarea>';
 	print '<br><span class="opacitymedium small">' . $langs->trans("RedirectURIsHelp") . '</span>';
 	print '</td></tr>';
 
