@@ -353,4 +353,69 @@ class OAuthAdminPagesHttpTest extends SmartAuthSessionTestCase
         $this->assertSame(200, $response['statusCode'], 'The client edit form did not render');
         $this->assertClientFormBlocksAreSeparated($response['body'], 'Edit form');
     }
+
+    /**
+     * A literal "\n" (backslash-n) stored inside a redirect URI is rendered
+     * as a real line return in the edit textarea, and saving the form splits
+     * on it so the stored JSON array holds separate URIs.
+     */
+    public function testClientCardExpandsLiteralNewlineInRedirectUris(): void
+    {
+        // In single quotes '\\n' is exactly the two characters \ + n;
+        // json_encode escapes the backslash so the stored JSON carries \\n.
+        $pdo = self::databaseHandle();
+        $uriWithLiteralNewline = 'http://localhost/cb\\nhttps://example.com/cb';
+        $stmt = $pdo->prepare("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, client_secret, name, description, redirect_uris, allowed_scopes, allowed_grants,"
+            . " is_confidential, require_pkce, access_token_lifetime, refresh_token_lifetime, status, datec, entity)"
+            . " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 3600, 2592000, 1, '2026-01-01 00:00:00', 1)");
+        $stmt->execute([
+            'PROBE-LITERALNL', 'probe-literal-nl', 'probe-secret', 'Probe literal newline',
+            'Seeded by testClientCardExpandsLiteralNewlineInRedirectUris',
+            json_encode([$uriWithLiteralNewline]), '["openid"]', '["authorization_code"]',
+        ]);
+        $client = (int) $pdo->lastInsertId();
+        $this->assertGreaterThan(0, $client, 'The literal-newline OAuth client was not seeded');
+
+        // (a) The edit textarea shows the two URIs on separate real lines.
+        $card = '/custom/smartauth/admin/smartauth_oauth_client_card.php';
+        $response = $this->get($card . '?action=edit&id=' . $client);
+        $this->assertSame(200, $response['statusCode'], 'The client edit form did not render');
+        $this->assertSame(
+            1,
+            preg_match('~<textarea[^>]*name="redirect_uris"[^>]*>(.*?)</textarea>~s', $response['body'], $m),
+            'The edit page has no redirect_uris textarea'
+        );
+        $this->assertStringContainsString(
+            "http://localhost/cb\nhttps://example.com/cb",
+            $m[1],
+            'The stored literal backslash-n was not expanded to a real line return in the textarea'
+        );
+        $this->assertStringNotContainsString('\\n', $m[1], 'The textarea still contains the literal backslash-n sequence');
+
+        // (b) Saving with a literal backslash-n stores the two separate URIs.
+        $postResponse = self::requestAs(self::adminLogin(), 'POST', $card, [
+            'token' => self::csrfToken(self::adminLogin(), $card . '?id=' . $client . '&action=edit'),
+            'action' => 'update',
+            'id' => (string) $client,
+            'name' => 'Probe literal newline',
+            'description' => '',
+            'redirect_uris' => 'http://localhost/cb\\nhttps://example.com/cb',
+            'allowed_scopes' => ['openid'],
+            'allowed_grants' => ['authorization_code'],
+            'fk_service_user' => '0',
+            'require_pkce' => '0',
+            'access_token_lifetime' => '3600',
+            'refresh_token_lifetime' => '2592000',
+        ]);
+        $this->assertSame(302, $postResponse['statusCode'], 'The update did not redirect (HTTP ' . $postResponse['statusCode'] . ')');
+
+        $stored = json_decode((string) $pdo->query("SELECT redirect_uris FROM llx_smartauth_oauth_clients WHERE rowid = " . $client)->fetchColumn(), true);
+        $this->assertSame(
+            ['http://localhost/cb', 'https://example.com/cb'],
+            $stored,
+            'The literal backslash-n submitted in redirect_uris was not split into separate URIs'
+        );
+
+        $pdo->exec("DELETE FROM llx_smartauth_oauth_clients WHERE rowid = " . $client);
+    }
 }
