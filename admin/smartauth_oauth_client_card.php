@@ -464,7 +464,9 @@ if ($action == 'edit' && $object->id > 0) {
 	// Redirect URIs
 	print '<tr><td class="fieldrequired tdtop">' . $langs->trans("RedirectURIs") . '</td>';
 	print '<td>';
-	$uris = implode("\n", $object->getRedirectUrisArray());
+	// A literal "\n" (backslash-n) stored in a URI is shown as a real line
+	// return so the textarea keeps one URI per line.
+	$uris = str_replace('\\n', "\n", implode("\n", $object->getRedirectUrisArray()));
 	print '<textarea class="flat minwidth400" name="redirect_uris" rows="3">' . dol_escape_htmltag($uris) . '</textarea>';
 	print '<br><span class="opacitymedium small">' . $langs->trans("RedirectURIsHelp") . '</span>';
 	print '</td></tr>';

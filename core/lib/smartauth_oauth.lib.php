@@ -114,8 +114,11 @@ function smartauth_oauth_client_fill_from_post($object)
 	$object->access_token_lifetime = (int) GETPOST('access_token_lifetime', 'int');
 	$object->refresh_token_lifetime = (int) GETPOST('refresh_token_lifetime', 'int');
 
-	// Redirect URIs - one per line
-	$redirectUris = array_filter(array_map('trim', explode("\n", GETPOST('redirect_uris', 'restricthtml'))));
+	// Redirect URIs - one per line. A literal "\n" (backslash-n) ends up in
+	// stored data when it was saved without being split; treat it as a
+	// separator too so re-saving cleans it up.
+	$rawUris = str_replace('\\n', "\n", GETPOST('redirect_uris', 'restricthtml'));
+	$redirectUris = array_filter(array_map('trim', explode("\n", $rawUris)));
 	$object->setRedirectUrisArray($redirectUris);
 
 	$scopes = GETPOST('allowed_scopes', 'array');
