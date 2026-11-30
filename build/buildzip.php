@@ -274,6 +274,13 @@ function rcopy($src, $dst)
 	return true;
 }
 
+// Unix modes stored for each entry. Left to libzip, a directory is stored as
+// 0777 and a file with the mode of its temporary copy, that is the umask of
+// whoever builds, and unzip applies them on the client. See
+// capdoc:RELEASE.md, pitfall 2.
+const SA_ZIP_DIR_MODE = 040755;
+const SA_ZIP_FILE_MODE = 0100644;
+
 /**
  * build a zip file with only php code and no external depends
  * on "zip" exec for example
@@ -293,18 +300,18 @@ function zipDir($folder, &$zip, $root = "")
 		$src = $folder . '/' . $f;
 		$dst = substr($f->getPathname(), strlen($root));
 		if ($f->isDir()) {
-			if ($zip->addEmptyDir($dst)) {
-				if (zipDir($src, $zip, $root)) {
-					continue;
-				} else {
-					return false;
-				}
-			} else {
+			if (!$zip->addEmptyDir($dst) || !$zip->setExternalAttributesName($dst . '/', ZipArchive::OPSYS_UNIX, SA_ZIP_DIR_MODE << 16)) {
+				echo "[fail] cannot add the directory $dst\n";
 				return false;
 			}
+			if (!zipDir($src, $zip, $root)) {
+				return false;
+			}
+			continue;
 		}
 		if ($f->isFile()) {
-			if (! $zip->addFile($src, $dst)) {
+			if (!$zip->addFile($src, $dst) || !$zip->setExternalAttributesName($dst, ZipArchive::OPSYS_UNIX, SA_ZIP_FILE_MODE << 16)) {
+				echo "[fail] cannot add the file $dst\n";
 				return false;
 			}
 		}
@@ -344,7 +351,10 @@ if ($z->open($outzip, ZIPARCHIVE::CREATE) !== true) {
 	echo "[fail] cannot open $outzip for writing\n";
 	exit(-9);
 }
-zipDir($tmpdir, $z, $tmpdir . '/');
+if (!zipDir($tmpdir, $z, $tmpdir . '/')) {
+	echo "[fail] cannot add the module files to $outzip\n";
+	exit(-12);
+}
 // close() is where the archive is actually written. On a shared machine the
 // path may already belong to another account, and the rename then fails while
 // file_exists() still answers yes -- on somebody else's archive. Set TMPDIR to
@@ -358,6 +368,12 @@ if (!$z->close()) {
 	}
 	echo "\n";
 	exit(-10);
+}
+// The archive takes the umask of whoever builds: under 077 no colleague could
+// read it to check or publish it.
+if (!chmod($outzip, 0644)) {
+	echo "[fail] cannot make $outzip readable by everyone (chmod 0644)\n";
+	exit(-13);
 }
 delTree($tmpdir);
 if (file_exists($outzip)) {

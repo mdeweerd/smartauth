@@ -111,20 +111,26 @@ help:
 # The build runs inside a single shell recipe so that the development
 # dependencies are reinstalled even when it fails: leaving vendor/ amputated
 # silently breaks phpunit and the Dolibarr harness until the next manual install.
+# What zip writes takes the umask of whoever created the directories first: the
+# archive, $(RELEASE_DIR) and the ChangeLog copy are made readable by everyone,
+# /tmp/$(USER) only traversable, or a colleague cannot check or publish the
+# release (capdoc:RELEASE.md, pitfall 2).
 zip: clean
 	@echo '==> installing production dependencies'
 	composer install --no-dev --optimize-autoloader --no-interaction
 	@set +e; \
 		mkdir -p $(RELEASE_DIR) \
 			&& php build/check_nodev.php vendor \
-			&& TMPDIR=$(RELEASE_DIR) php ./build/buildzip.php; \
+			&& TMPDIR=$(RELEASE_DIR) php ./build/buildzip.php \
+			&& chmod a+r $(RELEASE_DIR)/module_$(MODULE)-*.zip && chmod a+rx $(RELEASE_DIR) \
+			&& if [ -d /tmp/$(USER) ]; then chmod a+x /tmp/$(USER); fi; \
 		status=$$?; \
 		echo '==> restoring development dependencies'; \
 		composer install --no-interaction \
 			|| echo 'ERROR: development dependencies were NOT restored, run "composer install" by hand'; \
 		exit $$status
 	$(MAKE) --no-print-directory -f $(THIS_MAKEFILE) check-zip
-	cp -f ChangeLog.md $(RELEASE_DIR)/
+	cp -f ChangeLog.md $(RELEASE_DIR)/ && chmod a+r $(RELEASE_DIR)/ChangeLog.md
 
 check-zip:
 	TMPDIR=$(RELEASE_DIR) php build/check_nodev.php zip
