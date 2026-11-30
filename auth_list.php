@@ -340,7 +340,9 @@ if (! $user->admin) {
 
 foreach ($search as $key => $val) {
 	if (array_key_exists($key, $object->fields)) {
-		if ($key == 'status' && (int) $search[$key] === -1) {
+		if ($key == 'status') {
+			// "Expired" is not a stored status: see SmartAuth::sqlSearchStatus().
+			$sql .= $object->sqlSearchStatus($search[$key]);
 			continue;
 		}
 		$mode_search = (($object->isInt($object->fields[$key]) || $object->isFloat($object->fields[$key])) ? 1 : 0);
@@ -614,7 +616,8 @@ foreach ($object->fields as $key => $val) {
 	if (!empty($arrayfields['t.' . $key]['checked'])) {
 		print '<td class="liste_titre' . ($cssforfield ? ' ' . $cssforfield : '') . ($key == 'status' ? ' parentonrightofpage' : '') . '">';
 		if (!empty($val['arrayofkeyval']) && is_array($val['arrayofkeyval'])) {
-			print $form->selectarray('search_' . $key, $val['arrayofkeyval'], (isset($search[$key]) ? $search[$key] : ''), $val['notnull'], 0, 0, '', 1, 0, 0, '', 'maxwidth100' . ($key == 'status' ? ' search_status width100 onrightofpage' : ''), 1);
+			$searchoptions = ($key == 'status' ? $object->searchStatusOptions() : $val['arrayofkeyval']);
+			print $form->selectarray('search_' . $key, $searchoptions, (isset($search[$key]) ? $search[$key] : ''), $val['notnull'], 0, 0, '', 1, 0, 0, '', 'maxwidth100' . ($key == 'status' ? ' search_status width100 onrightofpage' : ''), 1);
 		} elseif ((strpos($val['type'], 'integer:') === 0) || (strpos($val['type'], 'sellist:') === 0)) {
 			print smartauthShowSearchInputField($form, $object, $val, $key, (isset($search[$key]) ? $search[$key] : ''), $cssforfield . ' maxwidth250');
 		} elseif (preg_match('/^(date|timestamp|datetime)/', $val['type'])) {

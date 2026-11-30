@@ -89,6 +89,11 @@ class SmartAuth extends CommonObject
 	public const STATUS_VALIDATED = 1;
 	public const STATUS_CANCELED = 9;
 	public const STATUS_DISABLED = 10;
+	/**
+	 * Search filter value only, never stored: an enabled token past its
+	 * date_eol, shown "Expired" by getLibStatut().
+	 */
+	public const SEARCH_STATUS_EXPIRED = 8;
 
 	//cache
 	/** @var array<string, string> */
@@ -576,6 +581,48 @@ class SmartAuth extends CommonObject
 			}
 		}
 		return $this->LibStatut($this->status, $mode);
+	}
+
+	/**
+	 * Status choices offered by the search filter of the token list: the
+	 * stored statuses plus "Expired", the label getLibStatut() shows for an
+	 * enabled token past its date_eol.
+	 *
+	 * @return array<int,string> Status value => untranslated label
+	 */
+	public function searchStatusOptions()
+	{
+		$options = $this->fields['status']['arrayofkeyval'];
+		$options[self::SEARCH_STATUS_EXPIRED] = 'Expired';
+		return $options;
+	}
+
+	/**
+	 * SQL condition of the token list status filter, matching the label
+	 * getLibStatut() displays: "Enabled" leaves out the tokens past their
+	 * date_eol, "Expired" keeps only those.
+	 *
+	 * @param  string $status Value selected in the filter; '', -1 or any value
+	 *                        searchStatusOptions() does not offer means no filter
+	 * @param  string $alias  Table alias of llx_smartauth_auth
+	 * @return string         " AND ..." fragment, empty when there is nothing to filter
+	 */
+	public function sqlSearchStatus($status, $alias = 't')
+	{
+		if (!is_numeric($status) || !array_key_exists((int) $status, $this->searchStatusOptions())) {
+			return '';
+		}
+		$now = "'" . $this->db->idate(dol_now()) . "'";
+		$status = (int) $status;
+		if ($status === self::SEARCH_STATUS_EXPIRED) {
+			return " AND " . $alias . ".status = " . self::STATUS_VALIDATED
+				. " AND " . $alias . ".date_eol IS NOT NULL AND " . $alias . ".date_eol < " . $now;
+		}
+		if ($status === self::STATUS_VALIDATED) {
+			return " AND " . $alias . ".status = " . self::STATUS_VALIDATED
+				. " AND (" . $alias . ".date_eol IS NULL OR " . $alias . ".date_eol >= " . $now . ")";
+		}
+		return " AND " . $alias . ".status = " . $status;
 	}
 
     // phpcs:disable PEAR.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
