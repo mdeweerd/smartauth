@@ -303,6 +303,14 @@ class AuthController
 		// triggering family revocation.
 		$decoded = $this->_decodeJWT($refresh_token, SmartTokenConfig::TYPE_REFRESH, true);
 
+		// The token is authenticated from here: a refusal below (a reuse that
+		// revokes the family, an expired session) is logged on it and on its
+		// user, and shows in the user's SmartAuth tab. A pair issued below
+		// replaces it with its access token.
+		if (class_exists(RouteController::class)) {
+			RouteController::noteIssuedSession((int) ($decoded->token_id ?? 0), (int) ($decoded->user_id ?? 0));
+		}
+
 		// A refresh token that already left STATUS_VALID (spent by a
 		// rotation, or revoked with its salt kept), authenticated all the
 		// same by _decodeJWT(): _answerEndedRefreshToken() decides what it
