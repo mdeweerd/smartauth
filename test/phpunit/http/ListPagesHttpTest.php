@@ -122,6 +122,39 @@ class ListPagesHttpTest extends SmartAuthSessionTestCase
         $this->assertSame([$revoked], $ids, 'Only the disabled token must be listed with status=9');
     }
 
+    /**
+     * Every label of the status column is a choice of the filter: Draft
+     * (value 0, which a filter easily mistakes for "no filter") and Disabled,
+     * which covers both stored statuses shown so (9 canceled, 10 disabled).
+     */
+    public function testTokenListFiltersOnDraftAndOnBothDisabledStatuses(): void
+    {
+        $ip = '10.45.0.1';
+        $active = self::seedToken(1, 1, $ip);
+        $draft = self::seedToken(1, 1, $ip);
+        self::setColumn('smartauth_auth', $draft, 'status', '0');
+        $canceled = self::seedToken(1, 1, $ip);
+        self::setColumn('smartauth_auth', $canceled, 'status', '9');
+        $disabled = self::seedToken(1, 1, $ip);
+        self::setColumn('smartauth_auth', $disabled, 'status', '10');
+
+        $page = $this->listPage('auth_list.php', ['search_ip' => $ip]);
+        $this->assertSame(1, preg_match('/<select[^>]*name="search_status".*?<\/select>/s', $page['body'], $select));
+        foreach (['0', '1', '8', '9'] as $value) {
+            $this->assertStringContainsString('<option value="' . $value . '"', $select[0], 'The status filter must offer the value ' . $value);
+        }
+
+        $draftPage = $this->listPage('auth_list.php', ['search_ip' => $ip, 'search_status' => '0']);
+        $this->assertSame([$draft], self::listedRowIds($draftPage['body']), 'Draft must list only the draft token');
+        $this->assertMatchesRegularExpression('/<option value="0" selected/', $draftPage['body'], 'Draft must stay selected after the search');
+
+        $disabledIds = self::listedRowIds($this->listPage('auth_list.php', ['search_ip' => $ip, 'search_status' => '9'])['body']);
+        sort($disabledIds);
+        $this->assertSame([$canceled, $disabled], $disabledIds, 'Disabled must list the canceled and the disabled tokens');
+
+        $this->assertNotContains($active, $disabledIds);
+    }
+
     public function testTokenListFiltersOnExpired(): void
     {
         $active = self::seedToken(1, 1, '10.44.0.1');

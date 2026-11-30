@@ -2186,9 +2186,11 @@ class SmartAuthClassTest extends DolibarrRealTestCase
     }
 
     /**
-     * The status filter of the token list offers "Expired" and each choice
-     * returns the tokens whose displayed label is that choice: an enabled
-     * token past its date_eol shows "Expired", so it is not "Enabled".
+     * The status filter of the token list offers every label the list
+     * displays (Draft, Enabled, Expired, Disabled) and each choice returns
+     * the tokens shown with that label: an enabled token past its date_eol
+     * shows "Expired", so it is not "Enabled", and both stored disabled
+     * statuses (canceled, disabled) show "Disabled".
      */
     public function testSearchStatusMatchesDisplayedLabel(): void
     {
@@ -2215,12 +2217,19 @@ class SmartAuthClassTest extends DolibarrRealTestCase
         $activeFuture = $make(SmartAuth::STATUS_VALIDATED, dol_now() + 3600);
         $expired = $make(SmartAuth::STATUS_VALIDATED, dol_now() - 3600);
         $disabled = $make(SmartAuth::STATUS_CANCELED, dol_now() - 3600);
+        $switchedOff = $make(SmartAuth::STATUS_DISABLED, dol_now() + 3600);
+        $draft = $make(SmartAuth::STATUS_DRAFT, dol_now() - 3600);
 
         $object = new SmartAuth($this->db);
-        $options = $object->searchStatusOptions();
-        $this->assertSame('Expired', $options[SmartAuth::SEARCH_STATUS_EXPIRED]);
-        $this->assertArrayHasKey(SmartAuth::STATUS_VALIDATED, $options);
-        $this->assertArrayHasKey(SmartAuth::STATUS_CANCELED, $options);
+        $this->assertSame(
+            [
+                SmartAuth::STATUS_DRAFT => 'Draft',
+                SmartAuth::STATUS_VALIDATED => 'Enabled',
+                SmartAuth::SEARCH_STATUS_EXPIRED => 'Expired',
+                SmartAuth::STATUS_CANCELED => 'Disabled',
+            ],
+            $object->searchStatusOptions()
+        );
 
         $select = function ($status) use ($object) {
             $sql = "SELECT t.rowid FROM " . MAIN_DB_PREFIX . "smartauth_auth as t";
@@ -2238,10 +2247,11 @@ class SmartAuthClassTest extends DolibarrRealTestCase
 
         $this->assertSame([$activeNoEol, $activeFuture], $select(SmartAuth::STATUS_VALIDATED));
         $this->assertSame([$expired], $select(SmartAuth::SEARCH_STATUS_EXPIRED));
-        $this->assertSame([$disabled], $select(SmartAuth::STATUS_CANCELED));
+        $this->assertSame([$disabled, $switchedOff], $select(SmartAuth::STATUS_CANCELED));
+        $this->assertSame([$draft], $select(SmartAuth::STATUS_DRAFT));
 
-        $all = [$activeNoEol, $activeFuture, $expired, $disabled];
-        foreach (['', '-1', '0', 'abc'] as $none) {
+        $all = [$activeNoEol, $activeFuture, $expired, $disabled, $switchedOff, $draft];
+        foreach (['', '-1', '10', 'abc'] as $none) {
             $this->assertSame($all, $select($none), 'value ' . var_export($none, true) . ' must not filter');
         }
 

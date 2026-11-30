@@ -584,23 +584,28 @@ class SmartAuth extends CommonObject
 	}
 
 	/**
-	 * Status choices offered by the search filter of the token list: the
-	 * stored statuses plus "Expired", the label getLibStatut() shows for an
-	 * enabled token past its date_eol.
+	 * Status choices offered by the search filter of the token list: one per
+	 * label getLibStatut() can show, "Expired" included (an enabled token
+	 * past its date_eol). "Disabled" stands for both stored statuses shown
+	 * so, canceled and disabled.
 	 *
 	 * @return array<int,string> Status value => untranslated label
 	 */
 	public function searchStatusOptions()
 	{
-		$options = $this->fields['status']['arrayofkeyval'];
-		$options[self::SEARCH_STATUS_EXPIRED] = 'Expired';
-		return $options;
+		return array(
+			self::STATUS_DRAFT => 'Draft',
+			self::STATUS_VALIDATED => 'Enabled',
+			self::SEARCH_STATUS_EXPIRED => 'Expired',
+			self::STATUS_CANCELED => 'Disabled',
+		);
 	}
 
 	/**
 	 * SQL condition of the token list status filter, matching the label
 	 * getLibStatut() displays: "Enabled" leaves out the tokens past their
-	 * date_eol, "Expired" keeps only those.
+	 * date_eol, "Expired" keeps only those, "Disabled" takes the canceled
+	 * and the disabled ones.
 	 *
 	 * @param  string $status Value selected in the filter; '', -1 or any value
 	 *                        searchStatusOptions() does not offer means no filter
@@ -621,6 +626,9 @@ class SmartAuth extends CommonObject
 		if ($status === self::STATUS_VALIDATED) {
 			return " AND " . $alias . ".status = " . self::STATUS_VALIDATED
 				. " AND (" . $alias . ".date_eol IS NULL OR " . $alias . ".date_eol >= " . $now . ")";
+		}
+		if ($status === self::STATUS_CANCELED) {
+			return " AND " . $alias . ".status IN (" . self::STATUS_CANCELED . ", " . self::STATUS_DISABLED . ")";
 		}
 		return " AND " . $alias . ".status = " . $status;
 	}
