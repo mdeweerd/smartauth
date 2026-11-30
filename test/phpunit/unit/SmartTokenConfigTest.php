@@ -45,12 +45,16 @@ class SmartTokenConfigTest extends TestCase
     }
 
     /**
-     * Test MAX_REFRESH_COUNT is defined and reasonable
+     * The family lifetime bounds a session that is refreshed forever, and
+     * outlasts the refresh token, which bounds inactivity.
      */
-    public function testMaxRefreshCountIsDefined(): void
+    public function testFamilyMaxLifetimeIsDefined(): void
     {
-        $this->assertEquals(100, SmartTokenConfig::MAX_REFRESH_COUNT);
-        $this->assertGreaterThan(0, SmartTokenConfig::MAX_REFRESH_COUNT);
+        $this->assertEquals(90, SmartTokenConfig::FAMILY_MAX_LIFETIME_DAYS);
+        $this->assertGreaterThan(
+            SmartTokenConfig::REFRESH_TOKEN_LIFETIME,
+            SmartTokenConfig::FAMILY_MAX_LIFETIME_DAYS * 86400
+        );
     }
 
     /**

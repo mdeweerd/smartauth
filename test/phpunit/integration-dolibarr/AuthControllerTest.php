@@ -2982,55 +2982,6 @@ class AuthControllerTest extends DolibarrRealTestCase
     }
 
     /**
-     * Test refresh with max refresh count exceeded
-     */
-    public function testRefreshWithMaxRefreshCountExceeded(): void
-    {
-        global $conf;
-        $conf->global->SMARTAUTH_DEFAULT_USER = 1;
-
-        $testUser = $this->createTestUser([
-            'login' => 'maxrefresh_' . uniqid(),
-            'email' => 'maxrefresh_' . uniqid() . '@example.com',
-            'pass' => 'TestPass123!',
-            'statut' => 1
-        ]);
-
-        $_SERVER['HTTP_X_DEVICEID'] = $this->generateUUID();
-
-        $loginPayload = [
-            'email' => $testUser->email,
-            'password' => 'TestPass123!',
-            'entity' => 1,
-            'rememberMe' => 0
-        ];
-
-        $loginResult = $this->controller->login($loginPayload);
-        $refreshToken = $loginResult[0]['refresh_token'];
-        $tokenId = explode('|', $refreshToken)[0];
-
-        // Manually set refresh_count in JWT payload by manipulating token family
-        $sql = "SELECT family_id FROM " . MAIN_DB_PREFIX . "smartauth_auth";
-        $sql .= " WHERE rowid = " . (int) $tokenId;
-        $resql = $this->db->query($sql);
-        $obj = $this->db->fetch_object($resql);
-        $familyId = $obj->family_id;
-
-        // Set high refresh count
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_token_family";
-        $sql .= " SET refresh_count = 999";
-        $sql .= " WHERE rowid = " . (int) $familyId;
-        $this->db->query($sql);
-
-        // Note: Testing this properly would require generating a new JWT with high refresh_count
-        // For now, we verify the constant exists
-        require_once __DIR__ . '/../../../api/tools.php';
-        $this->assertGreaterThan(0, \SmartAuth\Api\SmartTokenConfig::MAX_REFRESH_COUNT);
-
-        unset($_SERVER['HTTP_X_DEVICEID']);
-    }
-
-    /**
      * Test device endpoint with device that fails to update
      */
     public function testDeviceEndpointWithUpdateFailure(): void

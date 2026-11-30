@@ -624,7 +624,7 @@ class AuthControllerFlowTest extends DolibarrRealTestCase
         $this->assertEquals('refresh', SmartTokenConfig::TYPE_REFRESH);
         $this->assertEquals(3600, SmartTokenConfig::ACCESS_TOKEN_LIFETIME);
         $this->assertEquals(2592000, SmartTokenConfig::REFRESH_TOKEN_LIFETIME);
-        $this->assertGreaterThan(0, SmartTokenConfig::MAX_REFRESH_COUNT);
+        $this->assertGreaterThan(0, SmartTokenConfig::FAMILY_MAX_LIFETIME_DAYS);
     }
 
     /**

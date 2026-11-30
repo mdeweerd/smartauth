@@ -368,6 +368,11 @@ class AuthController
 		// Check token family (detect token replay attacks)
 		$family_check = $this->_checkTokenFamily($family_id, $decoded->user_id);
 		SmartAuthLogger::debug("_checkTokenFamily returns " . json_encode($family_check));
+		if (!$family_check['valid'] && $family_check['reason'] === 'family_expired') {
+			dol_syslog("[SmartAuth] refresh refused: token family $family_id reached its maximum lifetime, login required", LOG_NOTICE);
+			self::_revokeTokenFamily($family_id, 'family_max_lifetime');
+			return [['error' => 'Session expired. Please login again.'], 401];
+		}
 		if (!$family_check['valid']) {
 			dol_syslog("[SmartAuth] Token family check failed: " . $family_check['reason'], LOG_WARNING);
 			// SECURITY: Revoke entire token family on suspicious activity
@@ -381,12 +386,6 @@ class AuthController
 		if (!$this->_refreshSubjectStillActive($decoded->user_id, $login, $entity)) {
 			self::_revokeTokenFamily($family_id, 'subject_disabled');
 			return [['error' => 'Authentication failed'], 401];
-		}
-
-		// Check max refresh count
-		if ($decoded->refresh_count >= SmartTokenConfig::MAX_REFRESH_COUNT) {
-			dol_syslog("[SmartAuth] Max refresh count exceeded for token " . $decoded->token_id, LOG_WARNING);
-			return [['error' => 'Maximum refresh limit reached. Please login again.'], 401];
 		}
 
 		// if (empty($family_id)) {
@@ -425,9 +424,10 @@ class AuthController
 		}
 
 		// Generate new token pair
-		// Carry the rotation counter forward so the MAX_REFRESH_COUNT bound is
-		// real: the previous count comes from the (signed) refresh token, and
-		// the freshly issued pair carries count+1.
+		// Carry the rotation counter forward: the previous count comes from
+		// the (signed) refresh token, and the freshly issued pair carries
+		// count+1. It no longer bounds anything (the family lifetime does,
+		// see _checkTokenFamily()), it tells how much a session was used.
 		$next_refresh_count = (int) ($decoded->refresh_count ?? 0) + 1;
 
 		$new_tokens = $this->_generateTokenPair(
@@ -1681,7 +1681,7 @@ class AuthController
 		global $db;
 		dol_syslog("[SmartAuth] _checkTokenFamily family_id=$family_id, user_id=$user_id");
 
-		$sql = "SELECT revoked, refresh_count, fk_user";
+		$sql = "SELECT revoked, refresh_count, fk_user, created_at";
 		$sql .= " FROM " . MAIN_DB_PREFIX . "smartauth_token_family";
 		$sql .= " WHERE rowid = " . ((int) $family_id);
 
@@ -1698,6 +1698,13 @@ class AuthController
 
 		if ($family->fk_user != $user_id) {
 			return ['valid' => false, 'reason' => 'user_mismatch'];
+		}
+
+		// Bounded lifetime: a session renewed every hour would otherwise
+		// never end, and neither would a stolen one the device stopped using.
+		$maxDays = getDolGlobalInt('SMARTAUTH_TOKEN_FAMILY_MAX_DAYS', SmartTokenConfig::FAMILY_MAX_LIFETIME_DAYS);
+		if ($maxDays > 0 && time() - (int) $family->created_at > $maxDays * 86400) {
+			return ['valid' => false, 'reason' => 'family_expired'];
 		}
 
 		return ['valid' => true];
@@ -2767,13 +2774,6 @@ class AuthController
 		if ($db->jdate($token_data->date_eol) < dol_now()) {
 			dol_syslog("[SmartAuth] token rejected: expired token_id=$token_id (date_eol=" . $db->jdate($token_data->date_eol) . " < now=" . dol_now() . ")", LOG_WARNING);
 			json_reply(['error' => 'Token expired. Please login again.'], 401);
-		}
-
-		// Verify refresh
-		// Check max refresh count
-		if ($token_data->refresh_count >= SmartTokenConfig::MAX_REFRESH_COUNT) {
-			dol_syslog("[SmartAuth] Max refresh count exceeded for token " . $token_data->token_id, LOG_WARNING);
-			json_reply(['error' => 'Invalid token type.'], 401);
 		}
 
 		// Verify JWT signature
