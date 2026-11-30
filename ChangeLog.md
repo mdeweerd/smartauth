@@ -1,5 +1,11 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 2.0.76 -- 20261130
+
+Filter the token list on expired tokens, no longer counted among the enabled ones
+Stay signed in on a device used every day, with a fresh login every 90 days only
+See in the user's SmartAuth tab why a device was signed out: token reuse or expired session
+
 ## 2.0.74 -- 20261128
 
 Keep a device signed in when it retries a refresh (thanks to contrib from Robot Solauv)
