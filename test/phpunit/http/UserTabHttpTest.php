@@ -238,6 +238,9 @@ class UserTabHttpTest extends SmartAuthSessionTestCase
         $this->assertSame(1, self::tokenStatus($tokenId), 'A cross-site GET must not revoke a token');
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testRevokeWithCsrfTokenRevokes(): void
     {
         $tokenId = self::seedToken(self::ADMIN_ID);
@@ -251,6 +254,8 @@ class UserTabHttpTest extends SmartAuthSessionTestCase
     /**
      * Submit the token mass action the way the browser does: with the hidden
      * fields the searchFormList form actually carries, nothing added by hand.
+     *
+     * @group SMA-005
      */
     public function testTokenMassRevokeFromTheRenderedForm(): void
     {

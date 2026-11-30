@@ -278,6 +278,8 @@ class UserDeviceControllerTest extends DolibarrRealTestCase
      * list of the user's own logical devices: a fresh technical row (new
      * browser UUID, no parent yet) sees the previously-named device offered
      * for re-linking.
+     *
+     * @group SMA-006
      */
     public function testDeviceNameIsReproposedToTheSameUserAtNextLogin(): void
     {
@@ -310,6 +312,8 @@ class UserDeviceControllerTest extends DolibarrRealTestCase
      * phone must NOT inherit the first user's device name. The suggestion is
      * filtered by fk_user, so the second user gets a blank "new device"
      * screen (empty list), and the first user's label is never read for them.
+     *
+     * @group SMA-006
      */
     public function testDeviceNameIsNotInheritedByAnotherUser(): void
     {

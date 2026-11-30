@@ -84,6 +84,9 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         $this->assertSame([$own => (int) $this->testUser->id, $foreign => $this->otherUserId], $kept);
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testRevokeDisablesTokenButKeepsRow(): void
     {
         $tokenId = $this->seedToken((int) $this->testUser->id);
@@ -96,6 +99,9 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         $this->assertDatabaseHas('smartauth_auth', ['rowid' => $tokenId, 'salt' => SmartAuthUserTokenAdmin::SALT_REVOKED]);
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testDeleteRemovesTheRow(): void
     {
         $tokenId = $this->seedToken((int) $this->testUser->id);
@@ -108,6 +114,9 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         $this->assertDatabaseMissing('smartauth_auth', ['rowid' => $tokenId]);
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testRevokeRefusesForeignToken(): void
     {
         $tokenId = $this->seedToken($this->otherUserId);
@@ -119,6 +128,9 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         $this->assertSame(1, $this->tokenStatus($tokenId));
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testDeleteRefusesForeignToken(): void
     {
         $tokenId = $this->seedToken($this->otherUserId);
@@ -136,6 +148,9 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         $this->assertSame(SmartAuthUserTokenAdmin::RES_NOT_FOUND, $res);
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testMassRevokeRevokesOnlyTheSelection(): void
     {
         $a = $this->seedToken((int) $this->testUser->id);
@@ -151,6 +166,9 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         $this->assertSame(1, $this->tokenStatus($kept));
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testMassDeleteDeletesOnlyTheSelection(): void
     {
         $a = $this->seedToken((int) $this->testUser->id);
@@ -166,6 +184,9 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         $this->assertSame(1, $this->tokenStatus($kept));
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testMassActionSkipsForeignAndBogusIds(): void
     {
         $mine = $this->seedToken((int) $this->testUser->id);
@@ -180,6 +201,9 @@ class SmartAuthUserTokenAdminTest extends DolibarrRealTestCase
         $this->assertSame(1, $this->tokenStatus($foreign));
     }
 
+    /**
+     * @group SMA-005
+     */
     public function testRevokeIsDistinctFromDelete(): void
     {
         // Core SMA-005 contract: revoke disables (row survives), delete removes.
