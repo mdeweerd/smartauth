@@ -195,43 +195,6 @@ function smartauthPrintUserTabHead($user, $object, $active, $paramid = 'id')
 }
 
 /**
- * Rename a device of a user (the phone, llx_smartauth_user_devices) and copy
- * the name on its applications (llx_smartauth_devices, one row per PWA on the
- * phone, the device of each token), as the app does when the user renames it
- * (UserDeviceController): the name of an application is a copy of the name
- * of its phone.
- *
- * @param int    $userDeviceId Device (llx_smartauth_user_devices.rowid)
- * @param int    $ownerId      User owning the device, checked by rename()
- * @param string $newLabel     New name
- * @return bool False when refused: device of another user, empty name or
- *              name of another device of the user
- */
-function smartauthRenameUserDevice($userDeviceId, $ownerId, $newLabel)
-{
-	global $db, $conf;
-
-	dol_include_once('/smartauth/class/smartauthuserdevice.class.php');
-
-	$newLabel = SmartAuthUserDevice::normaliseLabel((string) $newLabel);
-	$userDeviceRepo = new SmartAuthUserDevice($db);
-	if (!$userDeviceRepo->rename((int) $userDeviceId, (int) $ownerId, $newLabel, (int) $conf->entity)) {
-		return false;
-	}
-
-	$sql = "UPDATE ".MAIN_DB_PREFIX."smartauth_devices";
-	$sql .= " SET label = '".$db->escape($newLabel)."'";
-	$sql .= " WHERE fk_user_device = ".((int) $userDeviceId);
-	$sql .= " AND fk_user_creat = ".((int) $ownerId);
-	$sql .= " AND entity = ".((int) $conf->entity);
-	if (!$db->query($sql)) {
-		dol_syslog('[SmartAuth] smartauthRenameUserDevice: copy of the name on the applications of device '.((int) $userDeviceId).' failed: '.$db->lasterror(), LOG_ERR);
-	}
-
-	return true;
-}
-
-/**
  * Whether a user may rename the device of a token of the token list.
  *
  * @param User   $user          User browsing the list

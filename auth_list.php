@@ -93,6 +93,7 @@ require_once DOL_DOCUMENT_ROOT . '/core/lib/company.lib.php';
 dol_include_once('/smartauth/class/smartauth.class.php');
 dol_include_once('/smartauth/class/smartauthdevices.class.php');
 dol_include_once('/smartauth/lib/smartauth.lib.php');
+dol_include_once('/smartauth/class/smartauthuserdevice.class.php');
 
 // for other modules
 //dol_include_once('/othermodule/class/otherobject.class.php');
@@ -353,7 +354,8 @@ if (empty($reshook)) {
 			dol_syslog('[SmartAuth] auth_list: rename refused on token #' . $tokenId . ' for user ' . ((int) $user->id), LOG_WARNING);
 			setEventMessages($langs->trans("TokenNotFound"), null, 'errors');
 		} elseif (!empty($tokenToRename->fk_user_device)) {
-			if (smartauthRenameUserDevice((int) $tokenToRename->fk_user_device, (int) $tokenToRename->fk_authid, $deviceLabel)) {
+			$userDeviceRepo = new SmartAuthUserDevice($db);
+			if ($userDeviceRepo->rename((int) $tokenToRename->fk_user_device, (int) $tokenToRename->fk_authid, $deviceLabel, (int) $conf->entity)) {
 				setEventMessages($langs->trans("DeviceRenamed"), null, 'mesgs');
 			} else {
 				setEventMessages($langs->trans("SmartAuthUserDeviceRenameRefused"), null, 'errors');

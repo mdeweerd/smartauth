@@ -430,7 +430,7 @@ if (empty($reshook)) {
 
 		if ($action === 'confirm_rename') {
 			$userDeviceId = (int) GETPOST('user_device_id', 'int');
-			if ($userDeviceId > 0 && smartauthRenameUserDevice($userDeviceId, $id, (string) GETPOST('new_label', 'alphanohtml'))) {
+			if ($userDeviceId > 0 && $userDeviceRepo->rename($userDeviceId, $id, (string) GETPOST('new_label', 'alphanohtml'), $userDeviceEntity)) {
 				setEventMessages($langs->trans('DeviceRenamed'), null, 'mesgs');
 			} else {
 				setEventMessages($langs->trans('SmartAuthUserDeviceRenameRefused'), null, 'errors');
