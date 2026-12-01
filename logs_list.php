@@ -95,6 +95,7 @@ dol_include_once('/smartauth/class/smartlogs.class.php');
 
 // for other modules
 dol_include_once('/smartauth/lib/smartauth.lib.php');
+dol_include_once('/smartauth/lib/smartauth_user.lib.php');
 
 // Load translation files required by the page
 $langs->loadLangs(array("smartauth@smartauth", "other"));
@@ -230,7 +231,7 @@ if ($userid > 0) {
 	accessforbidden();
 }
 // Rows this list may show and act on
-$logsScopeSql = ($userid > 0 ? smartauthLogsOfUserSql($userid) : smartauthLogsScopeSql($user));
+$logsScopeSql = ($userid > 0 ? smartauthSqlFilterLogsOfUserTokens($userid) : smartauthLogsScopeSql($user));
 
 
 /*
@@ -367,7 +368,7 @@ foreach ($search as $key => $val) {
 			continue;
 		}
 		if ($userid > 0 && strpos($object->fields[$key]['type'], 'integer:') === 0) {
-			$sql .= smartauthUserTabSearchSql($key, (string) $search[$key]);
+			$sql .= smartauthUserTabSqlFilterOnLinkedField($key, (string) $search[$key]);
 			continue;
 		}
 		$mode_search = (($object->isInt($object->fields[$key]) || $object->isFloat($object->fields[$key])) ? 1 : 0);
@@ -656,7 +657,7 @@ foreach ($object->fields as $key => $val) {
 		if (!empty($val['arrayofkeyval']) && is_array($val['arrayofkeyval'])) {
 			print $form->selectarray('search_' . $key, $val['arrayofkeyval'], (isset($search[$key]) ? $search[$key] : ''), $val['notnull'], 0, 0, '', 1, 0, 0, '', 'maxwidth100' . ($key == 'status' ? ' search_status width100 onrightofpage' : ''), 1);
 		} elseif ($userid > 0 && strpos($val['type'], 'integer:') === 0) {
-			print smartauthUserTabSearchInputField($key, (isset($search[$key]) ? $search[$key] : ''));
+			print smartauthUserTabSearchInputOnLinkedField($key, (isset($search[$key]) ? $search[$key] : ''));
 		} elseif ((strpos($val['type'], 'integer:') === 0) || (strpos($val['type'], 'sellist:') === 0)) {
 			print smartauthShowSearchInputField($form, $object, $val, $key, (isset($search[$key]) ? $search[$key] : ''), $cssforfield . ' maxwidth250');
 		} elseif (preg_match('/^(date|timestamp|datetime)/', $val['type'])) {

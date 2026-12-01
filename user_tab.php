@@ -77,6 +77,7 @@ dol_include_once('/smartauth/class/smartauthdevices.class.php');
 dol_include_once('/smartauth/api/RouteController.php');
 dol_include_once('/smartauth/api/ModulePathHelper.php');
 dol_include_once('/smartauth/lib/smartauth.lib.php');
+dol_include_once('/smartauth/lib/smartauth_user.lib.php');
 
 // Load translation files required by page
 $langs->loadLangs(array('users', 'other', 'smartauth@smartauth'));

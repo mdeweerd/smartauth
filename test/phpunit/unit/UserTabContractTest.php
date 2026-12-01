@@ -48,7 +48,7 @@ class UserTabContractTest extends TestCase
         self::$pagePath = dirname(__DIR__, 3) . '/user_tab.php';
         $content = file_get_contents(self::$pagePath);
         self::$source = $content === false ? '' : $content;
-        $lib = file_get_contents(dirname(__DIR__, 3) . '/lib/smartauth.lib.php');
+        $lib = file_get_contents(dirname(__DIR__, 3) . '/lib/smartauth_user.lib.php');
         self::$libSource = $lib === false ? '' : $lib;
     }
 
@@ -56,7 +56,7 @@ class UserTabContractTest extends TestCase
     {
         $this->assertFileExists(self::$pagePath);
         $this->assertNotSame('', self::$source, 'user_tab.php source must be readable');
-        $this->assertNotSame('', self::$libSource, 'lib/smartauth.lib.php source must be readable');
+        $this->assertNotSame('', self::$libSource, 'lib/smartauth_user.lib.php source must be readable');
     }
 
     /**
