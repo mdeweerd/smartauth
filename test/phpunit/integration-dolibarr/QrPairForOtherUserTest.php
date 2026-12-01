@@ -379,6 +379,24 @@ class QrPairForOtherUserTest extends DolibarrRealTestCase
         $this->assertSame(200, $ownName[1], 'a name of its own is fine');
     }
 
+    /**
+     * The app names a paired device before use, as after a password login,
+     * but offers none of the user's devices: joining one is refused.
+     *
+     * @return void
+     */
+    public function testThePairedDeviceIsOnlyAskedForAName(): void
+    {
+        $userDevices = new SmartAuthUserDevice($this->db);
+        $existing = $userDevices->create((int) $this->technician->id, 'Téléphone Paul', SmartAuthUserDevice::ICON_PHONE, 1);
+        $this->assertGreaterThan(0, $existing);
+
+        $paired = $this->pairDevice((int) $this->technician->id, $this->adminUserId, self::NEW_DEVICE_UUID, '')[0];
+
+        $this->assertTrue($paired['needs_device_pick'], 'the app asks for the name of the device');
+        $this->assertSame([], $paired['existing_user_devices'], 'none of the technician\'s devices is offered');
+    }
+
     public function testAPairedDeviceGetsItsOwnNameBackWhenPairedAgain(): void
     {
         $first = $this->pairDevice((int) $this->technician->id, $this->adminUserId, self::NEW_DEVICE_UUID, '')[0];

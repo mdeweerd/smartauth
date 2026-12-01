@@ -122,6 +122,22 @@ class ListPagesHttpTest extends SmartAuthSessionTestCase
         $this->assertSame([$revoked], $ids, 'Only the disabled token must be listed with status=9');
     }
 
+    public function testTokenListFiltersOnExpired(): void
+    {
+        $active = self::seedToken(1, 1, '10.44.0.1');
+        $expired = self::seedToken(1, 1, '10.44.0.1');
+        self::setColumn('smartauth_auth', $expired, 'date_eol', '2020-01-01 00:00:00');
+
+        $page = $this->listPage('auth_list.php', ['search_ip' => '10.44.0.1']);
+        $this->assertMatchesRegularExpression('/<select[^>]*name="search_status".*?<option value="8"/s', $page['body'], 'The status filter must offer Expired');
+
+        $expiredIds = self::listedRowIds($this->listPage('auth_list.php', ['search_ip' => '10.44.0.1', 'search_status' => '8'])['body']);
+        $this->assertSame([$expired], $expiredIds, 'Only the token past its end of life must be listed as expired');
+
+        $enabledIds = self::listedRowIds($this->listPage('auth_list.php', ['search_ip' => '10.44.0.1', 'search_status' => '1'])['body']);
+        $this->assertSame([$active], $enabledIds, 'A token shown Expired must not be listed as enabled');
+    }
+
     public function testTokenListFollowsTheRequestedSort(): void
     {
         $low = self::seedToken(1, 1, '10.43.0.1');

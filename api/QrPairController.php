@@ -198,6 +198,11 @@ class QrPairController
      * @apiSuccess {String} [access_token] Present when status='consumed'
      * @apiSuccess {String} [refresh_token] Present when status='consumed'
      * @apiSuccess {Number} [expires_in]   Present when status='consumed'
+     * @apiSuccess {Boolean} [needs_device_pick] Present when status='consumed':
+     *             the app names the device, or attaches it to one of the
+     *             user's devices, before use (same step as after /login)
+     * @apiSuccess {Object[]} [existing_user_devices] Devices of the user
+     *             offered by that step
      * @param array $payload Request payload
      */
     public function poll($payload)
@@ -441,6 +446,16 @@ class QrPairController
                 // an existing device is refused, see AuthController::device):
                 // it is only asked for a name.
                 'devices_choice' => $pairedBySomeoneElse ? [] : ($tokens['devices_choice'] ?? []),
+                // Same post-login step as /login: a device not yet attached
+                // to a logical device of the user is named, or attached to
+                // one of them, by the app (the device picker of SmartCommon's
+                // LoginComponent reads these keys on the QR path too).
+                // Without them the device kept no name and no logical
+                // device, and never showed among the user's devices. A
+                // device paired by someone else is only named: joining one
+                // of the user's devices is refused (UserDeviceController::link).
+                'needs_device_pick' => $tokens['needs_device_pick'] ?? false,
+                'existing_user_devices' => $pairedBySomeoneElse ? [] : ($tokens['existing_user_devices'] ?? []),
             ],
             200,
         ];

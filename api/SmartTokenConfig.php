@@ -28,8 +28,12 @@ class SmartTokenConfig
     // Refresh token: long-lived, used to get new access tokens
     const REFRESH_TOKEN_LIFETIME = 2592000; // 30 days (can be 7-90 days)
 
-    // Maximum refresh count before forced re-authentication
-    const MAX_REFRESH_COUNT = 100;
+    // Token family (one per device session, opened by a login or a QR
+    // pairing): re-authentication is forced once it is this old, however
+    // often it is refreshed. Inactivity is already bounded by the refresh
+    // token lifetime. Overridable via SMARTAUTH_TOKEN_FAMILY_MAX_DAYS
+    // (0 = no bound).
+    const FAMILY_MAX_LIFETIME_DAYS = 90;
 
     // Token types
     const TYPE_ACCESS = 'access';

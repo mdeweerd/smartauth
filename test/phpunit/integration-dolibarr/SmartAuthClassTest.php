@@ -2184,4 +2184,75 @@ class SmartAuthClassTest extends DolibarrRealTestCase
             ]);
         }
     }
+
+    /**
+     * The status filter of the token list offers "Expired" and each choice
+     * returns the tokens whose displayed label is that choice: an enabled
+     * token past its date_eol shows "Expired", so it is not "Enabled".
+     */
+    public function testSearchStatusMatchesDisplayedLabel(): void
+    {
+        global $langs;
+
+        $make = function ($status, $dateEol) {
+            $auth = new SmartAuth($this->db);
+            $auth->appuid = 400;
+            $auth->salt = bin2hex(random_bytes(16));
+            $auth->fk_user_creat = $this->testUser->id;
+            $auth->fk_authid = $this->testUser->id;
+            $auth->auth_element = 'user';
+            $auth->fk_device_id = $this->testDevice->id;
+            $auth->token_type = 'access';
+            $auth->status = $status;
+            $auth->ip = '127.0.0.1';
+            $auth->entity = 1;
+            $auth->date_eol = $dateEol;
+            $this->assertGreaterThan(0, $auth->create($this->testUser));
+            return (int) $auth->id;
+        };
+
+        $activeNoEol = $make(SmartAuth::STATUS_VALIDATED, null);
+        $activeFuture = $make(SmartAuth::STATUS_VALIDATED, dol_now() + 3600);
+        $expired = $make(SmartAuth::STATUS_VALIDATED, dol_now() - 3600);
+        $disabled = $make(SmartAuth::STATUS_CANCELED, dol_now() - 3600);
+
+        $object = new SmartAuth($this->db);
+        $options = $object->searchStatusOptions();
+        $this->assertSame('Expired', $options[SmartAuth::SEARCH_STATUS_EXPIRED]);
+        $this->assertArrayHasKey(SmartAuth::STATUS_VALIDATED, $options);
+        $this->assertArrayHasKey(SmartAuth::STATUS_CANCELED, $options);
+
+        $select = function ($status) use ($object) {
+            $sql = "SELECT t.rowid FROM " . MAIN_DB_PREFIX . "smartauth_auth as t";
+            $sql .= " WHERE t.fk_device_id = " . ((int) $this->testDevice->id);
+            $sql .= $object->sqlSearchStatus((string) $status);
+            $sql .= " ORDER BY t.rowid";
+            $resql = $this->db->query($sql);
+            $this->assertNotFalse($resql, $this->db->lasterror());
+            $ids = [];
+            while ($obj = $this->db->fetch_object($resql)) {
+                $ids[] = (int) $obj->rowid;
+            }
+            return $ids;
+        };
+
+        $this->assertSame([$activeNoEol, $activeFuture], $select(SmartAuth::STATUS_VALIDATED));
+        $this->assertSame([$expired], $select(SmartAuth::SEARCH_STATUS_EXPIRED));
+        $this->assertSame([$disabled], $select(SmartAuth::STATUS_CANCELED));
+
+        $all = [$activeNoEol, $activeFuture, $expired, $disabled];
+        foreach (['', '-1', '0', 'abc'] as $none) {
+            $this->assertSame($all, $select($none), 'value ' . var_export($none, true) . ' must not filter');
+        }
+
+        // The filter agrees with the label shown in the list.
+        $langs->load('smartauth@smartauth');
+        $expiredLabel = $langs->transnoentitiesnoconv('Expired');
+        foreach ($all as $id) {
+            $token = new SmartAuth($this->db);
+            $this->assertGreaterThan(0, $token->fetch($id));
+            $isExpiredLabel = ($token->getLibStatut(0) === dolGetStatus($expiredLabel, $expiredLabel, '', 'status8', 0));
+            $this->assertSame($id === $expired, $isExpiredLabel, 'token ' . $id . ' label');
+        }
+    }
 }

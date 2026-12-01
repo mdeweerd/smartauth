@@ -1272,9 +1272,10 @@ class RouteController
 	/**
 	 * Remember the session a login or refresh request has just issued, so its
 	 * log line carries the new access token and the user even though the
-	 * request itself was not authenticated.
+	 * request itself was not authenticated. A refresh also notes the refresh
+	 * token it presented, once authenticated, so that a refusal is logged on it.
 	 *
-	 * @param int      $keyid  Row id of the access token issued
+	 * @param int      $keyid  Row id of the access token issued, or of the refresh token presented
 	 * @param int|null $userId Dolibarr user id, null for a non-user subject
 	 *
 	 * @return void

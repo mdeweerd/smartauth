@@ -73,8 +73,16 @@ SmartAuth uses the `token_id|jwt` format where:
 
 | Type | Lifetime | Purpose |
 |------|----------|---------|
-| Access Token | 15 minutes (default) | API authentication |
-| Refresh Token | 7 days (default) | Obtain new access tokens |
+| Access Token | 1 hour | API authentication |
+| Refresh Token | 30 days, single use | Obtain new access tokens |
+| Token family | 90 days (`SMARTAUTH_TOKEN_FAMILY_MAX_DAYS`, 0 = no bound) | One device session, opened by a login or a QR pairing |
+
+Each refresh rotates the pair: the refresh token is spent and a new pair is
+issued. The refresh token lifetime therefore bounds inactivity (a device left
+unused for 30 days must log in again), and the family lifetime bounds the
+session itself: past 90 days from the login, the next refresh answers 401
+`Session expired. Please login again.` and the family is revoked, however
+often the device was used.
 
 ### Token Payload
 
