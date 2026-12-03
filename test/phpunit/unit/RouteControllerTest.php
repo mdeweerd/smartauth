@@ -211,93 +211,113 @@ class RouteControllerTest extends TestCase
     }
 
     /**
-     * Test get_client_ip from X-Forwarded-For when REMOTE_ADDR is private 10.x.x.x
+     * Resolve the client IP for a given request, then restore the globals.
+     *
+     * @param array<string,string> $server           $_SERVER entries for the request
+     * @param string               $trustedProxies   SMARTAUTH_TRUSTED_PROXIES value
+     * @return string Resolved client IP
      */
-    public function testGetClientIpFromXForwardedForWhenPrivate10(): void
+    private function resolveClientIp(array $server, string $trustedProxies = ''): string
     {
-        // Backup
-        $backupRemote = $_SERVER['REMOTE_ADDR'] ?? null;
-        $backupXff = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
-
-        // Set up - behind proxy
-        $_SERVER['REMOTE_ADDR'] = '10.0.0.1';
-        $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.42';
+        global $conf;
+        $keys = ['REMOTE_ADDR', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP'];
+        $backupServer = [];
+        foreach ($keys as $key) {
+            $backupServer[$key] = $_SERVER[$key] ?? null;
+            unset($_SERVER[$key]);
+        }
+        $backupTrusted = $conf->global->SMARTAUTH_TRUSTED_PROXIES ?? null;
+        $conf->global->SMARTAUTH_TRUSTED_PROXIES = $trustedProxies;
+        foreach ($server as $key => $value) {
+            $_SERVER[$key] = $value;
+        }
 
         $ip = RouteController::get_client_ip();
 
-        // Restore
-        if ($backupRemote !== null) {
-            $_SERVER['REMOTE_ADDR'] = $backupRemote;
-        } else {
-            unset($_SERVER['REMOTE_ADDR']);
+        foreach ($backupServer as $key => $value) {
+            if ($value !== null) {
+                $_SERVER[$key] = $value;
+            } else {
+                unset($_SERVER[$key]);
+            }
         }
-        if ($backupXff !== null) {
-            $_SERVER['HTTP_X_FORWARDED_FOR'] = $backupXff;
+        if ($backupTrusted !== null) {
+            $conf->global->SMARTAUTH_TRUSTED_PROXIES = $backupTrusted;
         } else {
-            unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+            unset($conf->global->SMARTAUTH_TRUSTED_PROXIES);
         }
 
-        $this->assertEquals('198.51.100.42', $ip);
+        return $ip;
     }
 
     /**
-     * Test get_client_ip from X-Forwarded-For when REMOTE_ADDR is private 192.168.x.x
+     * Without SMARTAUTH_TRUSTED_PROXIES, a peer from a private range is not a
+     * trusted proxy: its X-Forwarded-For is ignored.
      */
-    public function testGetClientIpFromXForwardedForWhenPrivate192(): void
+    public function testGetClientIpIgnoresForwardedHeaderFromPrivatePeerByDefault(): void
     {
-        // Backup
-        $backupRemote = $_SERVER['REMOTE_ADDR'] ?? null;
-        $backupXff = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        $ip = $this->resolveClientIp([
+            'REMOTE_ADDR' => '10.0.0.1',
+            'HTTP_X_FORWARDED_FOR' => '198.51.100.42',
+        ]);
 
-        // Set up - behind proxy
-        $_SERVER['REMOTE_ADDR'] = '192.168.1.1';
-        $_SERVER['HTTP_X_FORWARDED_FOR'] = '8.8.8.8';
-
-        $ip = RouteController::get_client_ip();
-
-        // Restore
-        if ($backupRemote !== null) {
-            $_SERVER['REMOTE_ADDR'] = $backupRemote;
-        } else {
-            unset($_SERVER['REMOTE_ADDR']);
-        }
-        if ($backupXff !== null) {
-            $_SERVER['HTTP_X_FORWARDED_FOR'] = $backupXff;
-        } else {
-            unset($_SERVER['HTTP_X_FORWARDED_FOR']);
-        }
-
-        $this->assertEquals('8.8.8.8', $ip);
+        $this->assertEquals('10.0.0.1', $ip);
     }
 
     /**
-     * Test get_client_ip from X-Forwarded-For when REMOTE_ADDR is private 172.16-31.x.x
+     * A device of the shop network cannot choose its own rate-limit bucket by
+     * sending X-Real-IP.
      */
-    public function testGetClientIpFromXForwardedForWhenPrivate172(): void
+    public function testGetClientIpIgnoresRealIpSentByLanDeviceByDefault(): void
     {
-        // Backup
-        $backupRemote = $_SERVER['REMOTE_ADDR'] ?? null;
-        $backupXff = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        $ip = $this->resolveClientIp([
+            'REMOTE_ADDR' => '192.168.1.1',
+            'HTTP_X_REAL_IP' => '8.8.8.8',
+        ]);
 
-        // Set up - behind proxy
-        $_SERVER['REMOTE_ADDR'] = '172.16.0.1';
-        $_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4';
+        $this->assertEquals('192.168.1.1', $ip);
+    }
 
-        $ip = RouteController::get_client_ip();
-
-        // Restore
-        if ($backupRemote !== null) {
-            $_SERVER['REMOTE_ADDR'] = $backupRemote;
-        } else {
-            unset($_SERVER['REMOTE_ADDR']);
-        }
-        if ($backupXff !== null) {
-            $_SERVER['HTTP_X_FORWARDED_FOR'] = $backupXff;
-        } else {
-            unset($_SERVER['HTTP_X_FORWARDED_FOR']);
-        }
+    /**
+     * A reverse proxy on a private address is trusted once it is listed in
+     * SMARTAUTH_TRUSTED_PROXIES (Docker network, proxy on another host).
+     */
+    public function testGetClientIpTrustsPrivateProxyListedInTrustedProxies(): void
+    {
+        $ip = $this->resolveClientIp([
+            'REMOTE_ADDR' => '172.16.0.1',
+            'HTTP_X_FORWARDED_FOR' => '1.2.3.4',
+        ], '172.16.0.1');
 
         $this->assertEquals('1.2.3.4', $ip);
+    }
+
+    /**
+     * Behind a reverse proxy on the same host, a client of the local network
+     * keeps its own address: a private entry of the chain is a client, not a
+     * proxy hop to peel off.
+     */
+    public function testGetClientIpKeepsLanClientSeenByLocalProxy(): void
+    {
+        $ip = $this->resolveClientIp([
+            'REMOTE_ADDR' => '127.0.0.1',
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.5, 192.168.1.50',
+        ]);
+
+        $this->assertEquals('192.168.1.50', $ip);
+    }
+
+    /**
+     * The IPv6 loopback is the local machine too.
+     */
+    public function testGetClientIpTrustsIpv6LoopbackProxy(): void
+    {
+        $ip = $this->resolveClientIp([
+            'REMOTE_ADDR' => '::1',
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.9',
+        ]);
+
+        $this->assertEquals('203.0.113.9', $ip);
     }
 
     /**
@@ -1318,55 +1338,28 @@ class RouteControllerTest extends TestCase
     }
 
     /**
-     * Test get_client_ip from 172.20.x.x private range
+     * A Docker-network peer (172.20.x.x) is not trusted without
+     * SMARTAUTH_TRUSTED_PROXIES.
      */
-    public function testGetClientIpFromPrivate172Middle(): void
+    public function testGetClientIpIgnoresDockerPeerWithoutTrustedProxies(): void
     {
-        $backupRemote = $_SERVER['REMOTE_ADDR'] ?? null;
-        $backupXff = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        $ip = $this->resolveClientIp([
+            'REMOTE_ADDR' => '172.20.0.1',
+            'HTTP_X_FORWARDED_FOR' => '5.6.7.8',
+        ]);
 
-        $_SERVER['REMOTE_ADDR'] = '172.20.0.1';
-        $_SERVER['HTTP_X_FORWARDED_FOR'] = '5.6.7.8';
-
-        $ip = RouteController::get_client_ip();
-
-        if ($backupRemote !== null) {
-            $_SERVER['REMOTE_ADDR'] = $backupRemote;
-        } else {
-            unset($_SERVER['REMOTE_ADDR']);
-        }
-        if ($backupXff !== null) {
-            $_SERVER['HTTP_X_FORWARDED_FOR'] = $backupXff;
-        } else {
-            unset($_SERVER['HTTP_X_FORWARDED_FOR']);
-        }
-
-        $this->assertEquals('5.6.7.8', $ip);
+        $this->assertEquals('172.20.0.1', $ip);
     }
 
     /**
-     * Test get_client_ip from 172.31.x.x (edge of private range)
+     * Several trusted proxies can be listed: any of them is trusted.
      */
-    public function testGetClientIpFromPrivate172Edge(): void
+    public function testGetClientIpTrustsAnyListedProxy(): void
     {
-        $backupRemote = $_SERVER['REMOTE_ADDR'] ?? null;
-        $backupXff = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
-
-        $_SERVER['REMOTE_ADDR'] = '172.31.255.255';
-        $_SERVER['HTTP_X_FORWARDED_FOR'] = '9.10.11.12';
-
-        $ip = RouteController::get_client_ip();
-
-        if ($backupRemote !== null) {
-            $_SERVER['REMOTE_ADDR'] = $backupRemote;
-        } else {
-            unset($_SERVER['REMOTE_ADDR']);
-        }
-        if ($backupXff !== null) {
-            $_SERVER['HTTP_X_FORWARDED_FOR'] = $backupXff;
-        } else {
-            unset($_SERVER['HTTP_X_FORWARDED_FOR']);
-        }
+        $ip = $this->resolveClientIp([
+            'REMOTE_ADDR' => '172.31.255.255',
+            'HTTP_X_FORWARDED_FOR' => '9.10.11.12',
+        ], '10.0.0.2, 172.31.255.255');
 
         $this->assertEquals('9.10.11.12', $ip);
     }

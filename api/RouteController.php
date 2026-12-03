@@ -1485,17 +1485,17 @@ class RouteController
 	 *
 	 * SECURITY: Only trusts X-Forwarded-For/X-Real-IP headers when:
 	 * - REMOTE_ADDR is a known trusted proxy (configured via SMARTAUTH_TRUSTED_PROXIES)
-	 * - OR REMOTE_ADDR is a private/localhost IP (backward compatibility)
+	 * - OR, without that list, REMOTE_ADDR is the local machine (127.x.x.x, ::1)
 	 *
 	 * Configuration:
 	 * - SMARTAUTH_TRUSTED_PROXIES: Comma-separated list of trusted proxy IPs
 	 *   Example: "10.0.0.1,10.0.0.2,192.168.1.100"
 	 *
-	 * Private IP ranges auto-trusted (for reverse proxy setups):
-	 * - 127.x.x.x (localhost)
-	 * - 10.x.x.x (Class A private)
-	 * - 172.16-31.x.x (Class B private)
-	 * - 192.168.x.x (Class C private)
+	 * Private ranges (10.x, 172.16-31.x, 192.168.x) are NOT trusted by default:
+	 * any device of a shop or office network lives there and could otherwise
+	 * send X-Real-IP / X-Forwarded-For to choose its own rate-limit bucket. A
+	 * reverse proxy on another host, or in a Docker network, must be listed in
+	 * SMARTAUTH_TRUSTED_PROXIES.
 	 *
 	 * @return string Client IP address (validated format)
 	 */
@@ -1518,14 +1518,12 @@ class RouteController
 			// (Docker, LAN) could forge the client IP.
 			$trustForwardedHeaders = in_array($remoteAddr, $trustedList, true);
 		} else {
-			// Backward-compatible fallback (no allow-list configured): trust the
-			// usual reverse-proxy ranges (loopback + RFC 1918).
+			// No allow-list configured: only a reverse proxy on the same host
+			// (loopback) is trusted. A peer from a private range is not: on a
+			// shop or office network, any device could forge its client IP.
 			$trustForwardedHeaders = (
 				empty($remoteAddr)
-				|| preg_match('/^127\./i', $remoteAddr)
-				|| preg_match('/^10\./i', $remoteAddr)
-				|| preg_match('/^172\.(1[6-9]|2\d|3[01])\./i', $remoteAddr)
-				|| preg_match('/^192\.168\./i', $remoteAddr)
+				|| self::_isLoopbackIp($remoteAddr)
 			);
 		}
 
@@ -1566,13 +1564,10 @@ class RouteController
 						if (in_array($candidate, $trustedList, true)) {
 							continue; // skip known proxies, keep peeling from the right
 						}
-					} elseif (self::_isPrivateOrLoopbackIp($candidate)) {
-						// No allow-list: internal hops (loopback / RFC 1918) are
-						// proxies, not the real client - keep peeling toward the
-						// rightmost public IP (the peer the outermost internal hop
-						// actually saw). Without this, the nearest proxy IP would
-						// be returned and all clients behind it would collapse to
-						// a single IP for rate limiting.
+					} elseif (self::_isLoopbackIp($candidate)) {
+						// No allow-list: only loopback hops are proxies. A private
+						// address on the right of the chain is a real client of the
+						// local network, as seen by the trusted local proxy.
 						continue;
 					}
 					$remoteAddr = $candidate;
@@ -1598,22 +1593,18 @@ class RouteController
 	}
 
 	/**
-	 * True if the IP is loopback or in an RFC 1918 private range.
+	 * True if the IP is the local machine (127.x.x.x or ::1).
 	 *
-	 * Used to peel internal proxy hops off the X-Forwarded-For chain when no
-	 * explicit trusted-proxy allow-list (SMARTAUTH_TRUSTED_PROXIES) is set.
+	 * Without an explicit trusted-proxy allow-list (SMARTAUTH_TRUSTED_PROXIES),
+	 * only such a peer is trusted to forward the client IP, and only such hops
+	 * are peeled off the X-Forwarded-For chain.
 	 *
 	 * @param string $ip IP address to test
-	 * @return bool True for loopback / private ranges
+	 * @return bool True for a loopback address
 	 */
-	private static function _isPrivateOrLoopbackIp($ip)
+	private static function _isLoopbackIp($ip)
 	{
-		return (bool) (
-			preg_match('/^127\./', $ip)
-			|| preg_match('/^10\./', $ip)
-			|| preg_match('/^172\.(1[6-9]|2\d|3[01])\./', $ip)
-			|| preg_match('/^192\.168\./', $ip)
-		);
+		return $ip === '::1' || (bool) preg_match('/^127\./', $ip);
 	}
 
 	/**
