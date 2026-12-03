@@ -89,7 +89,9 @@ parameters:
 		# caller uses; a plain id => label map is what the core passes elsewhere.
 		-
 			message: '#Parameter \#2 \$array of method Form::selectarray\(\) expects#'
-			path: admin/smartauth_oauth_clients.php
+			paths:
+				- admin/smartauth_oauth_clients.php
+				- user_tab.php
 		# FormSetupItem::setAsSelect() same story, with the admin setup page.
 		-
 			message: '#Parameter \#1 \$fieldOptions of method FormSetupItem::setAsSelect\(\) expects#'
