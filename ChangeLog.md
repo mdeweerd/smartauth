@@ -1,5 +1,18 @@
 # CHANGELOG SMARTAUTH FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## Prochaine version
+
+Offer in the apps the choices of a list, radio or checkbox extrafield made by the admin
+
+## 2.0.78 -- 20261203
+
+Filter the token list on draft tokens, and find every disabled token under Disabled
+Stop LAN devices dodging login limits with a fake IP (thanks to contrib from Robot Solauv)
+List in Trusted proxies any proxy not on the same host (thanks to contrib from Robot Solauv)
+Search, sort and page a user's devices, tokens, API logs (thanks to contrib from Robot Solauv)
+Hide a user's sessions from who may only read user cards (thanks to contrib from Robot Solauv)
+Rename a phone once and see the new name in all its apps (thanks to contrib from Robot Solauv)
+
 ## 2.0.76 -- 20261130
 
 Filter the token list on expired tokens, no longer counted among the enabled ones
