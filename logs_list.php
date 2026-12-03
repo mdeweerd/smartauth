@@ -223,6 +223,10 @@ if ($userid > 0) {
 	// Sub-tab of the user card: readable by whoever may read the card, as
 	// the other sub-tabs of its SmartAuth tab.
 	smartauthUserTabCheckAccess($user, $userid);
+	// The connections of another user also need the right to read SmartAuth.
+	if (!smartauthUserTabCanReadLists($user, $userid)) {
+		accessforbidden();
+	}
 	if ($cardUser->fetch($userid, '', '', 1) <= 0) {
 		accessforbidden();
 	}

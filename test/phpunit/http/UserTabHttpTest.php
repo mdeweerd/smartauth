@@ -38,6 +38,9 @@ class UserTabHttpTest extends SmartAuthSessionTestCase
     /** No right on the users: their own card only. */
     private const NOREAD = 'usertab_noread';
 
+    /** Reads the other user cards, without the right to read SmartAuth. */
+    private const CARD_READER = 'usertab_cardreader';
+
     /** Owner of the logical devices of the device tests, may edit their own card. */
     private const OWNER = 'usertab_owner';
 
@@ -64,6 +67,7 @@ class UserTabHttpTest extends SmartAuthSessionTestCase
             self::seedTwoUsersWithTokensAndLogs();
             self::createSessionUser(self::VIEWER, array_merge(array(self::rightIdOf('user', 'user', 'lire')), self::smartauthRights(['read'])));
             self::createSessionUser(self::NOREAD);
+            self::createSessionUser(self::CARD_READER, array(self::rightIdOf('user', 'user', 'lire')));
             self::$ownerId = self::createSessionUser(self::OWNER, array(self::rightIdOf('user', 'self', 'creer')));
         });
     }
@@ -383,6 +387,27 @@ class UserTabHttpTest extends SmartAuthSessionTestCase
 
         $ownId = (int) self::databaseHandle()->query("SELECT rowid FROM llx_user WHERE login = '" . self::NOREAD . "'")->fetchColumn();
         $this->assertStringNotContainsString('Access denied', self::requestAs(self::NOREAD, 'GET', self::tokensOf($ownId))['body'], 'A user must read the tokens of their own card');
+    }
+
+    /**
+     * The lists of the SmartAuth tab show the sessions of a user (IP addresses,
+     * browsers, dates): reading the other users is not enough to see theirs,
+     * the right to read SmartAuth is needed too. One's own lists stay open.
+     *
+     * @return void
+     */
+    public function testSubTabsOfAnotherCardNeedTheRightToReadSmartAuth(): void
+    {
+        foreach (array('/custom/smartauth/user_tab.php?id=' . self::ADMIN_ID, self::tokensOf(self::ADMIN_ID), self::logsOf(self::ADMIN_ID)) as $path) {
+            $body = self::requestAs(self::CARD_READER, 'GET', $path)['body'];
+            $this->assertStringContainsString('Access denied', $body, $path . ' is open to a reader of the users without the right to read SmartAuth');
+            $this->assertStringNotContainsString(self::ADMIN_IP, $body);
+        }
+
+        $ownId = (int) self::databaseHandle()->query("SELECT rowid FROM llx_user WHERE login = '" . self::CARD_READER . "'")->fetchColumn();
+        foreach (array('/custom/smartauth/user_tab.php?id=' . $ownId, self::tokensOf($ownId), self::logsOf($ownId)) as $path) {
+            $this->assertStringNotContainsString('Access denied', self::requestAs(self::CARD_READER, 'GET', $path)['body'], $path . ': a user must read the lists of their own card');
+        }
     }
 
     /**

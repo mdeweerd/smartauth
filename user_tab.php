@@ -154,6 +154,14 @@ if ($qrIsForOtherUser) {
 	$qrCanPair = $qrTargetUser->fetch((int) $id) > 0 && SmartAuthQrPairing::canPairForOtherUser($user, $qrTargetUser);
 }
 
+// The devices of another user also need the right to read SmartAuth, as
+// their tokens and API connections (smartauthUserTabCanReadLists()).
+// Pairing a device for him needs it as well: Dolibarr grants the read right
+// of a module with any other of its rights.
+if (!smartauthUserTabCanReadLists($user, $id)) {
+	accessforbidden();
+}
+
 $object = new User($db);
 $result = $object->fetch($id, '', '', 1);
 $object->getrights();

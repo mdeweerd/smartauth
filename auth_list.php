@@ -232,6 +232,10 @@ if ($userid > 0) {
 	// Sub-tab of the user card: readable by whoever may read the card, as
 	// the other sub-tabs of its SmartAuth tab.
 	$permissiontodisable = smartauthUserTabCheckAccess($user, $userid);
+	// The tokens of another user also need the right to read SmartAuth.
+	if (!smartauthUserTabCanReadLists($user, $userid)) {
+		accessforbidden();
+	}
 	// Whoever may edit the card deletes its tokens, as the SmartAuth tab of
 	// the card always allowed.
 	$permissiontodelete = $permissiontodisable;

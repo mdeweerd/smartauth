@@ -88,6 +88,30 @@ function smartauthUserTabCheckAccess($user, $targetUserId)
 }
 
 /**
+ * Whether a user may read the lists of the SmartAuth tab of a user card
+ * (devices, tokens, API connections), once the card itself may be read
+ * (smartauthUserTabCheckAccess()).
+ *
+ * The lists show the sessions of the user: IP addresses, browsers, dates.
+ * Reading the other users is not enough to see them, as in the token list of
+ * the menu, which shows a reader their own tokens only: on the card of
+ * another user, the right to read SmartAuth objects is needed too. Everyone
+ * reads the lists of their own card.
+ *
+ * @param User $user         User browsing the card
+ * @param int  $targetUserId User whose card is displayed
+ * @return bool
+ */
+function smartauthUserTabCanReadLists($user, $targetUserId)
+{
+	if ((int) $user->id === (int) $targetUserId || !empty($user->admin)) {
+		return true;
+	}
+
+	return $user->hasRight('smartauth', 'read');
+}
+
+/**
  * Print the header of the SmartAuth tab of a user card (user tabs and banner),
  * then open the sub-tab $active. Same layout as a core list shown in the card
  * of its parent (eventorganization/conferenceorbooth_list.php in a thirdparty
