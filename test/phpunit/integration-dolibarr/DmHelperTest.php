@@ -555,6 +555,108 @@ class DmHelperTest extends DolibarrRealTestCase
     }
 
     /**
+     * A select extrafield typed by the administrator reaches the app with its
+     * choices (Dolibarr keeps them in param[name]['options'], key => label).
+     */
+    public function testExtrafieldsFilterSendsTheChoicesOfASelect(): void
+    {
+        $extrafields = $this->createMockExtrafields('test_element', 'access', [
+            'type' => 'select',
+            'param' => ['options' => ['free' => 'Libre', 'key' => 'Clé chez le gardien']],
+        ]);
+
+        $result = $this->helper->extrafieldsFilter('test_element', 'options_access', 'frontkey', $extrafields);
+
+        $this->assertSame('select', $result['type']);
+        $this->assertSame([
+            ['label' => 'Libre', 'value' => 'free'],
+            ['label' => 'Clé chez le gardien', 'value' => 'key'],
+        ], $result['options']);
+    }
+
+    /**
+     * A radio extrafield is a list of choices with one value, not a yes / no
+     * switch.
+     */
+    public function testExtrafieldsFilterSendsARadioAsASelectWithItsChoices(): void
+    {
+        $extrafields = $this->createMockExtrafields('test_element', 'floor', [
+            'type' => 'radio',
+            'param' => ['options' => ['0' => 'Rez-de-chaussée', '1' => 'Étage']],
+        ]);
+
+        $result = $this->helper->extrafieldsFilter('test_element', 'options_floor', 'frontkey', $extrafields);
+
+        $this->assertSame('select', $result['type']);
+        $this->assertArrayNotHasKey('typeVariant', $result);
+        $this->assertSame([
+            ['label' => 'Rez-de-chaussée', 'value' => '0'],
+            ['label' => 'Étage', 'value' => '1'],
+        ], $result['options']);
+    }
+
+    /**
+     * A checkbox extrafield is a list of choices with several values.
+     */
+    public function testExtrafieldsFilterSendsACheckboxAsAMultipleChoice(): void
+    {
+        $extrafields = $this->createMockExtrafields('test_element', 'tools', [
+            'type' => 'checkbox',
+            'param' => ['options' => ['ladder' => 'Échelle', 'drill' => 'Perceuse']],
+        ]);
+
+        $result = $this->helper->extrafieldsFilter('test_element', 'options_tools', 'frontkey', $extrafields);
+
+        $this->assertSame('check', $result['type']);
+        $this->assertSame('checkbox', $result['typeVariant']);
+        $this->assertTrue($result['multiple']);
+        $this->assertSame(['ladder', 'drill'], array_column($result['options'], 'value'));
+    }
+
+    /**
+     * Witness: a field that is not a fixed list keeps its type and gets no
+     * options key.
+     */
+    public function testExtrafieldsFilterLeavesOtherTypesWithoutChoices(): void
+    {
+        $extrafields = $this->createMockExtrafields('test_element', 'ref', [
+            'type' => 'varchar',
+            'param' => ['options' => ['x' => 'X']],
+        ]);
+
+        $result = $this->helper->extrafieldsFilter('test_element', 'options_ref', 'frontkey', $extrafields);
+
+        $this->assertSame('varchar', $result['type']);
+        $this->assertArrayNotHasKey('options', $result);
+    }
+
+    /**
+     * Same as the select test above, on an extrafield really declared through
+     * ExtraFields::addExtraField(): the choices sit where Dolibarr stores them.
+     */
+    public function testExtrafieldsFilterReadsTheChoicesOfARealSelectExtrafield(): void
+    {
+        global $conf;
+        require_once DOL_DOCUMENT_ROOT . '/core/class/extrafields.class.php';
+        $name = 'satest_access_' . substr(md5(uniqid('', true)), 0, 6);
+        $ef = new \ExtraFields($this->db);
+        $ok = $ef->addExtraField($name, 'Accès', 'select', 900, '', 'societe', 0, 0, '', ['options' => ['free' => 'Libre', 'key' => 'Clé chez le gardien']], 1, '', 1, '', '', $conf->entity, '', '1');
+        $this->assertGreaterThan(0, $ok, 'addExtraField failed: ' . $ef->error);
+        try {
+            $loaded = new \ExtraFields($this->db);
+            $loaded->fetch_name_optionals_label('societe');
+
+            $result = $this->helper->extrafieldsFilter('societe', 'options_' . $name, 'frontkey', $loaded);
+
+            $this->assertSame('select', $result['type']);
+            $this->assertSame(['free', 'key'], array_column($result['options'], 'value'));
+            $this->assertSame(['Libre', 'Clé chez le gardien'], array_column($result['options'], 'label'));
+        } finally {
+            $ef->delete($name, 'societe');
+        }
+    }
+
+    /**
      * Helper to create a complete mock extrafields object
      */
     private function createMockExtrafields(string $element, string $fieldName, array $overrides = []): \stdClass

@@ -651,6 +651,8 @@ class dmHelper
 			}
 		}
 
+		$this->_describeStaticListExtrafield($ret, $objectElement, str_replace('options_', '', $dolikey), $extrafields);
+
 		//new type(not yet available into dolibarr core)
 		//for that the solution is to use a special prefix for fields like "smartphoto_"
 		//then we convert it into application type like doc :
@@ -688,6 +690,56 @@ class dmHelper
 		// print " pour $objectElement  / $dolikey :: " . json_encode($extrafields->attributes[$objectElement]['label'][$dolikey]);
 		$ret['is_extrafield'] = true;
 		return $ret;
+	}
+
+	/**
+	 * Choices of an extrafield whose values come from a fixed list typed by the
+	 * administrator: select (one value), radio (one value) and checkbox
+	 * (several values). Dolibarr keeps that list in
+	 * attributes[elem]['param'][name]['options'] (key => label), which the
+	 * generic attribute loop never reads: such a field reached the app
+	 * without any choice, and radio / checkbox as a yes / no switch.
+	 *
+	 * @param   array<string, mixed>  $ret            Descriptor being built, completed in place.
+	 * @param   string                $objectElement  Extrafield element (fichinter, societe...).
+	 * @param   string                $name           Extrafield name, without the options_ prefix.
+	 * @param   \ExtraFields          $extrafields    Loaded extrafields.
+	 * @return  void
+	 */
+	private function _describeStaticListExtrafield(array &$ret, $objectElement, $name, $extrafields)
+	{
+		global $langs;
+
+		$rawType = (string) ($extrafields->attributes[$objectElement]['type'][$name] ?? '');
+		if (!in_array($rawType, array('select', 'radio', 'checkbox'), true)) {
+			return;
+		}
+
+		$choices = $extrafields->attributes[$objectElement]['param'][$name]['options'] ?? null;
+		$ret['options'] = array();
+		if (is_array($choices)) {
+			foreach ($choices as $key => $label) {
+				if ((string) $key === '') {
+					continue;
+				}
+				$ret['options'][] = array(
+					'label' => is_string($label) && $label !== '' ? $langs->transnoentities($label) : (string) $key,
+					'value' => (string) $key,
+				);
+			}
+		}
+		if (count($ret['options']) === 0) {
+			dol_syslog("[SmartAuth] dmHelper extrafield $objectElement.$name ($rawType) has no choice in its param, sent without options", LOG_WARNING);
+		}
+
+		if ($rawType === 'radio') {
+			$ret['type'] = 'select';
+			unset($ret['typeVariant']);
+		} elseif ($rawType === 'checkbox') {
+			$ret['type'] = 'check';
+			$ret['typeVariant'] = 'checkbox';
+			$ret['multiple'] = true;
+		}
 	}
 
 	/**
