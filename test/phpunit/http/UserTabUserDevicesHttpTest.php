@@ -3,13 +3,13 @@
 namespace SmartAuth\Tests\Http;
 
 /**
- * Actions of the "My devices" block of the SmartAuth tab (user_tab.php) on
+ * Mass actions of the devices sub-tab of the SmartAuth tab (user_tab.php) on
  * the logical devices of the user (llx_smartauth_user_devices), posted over
  * HTTP with a real Dolibarr session, as the browser sends them.
  *
- * Revoke disables a device and keeps its row, delete removes the row, one at
- * a time or for a selection. A device of another user listed in the request
- * is left untouched, without an error.
+ * Revoke disables a device and keeps its row, delete removes the row, for one
+ * device or for a selection. A device of another user slipped into the
+ * selection of one's own card is left untouched, without an error.
  *
  * Copyright (c) 2026 Eric Seigne <eric.seigne@cap-rel.fr>
  *
@@ -61,13 +61,30 @@ class UserTabUserDevicesHttpTest extends SmartAuthSessionTestCase
     }
 
     /**
-     * POST an action of the block with the CSRF token of the page.
+     * POST the "revoke" mass action of the list with the CSRF token of the page.
      *
+     * @param int[] $deviceIds
+     */
+    private function revoke(array $deviceIds, bool $withToken = true): void
+    {
+        $this->postList(['massaction' => 'revoke', 'confirmmassaction' => 'Confirm', 'toselect' => $deviceIds], $withToken);
+    }
+
+    /**
+     * POST the confirmed deletion of a selection ("deletedevices").
+     *
+     * @param int[] $deviceIds
+     */
+    private function delete(array $deviceIds, bool $withToken = true): void
+    {
+        $this->postList(['action' => 'deletedevices', 'confirm' => 'yes', 'toselect' => $deviceIds], $withToken);
+    }
+
+    /**
      * @param array<string, mixed> $fields
      */
-    private function postAction(string $action, array $fields, bool $withToken = true): void
+    private function postList(array $fields, bool $withToken): void
     {
-        $fields['action'] = $action;
         if ($withToken) {
             $fields['token'] = self::csrfToken(self::adminLogin(), self::TAB_URL);
         }
@@ -81,7 +98,7 @@ class UserTabUserDevicesHttpTest extends SmartAuthSessionTestCase
     {
         $device = self::seedUserDevice(self::ADMIN_ID, 'Revoked phone');
 
-        $this->postAction('userdevicerevoke', ['user_device_id' => $device]);
+        $this->revoke([$device]);
 
         $this->assertSame(9, self::userDeviceStatus($device), 'Revoke must disable the device, not remove it');
     }
@@ -93,7 +110,7 @@ class UserTabUserDevicesHttpTest extends SmartAuthSessionTestCase
     {
         $device = self::seedUserDevice(self::ADMIN_ID, 'Deleted phone');
 
-        $this->postAction('userdevicedelete', ['user_device_id' => $device]);
+        $this->delete([$device]);
 
         $this->assertNull(self::userDeviceStatus($device), 'Delete must remove the row, not only disable it');
     }
@@ -106,7 +123,7 @@ class UserTabUserDevicesHttpTest extends SmartAuthSessionTestCase
         $selected = self::seedUserDevice(self::ADMIN_ID, 'Selected phone');
         $kept = self::seedUserDevice(self::ADMIN_ID, 'Unselected phone');
 
-        $this->postAction('userdevicemassrevoke', ['user_device_ids' => [$selected]]);
+        $this->revoke([$selected]);
 
         $this->assertSame(9, self::userDeviceStatus($selected));
         $this->assertSame(1, self::userDeviceStatus($kept), 'A device left unchecked must stay active');
@@ -121,7 +138,7 @@ class UserTabUserDevicesHttpTest extends SmartAuthSessionTestCase
         $second = self::seedUserDevice(self::ADMIN_ID, 'Second phone');
         $kept = self::seedUserDevice(self::ADMIN_ID, 'Unselected phone');
 
-        $this->postAction('userdevicemassdelete', ['user_device_ids' => [$first, $second]]);
+        $this->delete([$first, $second]);
 
         $this->assertNull(self::userDeviceStatus($first));
         $this->assertNull(self::userDeviceStatus($second));
@@ -136,9 +153,8 @@ class UserTabUserDevicesHttpTest extends SmartAuthSessionTestCase
         $foreign = self::seedUserDevice(self::$otherUserId, 'Foreign phone');
         $own = self::seedUserDevice(self::ADMIN_ID, 'Own phone');
 
-        $this->postAction('userdevicedelete', ['user_device_id' => $foreign]);
-        $this->postAction('userdevicerevoke', ['user_device_id' => $foreign]);
-        $this->postAction('userdevicemassdelete', ['user_device_ids' => [$foreign, $own]]);
+        $this->revoke([$foreign]);
+        $this->delete([$foreign, $own]);
 
         $this->assertSame(1, self::userDeviceStatus($foreign), 'The device of another user must be neither revoked nor deleted');
         $this->assertNull(self::userDeviceStatus($own), 'The own device of the same selection is still deleted');
@@ -148,8 +164,9 @@ class UserTabUserDevicesHttpTest extends SmartAuthSessionTestCase
     {
         $device = self::seedUserDevice(self::ADMIN_ID, 'Forged phone');
 
-        $this->postAction('userdevicedelete', ['user_device_id' => $device], false);
+        $this->delete([$device], false);
+        $this->revoke([$device], false);
 
-        $this->assertSame(1, self::userDeviceStatus($device), 'A cross-site POST must not delete a device');
+        $this->assertSame(1, self::userDeviceStatus($device), 'A cross-site POST must neither delete nor revoke a device');
     }
 }
