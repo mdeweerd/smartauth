@@ -214,7 +214,7 @@ if (in_array($qrpairAction, array('qrpairstatus', 'qrpairconfirm', 'qrpaircancel
 		exit;
 	}
 
-	$qrEntity = (int) ($conf->entity ?? 1);
+	$qrEntity = (int) $conf->entity;
 	$qrRepo = new SmartAuthQrPairing($db);
 	$qrRow = $qrRepo->findByPairingId($qrPairingId, $qrEntity);
 	if ($qrRow === null) {
@@ -310,7 +310,7 @@ if ($qrpairAction === 'qrpairgenerate' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') 
 		accessforbidden();
 	}
 
-	$qrEntity = (int) ($conf->entity ?? 1);
+	$qrEntity = (int) $conf->entity;
 	$qrRepo = new SmartAuthQrPairing($db);
 
 	// Cancel any pairing the user already has in flight (multi-tab, earlier
@@ -469,7 +469,7 @@ if (empty($reshook)) {
 					}
 				}
 			}
-			setEventMessages($langs->trans($action === 'deletedevices' ? 'SmartAuthUserDeviceMassDeleted' : 'SmartAuthUserDeviceMassRevoked', $nbDevicesDone), null, 'mesgs');
+			setEventMessages($langs->trans($action === 'deletedevices' ? 'SmartAuthUserDeviceMassDeleted' : 'SmartAuthUserDeviceMassRevoked', (string) $nbDevicesDone), null, 'mesgs');
 		}
 
 		header('Location: ' . $listUrl, true, 303);
@@ -485,6 +485,8 @@ if (empty($reshook)) {
 
 $form = new Form($db);
 
+// The hooks take $object by reference: it is still the user of the card.
+/** @var User $object */
 $person_name = !empty($object->firstname) ? $object->lastname . ", " . $object->firstname : $object->lastname;
 $title = $person_name . " - " . $langs->trans('SmartAuth');
 $help_url = '';
@@ -595,7 +597,7 @@ if ($object->id) {
 		$deviceToRename = $userDeviceRepo->findById($userDeviceId, $userDeviceEntity);
 		if ($deviceToRename !== null && (int) $deviceToRename['fk_user'] === (int) $id) {
 			$formquestion = array(
-				array('type' => 'text', 'name' => 'new_label', 'label' => $langs->trans('SmartAuthUserDeviceLabel'), 'value' => dol_escape_htmltag((string) $deviceToRename['label']), 'morecss' => 'minwidth200'),
+				array('type' => 'text', 'name' => 'new_label', 'label' => $langs->trans('SmartAuthUserDeviceLabel'), 'value' => dol_escape_htmltag((string) $deviceToRename['label']), 'values' => array(), 'default' => '', 'size' => '', 'morecss' => 'minwidth200', 'moreattr' => '', 'style' => ''),
 			);
 			print $form->formconfirm($listUrl . '&user_device_id=' . $userDeviceId, $langs->trans('RenameDevice'), '', 'confirm_rename', $formquestion, '', 1);
 		}
@@ -616,7 +618,7 @@ if ($object->id) {
 	// =====================================================================
 	$qrCardHtml = '';
 	if ($qrCanPair) {
-		$qrEntity = (int) ($conf->entity ?? 1);
+		$qrEntity = (int) $conf->entity;
 		$qrRepoUI = new SmartAuthQrPairing($db);
 
 		// Two render modes:
@@ -771,7 +773,7 @@ if ($object->id) {
 	// Confirmation of the deletion, as massactions_pre.tpl.php asks it but for
 	// the action "deletedevices" (see the actions above).
 	if ($massaction == 'predelete') {
-		print $form->formconfirm($_SERVER["PHP_SELF"] . '?id=' . ((int) $id), $langs->trans("ConfirmMassDeletion"), $langs->trans("ConfirmMassDeletionQuestion", count($toselect)), "deletedevices", null, '', 0, 200, 500, 1);
+		print $form->formconfirm($_SERVER["PHP_SELF"] . '?id=' . ((int) $id), $langs->trans("ConfirmMassDeletion"), $langs->trans("ConfirmMassDeletionQuestion", count($toselect)), "deletedevices", '', '', 0, 200, 500, 1);
 	}
 
 	$moreforfilter = '';

@@ -76,14 +76,6 @@ if (!$res && file_exists("../../../main.inc.php")) {
 if (!$res) {
 	die("Include of main fails");
 }
-/**
- * The main.inc.php has been included so the following variable are now defined:
- * @var Conf $conf
- * @var DoliDB $db
- * @var HookManager $hookmanager
- * @var Translate $langs
- * @var User $user
- */
 
 require_once DOL_DOCUMENT_ROOT . '/core/class/html.formcompany.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/date.lib.php';
@@ -307,7 +299,7 @@ if (empty($reshook)) {
 				$nbDeletedLogs++;
 			}
 		}
-		setEventMessages($langs->trans('RecordsDeleted', $nbDeletedLogs), null, 'mesgs');
+		setEventMessages($langs->trans('RecordsDeleted', (string) $nbDeletedLogs), null, 'mesgs');
 	}
 
 	// Mass actions
@@ -592,7 +584,7 @@ if ($userid > 0) {
 	// the user card, reads "delete" as the deletion of that user and requires
 	// the right to delete users.
 	if ($massaction == 'predelete') {
-		print $form->formconfirm($_SERVER["PHP_SELF"] . '?userid=' . $userid, $langs->trans("ConfirmMassDeletion"), $langs->trans("ConfirmMassDeletionQuestion", count($toselect)), "deletelogs", null, '', 0, 200, 500, 1);
+		print $form->formconfirm($_SERVER["PHP_SELF"] . '?userid=' . $userid, $langs->trans("ConfirmMassDeletion"), $langs->trans("ConfirmMassDeletionQuestion", count($toselect)), "deletelogs", '', '', 0, 200, 500, 1);
 	}
 } else {
 	include DOL_DOCUMENT_ROOT . '/core/tpl/massactions_pre.tpl.php';

@@ -76,14 +76,6 @@ if (!$res && file_exists("../../../main.inc.php")) {
 if (!$res) {
 	die("Include of main fails");
 }
-/**
- * The main.inc.php has been included so the following variable are now defined:
- * @var Conf $conf
- * @var DoliDB $db
- * @var HookManager $hookmanager
- * @var Translate $langs
- * @var User $user
- */
 
 require_once DOL_DOCUMENT_ROOT . '/core/class/html.formcompany.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/date.lib.php';
@@ -323,7 +315,7 @@ if (empty($reshook)) {
 				$nbDisabledTokens++;
 			}
 		}
-		setEventMessages($langs->trans('TokensMassRevoked', $nbDisabledTokens), null, 'mesgs');
+		setEventMessages($langs->trans('TokensMassRevoked', (string) $nbDisabledTokens), null, 'mesgs');
 	}
 
 	// Deletion confirmed in a user card (see the confirmation below).
@@ -335,7 +327,7 @@ if (empty($reshook)) {
 				$nbDeletedTokens++;
 			}
 		}
-		setEventMessages($langs->trans('TokensMassDeleted', $nbDeletedTokens), null, 'mesgs');
+		setEventMessages($langs->trans('TokensMassDeleted', (string) $nbDeletedTokens), null, 'mesgs');
 	}
 
 	// Rename the device of a token, from the dialog opened by the pencil of
@@ -354,13 +346,14 @@ if (empty($reshook)) {
 		$sql .= " WHERE t.rowid = " . $tokenId . " AND t.entity IN (" . getEntity('auth') . ")";
 		$resql = $db->query($sql);
 		$tokenToRename = $resql ? $db->fetch_object($resql) : null;
+		$tokenOwnerId = $tokenToRename ? (int) $tokenToRename->fk_authid : 0;
 		if (!$tokenToRename || $deviceLabel === ''
-			|| !smartauthCanRenameTokenDevice($user, (int) $tokenToRename->fk_authid, (string) $tokenToRename->auth_element, $userid, $permissiontodisable)) {
+			|| !smartauthCanRenameTokenDevice($user, $tokenOwnerId, (string) $tokenToRename->auth_element, $userid, $permissiontodisable)) {
 			dol_syslog('[SmartAuth] auth_list: rename refused on token #' . $tokenId . ' for user ' . ((int) $user->id), LOG_WARNING);
 			setEventMessages($langs->trans("TokenNotFound"), null, 'errors');
 		} elseif (!empty($tokenToRename->fk_user_device)) {
 			$userDeviceRepo = new SmartAuthUserDevice($db);
-			if ($userDeviceRepo->rename((int) $tokenToRename->fk_user_device, (int) $tokenToRename->fk_authid, $deviceLabel, (int) $conf->entity)) {
+			if ($userDeviceRepo->rename((int) $tokenToRename->fk_user_device, $tokenOwnerId, $deviceLabel, (int) $conf->entity)) {
 				setEventMessages($langs->trans("DeviceRenamed"), null, 'mesgs');
 			} else {
 				setEventMessages($langs->trans("SmartAuthUserDeviceRenameRefused"), null, 'errors');
@@ -641,7 +634,7 @@ if ($action == 'editdevicelabel') {
 	$tokenToRename = $resqlTokenToRename ? $db->fetch_object($resqlTokenToRename) : null;
 	if ($tokenToRename && smartauthCanRenameTokenDevice($user, (int) $tokenToRename->fk_authid, (string) $tokenToRename->auth_element, $userid, $permissiontodisable)) {
 		$formquestion = array(
-			array('type' => 'text', 'name' => 'device_label', 'label' => $langs->trans('SmartAuthUserDeviceLabel'), 'value' => dol_escape_htmltag((string) ($tokenToRename->phone_label ?? $tokenToRename->label)), 'morecss' => 'minwidth200'),
+			array('type' => 'text', 'name' => 'device_label', 'label' => $langs->trans('SmartAuthUserDeviceLabel'), 'value' => dol_escape_htmltag((string) ($tokenToRename->phone_label ?? $tokenToRename->label)), 'values' => array(), 'default' => '', 'size' => '', 'morecss' => 'minwidth200', 'moreattr' => '', 'style' => ''),
 		);
 		print $form->formconfirm($_SERVER["PHP_SELF"] . '?token_id=' . $tokenId . $param . '&sortfield=' . urlencode($sortfield) . '&sortorder=' . urlencode($sortorder) . '&page=' . ((int) $page), $langs->trans('RenameDevice'), '', 'confirm_renamedevice', $formquestion, '', 1);
 	}
@@ -702,7 +695,7 @@ if ($userid > 0) {
 	// the user card, reads "delete" as the deletion of that user and requires
 	// the right to delete users.
 	if ($massaction == 'predelete') {
-		print $form->formconfirm($_SERVER["PHP_SELF"] . '?userid=' . $userid, $langs->trans("ConfirmMassDeletion"), $langs->trans("ConfirmMassDeletionQuestion", count($toselect)), "deletetokens", null, '', 0, 200, 500, 1);
+		print $form->formconfirm($_SERVER["PHP_SELF"] . '?userid=' . $userid, $langs->trans("ConfirmMassDeletion"), $langs->trans("ConfirmMassDeletionQuestion", count($toselect)), "deletetokens", '', '', 0, 200, 500, 1);
 	}
 } else {
 	include DOL_DOCUMENT_ROOT . '/core/tpl/massactions_pre.tpl.php';
@@ -882,10 +875,13 @@ while ($i < $imaxinloop) {
 
 	// Rename the device of the token, and see its history (the API connections made with it)
 	$rowActions = '';
-	if (!empty($obj->fk_device_id) && smartauthCanRenameTokenDevice($user, (int) $obj->fk_authid, (string) $obj->auth_element, $userid, $permissiontodisable)) {
-		$rowActions .= '<a class="editfielda marginrightonly" href="' . $_SERVER["PHP_SELF"] . '?action=editdevicelabel&token_id=' . ((int) $obj->rowid) . $param . '&sortfield=' . urlencode($sortfield) . '&sortorder=' . urlencode($sortorder) . '&page=' . ((int) $page) . '&token=' . newToken() . '">' . img_edit($langs->transnoentitiesnoconv('RenameDevice')) . '</a>';
+	$rowTokenId = (int) $obj->rowid;
+	$rowOwnerId = (int) $obj->fk_authid;
+	$rowAuthElement = (string) $obj->auth_element;
+	if (!empty($obj->fk_device_id) && smartauthCanRenameTokenDevice($user, $rowOwnerId, $rowAuthElement, $userid, $permissiontodisable)) {
+		$rowActions .= '<a class="editfielda marginrightonly" href="' . $_SERVER["PHP_SELF"] . '?action=editdevicelabel&token_id=' . $rowTokenId . $param . '&sortfield=' . urlencode($sortfield) . '&sortorder=' . urlencode($sortorder) . '&page=' . ((int) $page) . '&token=' . newToken() . '">' . img_edit($langs->transnoentitiesnoconv('RenameDevice')) . '</a>';
 	}
-	$rowActions .= '<a class="marginrightonly" href="' . dol_buildpath('/smartauth/logs_list.php', 1) . '?search_fk_key=' . ((int) $obj->rowid) . ($userid > 0 ? '&userid=' . $userid : '') . '">' . img_picto($langs->trans('ViewHistory'), 'fa-history') . '</a>';
+	$rowActions .= '<a class="marginrightonly" href="' . dol_buildpath('/smartauth/logs_list.php', 1) . '?search_fk_key=' . $rowTokenId . ($userid > 0 ? '&userid=' . $userid : '') . '">' . img_picto($langs->trans('ViewHistory'), 'fa-history') . '</a>';
 
 	//erics
 	// $object->appuid = $object->getModuleName($object->appuid);

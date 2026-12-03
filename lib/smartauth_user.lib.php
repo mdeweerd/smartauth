@@ -108,7 +108,7 @@ function smartauthUserTabCanReadLists($user, $targetUserId)
 		return true;
 	}
 
-	return $user->hasRight('smartauth', 'read');
+	return (bool) $user->hasRight('smartauth', 'read');
 }
 
 /**
