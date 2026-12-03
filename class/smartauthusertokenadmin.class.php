@@ -88,9 +88,11 @@ class SmartAuthUserTokenAdmin
      * @param array<int|string> $tokenIds Selected ids (toselect[])
      * @param string $entityList Comma-separated entity ids, as getEntity() returns
      * @param int $ownerId Restrict to tokens of this user, 0 for no restriction
+     * @param string $authElement Restrict to tokens of this kind of owner
+     *                            ('user'), '' for no restriction
      * @return array<int,int> token id => owner user id (fk_authid)
      */
-    public function filterActionable(array $tokenIds, string $entityList, int $ownerId): array
+    public function filterActionable(array $tokenIds, string $entityList, int $ownerId, string $authElement = ''): array
     {
         $ids = array();
         foreach ($tokenIds as $one) {
@@ -114,6 +116,9 @@ class SmartAuthUserTokenAdmin
         $sql .= " AND entity IN (" . implode(',', $entities) . ")";
         if ($ownerId > 0) {
             $sql .= " AND fk_authid = " . (int) $ownerId;
+        }
+        if ($authElement !== '') {
+            $sql .= " AND auth_element = '" . $this->db->escape($authElement) . "'";
         }
         $resql = $this->db->query($sql);
         if (!$resql) {
