@@ -47,7 +47,7 @@ Expired tokens are automatically cleaned up by the scheduled task if cleanup is 
 
 | Option | Description |
 |--------|-------------|
-| SMARTAUTH_TRUSTED_PROXIES | List of your trusted proxy IP addresses, separated by commas (example: `10.0.0.1,172.17.0.1`). When a request comes from one of these addresses, the `X-Forwarded-For` header is used to determine the real client IP address. Private IP addresses (127.x, 10.x, 172.16-31.x, 192.168.x) are automatically considered trusted. Leave empty if you do not use a reverse proxy with a public IP address. |
+| SMARTAUTH_TRUSTED_PROXIES | List of the IP addresses of your reverse proxies, separated by commas (example: `10.0.0.1,172.17.0.1`). When a request comes from one of these addresses, SmartAuth reads the real client IP address from the `X-Real-IP` or `X-Forwarded-For` header. Without this list, only a proxy on the same machine as Dolibarr (127.x, `::1`) is trusted: a device of the local network cannot choose the address it presents. List here any reverse proxy on another machine or in a Docker container, otherwise every client appears with the address of the proxy and they all share the same login attempt limits. |
 
 ## Scheduled task
 

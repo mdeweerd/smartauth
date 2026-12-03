@@ -1,8 +1,8 @@
 ---
-title: "SmartAuth 2.0.70 : documents privés, inscription et mot de passe oublié verrouillés, tableau de bord juste"
-summary: "Les applications SmartMaker ne publient plus les documents par un lien public de Dolibarr. L'inscription fait choisir le mot de passe depuis le mail de confirmation, le lien de réinitialisation ne part qu'à l'adresse du compte, et une série d'accès indus aux appareils, notifications et jetons d'autrui est fermée. Le tableau de bord affiche enfin des chiffres exacts."
+title: "SmartAuth 2.0.78 : limites de connexion fiables sur le réseau local, et les sessions de chaque utilisateur en listes Dolibarr"
+summary: "Un appareil du réseau local ne peut plus contourner les limites de tentatives de connexion en annonçant une fausse adresse IP. L'onglet SmartAuth de la fiche utilisateur présente ses appareils, ses jetons et ses connexions en listes Dolibarr complètes. Un appareil utilisé tous les jours reste connecté 90 jours, et l'on sait pourquoi une session s'arrête."
 type: release
-version: "2.0.70"
+version: "2.0.78"
 focus: security
 project: smartauth
 maturity: stable
@@ -12,71 +12,89 @@ dolibarr_max: 24
 locale: fr_FR
 ---
 
-Cette version est avant tout une version de sécurité : installez-la sans
-attendre, en particulier si vos applications affichent des documents ou si
-l'inscription libre est ouverte.
+Cette version regroupe les changements publiés depuis la 2.0.70.
 
-## Les documents ne sont plus publiés par un lien public
+## Des limites de connexion qui tiennent sur le réseau local
 
-Pour chaque document listé par une application SmartMaker, SmartAuth créait un
-lien de partage public de Dolibarr : un lien qui ouvre le fichier sans connexion
-et n'expire jamais. Les applications reçoivent maintenant une référence privée,
-qui n'ouvre rien par elle-même : chaque téléchargement vérifie les droits de
-l'utilisateur connecté, et il est inscrit dans le journal de l'API.
+SmartAuth limite par adresse IP les tentatives de connexion, de renouvellement
+de jeton, d'appairage par QR code et de réinitialisation de mot de passe. Il
+croyait jusqu'ici l'adresse annoncée par les en-têtes `X-Real-IP` et
+`X-Forwarded-For` dès qu'une requête venait d'une adresse privée. Dans un
+magasin ou un bureau, où toutes les tablettes et tous les postes ont une adresse
+privée, n'importe quel appareil pouvait donc changer d'adresse à chaque essai et
+passer outre ces limites.
 
-Les liens créés par les versions précédentes restent publics : retirez le
-partage des fichiers qui ne doivent pas l'être, dans l'onglet **Fichiers
-joints** de leur fiche.
+Sans réglage, SmartAuth ne croit plus que le proxy installé sur la même machine
+que Dolibarr. Un reverse proxy situé sur une autre machine ou dans un conteneur
+Docker se déclare dans le réglage **IPs des proxies de confiance**.
 
-## Inscription et mot de passe oublié
+## Les sessions de chaque utilisateur en listes Dolibarr
 
-- Le mot de passe se choisit sur la page ouverte par le lien du mail de
-  confirmation, plus dans le formulaire d'inscription : on ne peut plus inscrire
-  l'adresse d'un tiers pour prendre son compte à la confirmation.
-- Le lien de réinitialisation ne part qu'à l'adresse de l'utilisateur, plus à
-  celle de sa société ou de son contact, souvent une boîte partagée.
-- Le formulaire "mot de passe oublié" refuse une demande venue d'un autre site,
-  et le mail "vous avez déjà un compte" part au plus une fois par délai
-  d'attente et cinq fois par jour pour une même adresse.
-- Les tentatives de connexion, d'inscription et d'obtention de jeton sont
-  comptées avant d'être vérifiées : une rafale simultanée atteint la limite.
-- Le portail SSO refuse un identifiant d'une autre entité, et la suppression
-  d'un compte inscrit en libre-service désactive ses accès au portail.
+L'onglet **SmartAuth** de la fiche utilisateur se divise en trois sous-onglets :
+**Appareils**, **Jetons** et **Connexions API**. Ce sont des listes Dolibarr
+complètes, avec filtres, tri, pagination, choix des colonnes et actions de
+masse : révoquer ou supprimer des appareils, désactiver ou supprimer des jetons.
+Elles ne s'arrêtent plus aux cinq dernières lignes, et l'historique d'un jeton
+s'ouvre en un clic.
 
-## Les appareils, notifications et jetons d'autrui hors d'atteinte
+Renommer un appareil, depuis ses jetons ou depuis la liste des appareils,
+renomme le téléphone et toutes ses applications : un seul nom s'affiche partout.
 
-- Un utilisateur ne peut plus renommer ni s'approprier l'appareil d'un autre,
-  ni recevoir ses notifications push ; le journal des notifications ne montre à
-  un non-administrateur que les siennes.
-- Un lien piégé ne peut plus révoquer ni supprimer les jetons d'un utilisateur
-  depuis l'onglet **SmartAuth** de sa fiche, et le bouton **Annuler** des fiches
-  de jeton et d'appareil ne renvoie plus vers un autre site.
-- Les actions d'administration du client OAuth vérifient le jeton de sécurité
-  de la page, et le tableau de bord échappe l'adresse e-mail des utilisateurs.
+Ces listes montrent les adresses IP et les navigateurs de l'utilisateur : sur la
+fiche d'un autre, les consulter demande désormais le droit de lecture de
+SmartAuth.
 
-## Un tableau de bord qui dit juste
+## Rester connecté sur un appareil utilisé tous les jours
 
-Les connexions échouées comptent les vrais échecs et non chaque
-rafraîchissement de jeton, y compris sous PostgreSQL. L'évolution hebdomadaire
-des jetons actifs et le taux de réussite des rafraîchissements, bloqués à 0 %,
-affichent leur vraie valeur. Le tableau de bord et la liste des journaux de
-l'API sont traduits, et leur filtre par appareil fonctionne sur Dolibarr 19 à
-21.
+Une application SmartMaker renouvelle son jeton d'accès toutes les heures.
+SmartAuth limitait ce renouvellement à cent fois par appareil : une application
+ouverte toute la journée redemandait le mot de passe au bout d'une à deux
+semaines. Cette limite devient une durée : un appareil reste connecté 90 jours
+après sa connexion, quel que soit l'usage qu'on en fait, puis demande le mot de
+passe une fois. Un appareil laissé de côté pendant 30 jours doit toujours se
+reconnecter.
 
-## Synchronisation hors ligne et intégrateurs
+La durée se règle par la constante `SMARTAUTH_TOKEN_FAMILY_MAX_DAYS`, en jours.
+La valeur 0 supprime la limite, ce qui est déconseillé : une session volée
+resterait valable tant qu'elle sert.
 
-- Une même modification envoyée deux fois en même temps ne crée plus deux
-  fiches, une suppression n'efface plus une fiche modifiée entre-temps, et
-  l'application apprend quels champs n'ont pas été enregistrés.
-- Le champ `share` des listes de documents porte la référence privée ; il
-  s'utilise comme avant avec `?q=` ou `file/{hash}`.
-- Les listes de choix qui liraient une colonne secrète sont refusées, un compte
-  bancaire ne peut plus être rattaché à une société hors du périmètre de
-  l'utilisateur, et les filtres numériques refusent ce qui n'est pas un nombre.
+Un appareil qui renvoie sa demande de renouvellement, sur un réseau mobile
+instable par exemple, n'est plus déconnecté pour autant.
 
-Le détail est dans les
-[nouveautés de la version 2.0.70](https://doc.cap-rel.fr/smartauth/nouveautes-2-0#version-2-0-70).
+## Savoir pourquoi un appareil a été déconnecté
+
+SmartAuth ferme une session quand son jeton de renouvellement est présenté une
+deuxième fois, le signe d'un jeton copié, ou quand elle atteint sa durée
+maximale. La requête refusée apparaît alors dans les journaux de l'onglet
+**SmartAuth** de la fiche utilisateur, avec la raison dans la colonne
+**Message**. Il faut pour cela que le journal soit activé (**Activer la collecte
+des journaux (logs) webs**, dans la configuration du module).
+
+La liste des jetons du même onglet se filtre sur les jetons expirés, qui ne sont
+plus comptés parmi les jetons actifs.
+
+## Un journal de l'API plus parlant
+
+- Une requête refusée porte sa raison et l'utilisateur qui l'a envoyée.
+- Chaque connexion et chaque renouvellement de jeton est rattaché à son jeton et
+  à son utilisateur.
+- Les photos, les documents et les autres réponses sont journalisés avec leur
+  vrai type et leur vraie taille.
+- La colonne **Élément**, toujours vide, est masquée.
+
+## Ouvrir l'application depuis le QR code
+
+Le QR code de l'onglet **SmartAuth** ouvre l'application d'un module, et son
+adresse s'affiche avec lui.
 
 ## Mise à jour
 
-Remplacez le dossier du module : aucune réactivation n'est nécessaire.
+1. Remplacez le dossier du module, puis désactivez et réactivez-le : depuis la
+   2.0.70, la base gagne une table et deux colonnes dans le journal de l'API.
+   Tant que le module n'est pas réactivé, le journal continue d'être rempli,
+   sans l'utilisateur ni la raison des refus.
+2. Si votre reverse proxy est sur une autre machine ou dans un conteneur Docker,
+   déclarez son adresse dans **IPs des proxies de confiance**. Sinon, tous les
+   clients apparaissent avec l'adresse du proxy et partagent les mêmes limites.
+3. Donnez le droit de lecture de SmartAuth à ceux qui consultent les sessions des
+   autres utilisateurs depuis leur fiche.

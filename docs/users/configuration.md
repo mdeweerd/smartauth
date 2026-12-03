@@ -46,7 +46,7 @@ Les jetons périmés sont automatiquement nettoyés par la tâche planifiée si 
 
 | Option | Description |
 |--------|-------------|
-| SMARTAUTH_TRUSTED_PROXIES | Liste des adresses IP de vos proxies de confiance, séparées par des virgules (exemple : `10.0.0.1,172.17.0.1`). Lorsqu'une requête provient d'une de ces adresses, l'en-tête `X-Forwarded-For` est utilisé pour déterminer l'adresse IP réelle du client. Les adresses IP privées (127.x, 10.x, 172.16-31.x, 192.168.x) sont automatiquement considérées comme de confiance. Laissez vide si vous n'utilisez pas de reverse proxy avec une adresse IP publique. |
+| SMARTAUTH_TRUSTED_PROXIES | Liste des adresses IP de vos reverse proxies, séparées par des virgules (exemple : `10.0.0.1,172.17.0.1`). Lorsqu'une requête provient d'une de ces adresses, SmartAuth lit l'adresse IP réelle du client dans les en-têtes `X-Real-IP` ou `X-Forwarded-For`. Sans cette liste, seul un proxy installé sur la même machine que Dolibarr (127.x, `::1`) est cru : un appareil du réseau local ne peut pas choisir l'adresse qu'il présente. Déclarez ici tout reverse proxy situé sur une autre machine ou dans un conteneur Docker, sinon tous les clients apparaissent avec l'adresse du proxy et partagent les mêmes limites de tentatives de connexion. |
 
 ## Tâche planifiée
 

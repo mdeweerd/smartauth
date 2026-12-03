@@ -33,7 +33,7 @@ SmartAuth detects replay attacks. If an already used refresh token is presented 
 
 ### How do I revoke all of a user's tokens?
 
-Go to the Dolibarr user record, **SmartAuth** tab. You will see all active tokens and can revoke them individually. For a bulk revocation, use the token list from **Tools > SmartAuth > Tokens**.
+Go to the Dolibarr user record, **SmartAuth** tab, **Tokens** sub-tab. Check the tokens to revoke, or all of them at once with the box in the header of the list, then choose the **Disable** mass action. A disabled token can no longer renew its session either.
 
 ### What is the lifetime of a token?
 

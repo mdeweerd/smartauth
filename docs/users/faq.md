@@ -32,7 +32,7 @@ SmartAuth détecte les attaques replay. Si un refresh token déjà utilisé est 
 
 ### Comment révoquer tous les jetons d'un utilisateur ?
 
-Rendez-vous dans la fiche de l'utilisateur Dolibarr, onglet **SmartAuth**. Vous visualisez tous les jetons actifs et pouvez les révoquer individuellement. Pour une révocation massive, utilisez la liste des jetons depuis **Outils > SmartAuth > Jetons**.
+Rendez-vous dans la fiche de l'utilisateur Dolibarr, onglet **SmartAuth**, sous-onglet **Jetons**. Cochez les jetons à révoquer, ou tous à la fois avec la case de l'en-tête de la liste, puis choisissez l'action de masse **Désactiver**. Un jeton désactivé ne peut plus non plus renouveler sa session.
 
 ### Quelle est la durée de vie d'un jeton ?
 

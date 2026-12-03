@@ -104,9 +104,31 @@ Les journaux contiennent :
 
 SmartAuth ajoute un onglet **SmartAuth** dans la fiche de chaque utilisateur Dolibarr.
 
-![Onglet SmartAuth dans la fiche utilisateur montrant les jetons et l'historique](screenshots/onglet-utilisateur.webp)
+![Onglet SmartAuth dans la fiche utilisateur, avec ses sous-onglets Appareils, Jetons et Connexions API](screenshots/onglet-utilisateur.webp)
 
-Cet onglet affiche :
+Cet onglet se divise en trois sous-onglets. Ce sont des listes Dolibarr : filtres
+de recherche, tri, pagination, choix des colonnes et actions de masse.
 
-- Les derniers jetons d'API de l'utilisateur avec un lien vers la liste complète
-- L'historique des connexions réalisées par cet utilisateur
+- **Appareils** : les téléphones et les postes de l'utilisateur, avec les
+  applications connectées sur chacun. Sur sa propre fiche, ou avec le droit
+  d'appairer un appareil pour les autres, la carte d'appairage par QR code
+  s'affiche à droite. Les actions de masse **Révoquer la sélection** et **Supprimer** sont
+  réservées au propriétaire des appareils.
+- **Jetons** : les jetons d'API de l'utilisateur. Les actions de masse
+  **Désactiver** et **Supprimer** s'appliquent aux jetons cochés. Sur chaque
+  ligne, l'icône historique ouvre le sous-onglet **Connexions API** filtré sur ce
+  jeton.
+- **Connexions API** : les requêtes faites avec les jetons de l'utilisateur.
+
+L'icône crayon renomme un appareil, depuis **Appareils** comme depuis **Jetons** :
+le téléphone et toutes ses applications prennent le nouveau nom, qui s'affiche
+partout.
+
+Qui peut faire quoi :
+
+- Chacun consulte les listes de sa propre fiche.
+- Sur la fiche d'un autre utilisateur, il faut le droit de lire les utilisateurs
+  et le droit de lecture de SmartAuth, ou être administrateur.
+- Désactiver ou supprimer des jetons et renommer un appareil demandent le droit
+  de modifier la fiche : la sienne, ou celle des autres utilisateurs.
+- Seuls les administrateurs suppriment des connexions.

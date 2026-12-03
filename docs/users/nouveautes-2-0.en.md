@@ -6,6 +6,122 @@ description: "All the new features, security fixes and improvements of the Smart
 
 # What's new in version 2.0
 
+## Version 2.0.78
+
+Released on December 3, 2026. It also brings the content of 2.0.76, which was
+not distributed: see its section below.
+
+### Login limits can no longer be bypassed from the local network
+
+SmartAuth limits per IP address the attempts to log in, renew a token, pair a
+device by QR code and reset a password. Behind a reverse proxy, it reads the
+address of the client from the `X-Real-IP` and `X-Forwarded-For` headers. It
+trusted these headers as soon as a request came from a private address: in a
+shop or an office, any device of the local network could announce a different
+address on each attempt and get around these limits.
+
+Without any setting, SmartAuth now only trusts a proxy on the same machine as
+Dolibarr.
+
+### The devices, tokens and connections of a user in sub-tabs
+
+The **SmartAuth** tab of the user record has three sub-tabs: **Devices**,
+**Tokens** and **API connections**. They are Dolibarr lists, with filters,
+sorting, pagination, column selection and mass actions, and they no longer stop
+at the last five rows. See [Usage](/smartauth/utilisation).
+
+- Mass actions replace the buttons of each row: revoke or delete devices,
+  disable or delete tokens.
+- The history icon of a token opens its connections, instead of the history
+  window.
+- The **Device** column of the token lists shows the name of the device after
+  its reference.
+- The token list can also be filtered on draft tokens, and **Disabled** gathers
+  every token shown as disabled.
+
+### One name per device
+
+Renaming a device from the user record, in **Devices** as well as in **Tokens**,
+renames the phone and all its applications. Before, the pencil of the tokens
+only changed the name of one application: the phone kept the old name.
+
+### Who sees the sessions of the other users
+
+The lists of another user's record show their sessions: IP addresses, browsers,
+dates. Reading them now needs, on top of the right to read users, the right to
+read SmartAuth or being an administrator. Everyone still sees the lists of their
+own record.
+
+Renaming a device from the record needs the right to edit that record. A
+technician who may not edit their own record renames their phone from the app.
+
+### Update
+
+1. Replace the `smartauth` folder with the one of the 2.0.78 archive, then
+   disable and enable the module again: the database gains a table and two
+   columns in the API log (a change of 2.0.76). Until the module is reactivated,
+   the log keeps being filled, without the user or the reason of the refusals.
+2. If your reverse proxy is on another machine or in a Docker container, enter
+   its address in **Trusted proxy IPs** (see
+   [Configuration](/smartauth/configuration)). Otherwise every client appears
+   with the address of the proxy and they all share the same limits: a few wrong
+   passwords would be enough to block everyone's logins. A proxy on the same
+   machine as Dolibarr needs nothing.
+3. Give the right to read SmartAuth to those who need to see the sessions of the
+   other users from their record.
+
+## Version 2.0.76
+
+Prepared on November 30, 2026 but not distributed: its content ships with
+2.0.78. It also includes the changes of versions 2.0.71, 2.0.72 and 2.0.74,
+described here.
+
+### Stay signed in on a device used every day
+
+A SmartMaker application renews its access token every hour. SmartAuth capped
+this renewal at one hundred times per device: an application open all day long
+asked for the password again after one or two weeks.
+
+- This cap becomes a duration: a device stays signed in for 90 days after its
+  login, however much it is used, then asks for the password once.
+- A device left unused for 30 days still has to sign in again.
+- The duration is set by the `SMARTAUTH_TOKEN_FAMILY_MAX_DAYS` constant, in
+  days. The value 0 removes the bound, which is not advised: a stolen session
+  would then stay valid as long as it is used.
+- A device that sends its renewal request again, on an unstable mobile network
+  for example, is no longer signed out for it.
+
+### Know why a device was signed out
+
+SmartAuth ends a session when its refresh token is presented a second time, the
+sign of a copied token, or when it reaches its maximum duration. The refused
+request then shows in the logs of the **SmartAuth** tab of the user card, with
+the reason in the **Message** column. The log must be enabled for that
+(**Enable collection of web logs**, in the module setup).
+
+The token list of the same tab can be filtered on expired tokens, which are no
+longer counted among the active ones.
+
+### A more informative API log
+
+- A refused request carries its reason and the user who sent it.
+- Every login and every token renewal is attached to its token and its user.
+- Photos, documents and every other response are logged with their real type
+  and size.
+- The **Element** column, always empty, is hidden.
+
+### Open the application from the QR code
+
+The QR code of the **SmartAuth** tab opens the application of a module, and its
+address is shown with it.
+
+### Update
+
+1. Replace the `smartauth` folder with the one of the 2.0.76 archive.
+2. Disable then enable the module again: the database gains a table and two
+   columns in the API log. Until the module is enabled again, the log keeps
+   being filled, without the user or the reason of refusals.
+
 ## Version 2.0.70
 
 Released on November 18, 2026. This is first of all a security release: it

@@ -6,6 +6,131 @@ description: "Toutes les nouveautés, corrections de sécurité et amélioration
 
 # Nouveautés de la version 2.0
 
+## Version 2.0.78
+
+Version publiée le 3 décembre 2026. Elle rassemble aussi le contenu de la
+2.0.76, qui n'a pas été diffusée : voir sa section ci-dessous.
+
+### Les limites de connexion ne se contournent plus depuis le réseau local
+
+SmartAuth limite par adresse IP les tentatives de connexion, de renouvellement
+de jeton, d'appairage par QR code et de réinitialisation de mot de passe.
+Derrière un reverse proxy, il lit l'adresse du client dans les en-têtes
+`X-Real-IP` et `X-Forwarded-For`. Il croyait ces en-têtes dès qu'une requête
+venait d'une adresse privée : dans un magasin ou un bureau, n'importe quel
+appareil du réseau local pouvait annoncer une adresse différente à chaque essai
+et passer outre ces limites.
+
+Sans réglage, SmartAuth ne croit plus que le proxy installé sur la même machine
+que Dolibarr.
+
+### Les appareils, jetons et connexions d'un utilisateur en sous-onglets
+
+L'onglet **SmartAuth** de la fiche utilisateur se divise en trois sous-onglets :
+**Appareils**, **Jetons** et **Connexions API**. Ce sont des listes Dolibarr,
+avec filtres, tri, pagination, choix des colonnes et actions de masse, et elles
+ne s'arrêtent plus aux cinq dernières lignes. Voir
+[Onglet utilisateur](/smartauth/utilisation#onglet-utilisateur).
+
+- Les actions de masse remplacent les boutons de chaque ligne : révoquer ou
+  supprimer des appareils, désactiver ou supprimer des jetons.
+- L'icône historique d'un jeton ouvre ses connexions, à la place de la fenêtre
+  d'historique.
+- La colonne **Appareil** des listes de jetons montre le nom de l'appareil après
+  sa référence.
+- La liste des jetons se filtre aussi sur les jetons en brouillon, et
+  **Désactivé** regroupe tous les jetons affichés comme désactivés.
+
+### Un seul nom par appareil
+
+Renommer un appareil depuis la fiche utilisateur, dans **Appareils** comme dans
+**Jetons**, renomme le téléphone et toutes ses applications. Avant, le crayon des
+jetons ne changeait que le nom d'une application : le téléphone gardait l'ancien
+nom.
+
+### Qui voit les sessions des autres utilisateurs
+
+Les listes de la fiche d'un autre utilisateur montrent ses sessions : adresses
+IP, navigateurs, dates. Les consulter demande désormais, en plus du droit de
+lire les utilisateurs, le droit de lecture de SmartAuth ou d'être
+administrateur. Chacun voit toujours les listes de sa propre fiche.
+
+Renommer un appareil depuis la fiche demande le droit de modifier cette fiche.
+Un technicien qui n'a pas le droit de modifier sa propre fiche renomme son
+téléphone depuis l'application.
+
+### Mise à jour
+
+1. Remplacez le dossier `smartauth` par celui de l'archive 2.0.78, puis
+   désactivez et réactivez le module : la base gagne une table et deux colonnes
+   dans le journal de l'API (changement de la 2.0.76). Tant que le module n'est
+   pas réactivé, le journal continue d'être rempli, sans l'utilisateur ni la
+   raison des refus.
+2. Si votre reverse proxy est sur une autre machine ou dans un conteneur Docker,
+   déclarez son adresse dans **IPs des proxies de confiance** (voir
+   [Configuration](/smartauth/configuration)). Sinon, tous les clients
+   apparaissent avec l'adresse du proxy et partagent les mêmes limites : quelques
+   mots de passe erronés suffiraient à bloquer les connexions de tout le monde.
+   Un proxy installé sur la même machine que Dolibarr ne demande rien.
+3. Donnez le droit de lecture de SmartAuth à ceux qui doivent consulter les
+   sessions des autres utilisateurs depuis leur fiche.
+
+## Version 2.0.76
+
+Version préparée le 30 novembre 2026 mais non diffusée : son contenu est livré
+avec la 2.0.78. Elle reprend aussi les changements des versions 2.0.71, 2.0.72
+et 2.0.74, décrits ici.
+
+### Rester connecté sur un appareil utilisé tous les jours
+
+Une application SmartMaker renouvelle son jeton d'accès toutes les heures.
+SmartAuth limitait ce renouvellement à cent fois par appareil : une application
+ouverte toute la journée redemandait le mot de passe au bout d'une à deux
+semaines.
+
+- Cette limite devient une durée : un appareil reste connecté 90 jours après sa
+  connexion, quel que soit l'usage qu'on en fait, puis demande le mot de passe
+  une fois.
+- Un appareil laissé de côté pendant 30 jours doit toujours se reconnecter.
+- La durée se règle par la constante `SMARTAUTH_TOKEN_FAMILY_MAX_DAYS`, en
+  jours. La valeur 0 supprime la limite, ce qui est déconseillé : une session
+  volée resterait valable tant qu'elle sert.
+- Un appareil qui renvoie sa demande de renouvellement, sur un réseau mobile
+  instable par exemple, n'est plus déconnecté pour autant.
+
+### Savoir pourquoi un appareil a été déconnecté
+
+SmartAuth ferme une session quand son jeton de renouvellement est présenté une
+deuxième fois, le signe d'un jeton copié, ou quand elle atteint sa durée
+maximale. La requête refusée apparaît alors dans les journaux de l'onglet
+**SmartAuth** de la fiche utilisateur, avec la raison dans la colonne
+**Message**. Il faut pour cela que le journal soit activé (**Activer la collecte
+des journaux (logs) webs**, dans la configuration du module).
+
+La liste des jetons du même onglet se filtre sur les jetons expirés, qui ne sont
+plus comptés parmi les jetons actifs.
+
+### Un journal de l'API plus parlant
+
+- Une requête refusée porte sa raison et l'utilisateur qui l'a envoyée.
+- Chaque connexion et chaque renouvellement de jeton est rattaché à son jeton et
+  à son utilisateur.
+- Les photos, les documents et les autres réponses sont journalisés avec leur
+  vrai type et leur vraie taille.
+- La colonne **Élément**, toujours vide, est masquée.
+
+### Ouvrir l'application depuis le QR code
+
+Le QR code de l'onglet **SmartAuth** ouvre l'application d'un module, et son
+adresse s'affiche avec lui.
+
+### Mise à jour
+
+1. Remplacez le dossier `smartauth` par celui de l'archive 2.0.76.
+2. Désactivez puis réactivez le module : la base gagne une table et deux
+   colonnes dans le journal de l'API. Tant que le module n'est pas réactivé, le
+   journal continue d'être rempli, sans l'utilisateur ni la raison des refus.
+
 ## Version 2.0.70
 
 Version publiée le 18 novembre 2026. C'est avant tout une version de sécurité :
