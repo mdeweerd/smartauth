@@ -64,8 +64,6 @@ ShowAuth=Show auth token
 ShowSmartAuthDevices=Show device
 SmartAuthDevices=SmartAuth Devices
 SmartAuthDevicess=SmartAuth Devices
-SmartAuthHereIsYourLastKeys=Here are your last API keys. Follow this link to see the <a href="%s">complete list</a>
-SmartAuthAPILogs=API connection history
 DeleteAuth=Delete auth token
 DeleteSmartAuthDevices=Delete device
 
@@ -98,23 +96,11 @@ ReplayAttacksDetected=Replay attacks detected
 #
 # User tab
 #
-TokenRevoked=Token successfully revoked
-ErrorRevokingToken=Error revoking token
 TokenNotFound=Token not found
-SmartAuthTokenDeleted=Token successfully deleted
-ErrorDeletingToken=Error deleting token
-DeleteToken=Delete token
-ConfirmDeleteToken=Are you sure you want to permanently delete this token? This action cannot be undone.
 DeviceRenamed=Device renamed successfully
 RenameDevice=Rename device
 ViewHistory=View history
-RevokeToken=Revoke token
-ConfirmRevokeToken=Are you sure you want to revoke this token? The device will be disconnected.
-EnterDeviceName=Enter device name:
-TokenActivityHistory=Token activity history
 Endpoint=Endpoint
-NoHistory=No history available
-ErrorLoadingHistory=Error loading history
 
 #
 # GeoIP
@@ -295,7 +281,6 @@ Permission47102902=Pair a device for another user (QR code of the user card)
 QrPairRegenerate=Generate a new QR code
 QrPairToggle=Collapse / expand the card
 Anonymous=anonymous
-SmartAuthHereIsYourLastLogs=Here are your last API connections. Follow this link to see the <a href="%s">complete list</a>
 
 # Public self-service portal
 SMARTAUTH_REGISTRATION_ENABLED=Allow self-registration (self-register)
@@ -329,21 +314,13 @@ SmartAuthUserDeviceInstalledYes=Yes, since %s
 SmartAuthUserDeviceInstalledYesNoDate=Yes
 SmartAuthUserDeviceInstalledNo=No, used in a browser
 SmartAuthUserDeviceInstalledUnknown=Unknown
-SmartAuthUserDeviceEmpty=No device registered for this user yet.
-SmartAuthUserDeviceRevokeAction=Revoke this device
-SmartAuthUserDeviceRevokeConfirm=Are you sure you want to revoke "%s"? Every open session on this device will be terminated.
-SmartAuthUserDeviceDeleteAction=Delete this device
-SmartAuthUserDeviceDeleteConfirm=Are you sure you want to permanently delete "%s"? Sessions will be terminated and the device removed from the list. This action cannot be undone.
 SmartAuthUserDeviceMassRevoke=Revoke selection
-SmartAuthUserDeviceMassDelete=Delete selection
-SmartAuthUserDeviceMassRevokeConfirm=Revoke all selected devices? Their sessions will be terminated.
-SmartAuthUserDeviceMassDeleteConfirm=Permanently delete all selected devices? This action cannot be undone.
 SmartAuthUserDeviceMassRevoked=%s device(s) revoked
 SmartAuthUserDeviceMassDeleted=%s device(s) deleted
-RevokeSelectedTokens=Revoke selection
-DeleteSelectedTokens=Delete selection
-ConfirmRevokeSelectedTokens=Revoke all selected tokens? The matching devices will be disconnected.
-ConfirmDeleteSelectedTokens=Permanently delete all selected tokens? This action cannot be undone.
+SmartAuthUserDeviceRenameRefused=Rename refused: the name is empty or already used by another of your devices.
+SmartAuthUserTabDevices=Devices
+SmartAuthUserTabTokens=Tokens
+SmartAuthUserTabLogs=API connections
 TokensMassRevoked=%s token(s) revoked
 TokensMassDeleted=%s token(s) deleted
 SmartauthVapidKeys=Web Push - VAPID keys
@@ -381,7 +358,6 @@ SmartAuthNewVersionAvailable = SmartAuth: a newer version is available (installe
 SmartAuthPleaseWait = Please wait...
 NoData = No data
 Configuration = Configuration
-SmartAuthLoading = Loading
 Rename = Rename
 bytes = bytes
 SmartAuthHours = hours
@@ -395,7 +371,6 @@ AuthElementKey=SmartAuth key
 AuthElementSource=Link type
 smartAuthAppuid=Application
 SMARTAUTH_CLEAN_LOGS=Automatic cleanup of logs
-SmartAuthCloseDialog=Close
 SMARTAUTH_COLLECT_LOGS=Enable collection of web logs
 SMARTAUTH_COLLECT_LOGSTooltip=When enabled, every API request is recorded in the database so you can review the history of actions made through the API
 SMARTAUTH_DEFAULT_USER=Default user ID used for anonymous actions
@@ -404,7 +379,6 @@ SmartAuthDevicesMenu=Devices
 smartAuthLastIP=From IP
 SMARTAUTH_LAST_LOGS=Log retention period when automatic cleanup is enabled
 smartAuthSalt=Salt
-SmartAuthTime=Time
 SmartAuthTokensMenu=Tokens
 
 #

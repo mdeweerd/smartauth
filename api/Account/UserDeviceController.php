@@ -261,14 +261,12 @@ class UserDeviceController
         if ($conflict !== null && (int) $conflict['rowid'] !== $userDeviceId) {
             return [['error' => 'label_already_used'], 409];
         }
+        // rename() also copies the label on every technical device row, so
+        // that legacy code reading smartauth_devices.label sees the new name
+        // immediately.
         if (!$repo->rename($userDeviceId, $userId, $newLabel, $entity)) {
             return [['error' => 'rename_failed'], 500];
         }
-
-        // Propagate label to every technical device row (kept in sync so
-        // legacy code reading smartauth_devices.label still sees the new
-        // name immediately).
-        $this->propagateLabelToTechnicalDevices($userDeviceId, $userId, $entity, $newLabel);
 
         dol_syslog("[SmartAuth] UserDeviceController::rename user_device=$userDeviceId user=$userId new_label='$newLabel'", LOG_INFO);
 
@@ -457,23 +455,6 @@ class UserDeviceController
             ],
             200,
         ];
-    }
-
-    /**
-     * Propagate the new logical label to every technical device row that
-     * still points to this parent. Cheap one-shot UPDATE.
-     */
-    private function propagateLabelToTechnicalDevices(int $userDeviceId, int $userId, int $entity, string $newLabel): void
-    {
-        $db = $this->resolveDb();
-        $sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_devices";
-        $sql .= " SET label = '" . $db->escape($newLabel) . "'";
-        $sql .= " WHERE fk_user_device = " . (int) $userDeviceId;
-        $sql .= " AND fk_user_creat = " . (int) $userId;
-        $sql .= " AND entity = " . (int) $entity;
-        if (!$db->query($sql)) {
-            dol_syslog('[SmartAuth] UserDeviceController::propagateLabelToTechnicalDevices update failed', LOG_ERR);
-        }
     }
 
     /**

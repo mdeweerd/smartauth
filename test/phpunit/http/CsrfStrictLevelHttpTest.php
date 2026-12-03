@@ -6,8 +6,8 @@ namespace SmartAuth\Tests\Http;
  * The SmartAuth tab of the user card under MAIN_SECURITY_CSRF_WITH_TOKEN=3,
  * the default from Dolibarr 24 on. At this level main.inc.php refuses every
  * GET whose action is outside a short allowlist when no token is given: the
- * QR pairing status poll (qrpairstatus) and the token history modal
- * (viewhistory) were refused, so a scanned QR was never seen by the desktop.
+ * QR pairing status poll (qrpairstatus) was refused, so a scanned QR was
+ * never seen by the desktop.
  * The Dolibarr 18 of the harness applies level 3 the same way once set.
  *
  * Copyright (c) 2026 Eric Seigne <eric.seigne@cap-rel.fr>
@@ -83,19 +83,28 @@ class CsrfStrictLevelHttpTest extends SmartAuthSessionTestCase
     }
 
     /**
-     * The history modal fetches viewhistory with the token printed in the
-     * page script.
+     * The pencils of the devices and tokens lists open their rename dialog
+     * with the token printed in their link.
      */
-    public function testViewHistoryIsAcceptedWithStrictLevel(): void
+    public function testRenameDialogsOpenWithStrictLevel(): void
     {
-        $tokenId = self::seedToken(self::ADMIN_ID);
+        $pdo = self::databaseHandle();
+        $pdo->exec("INSERT INTO llx_smartauth_user_devices (fk_user, label, icon, date_creation, status, entity)"
+            . " VALUES (" . self::ADMIN_ID . ", 'Strict level phone', 'phone', '2026-01-01 00:00:00', 1, 1)");
+        self::seedToken(self::ADMIN_ID);
 
-        $page = $this->get(self::TAB_URL);
-        $this->assertSame(1, preg_match("/action=viewhistory&token_id=' \\+ token_id \\+ '&token=([^']+)'/", $page['body'], $m), 'The viewhistory URL carries no token');
+        $pages = array(
+            self::TAB_URL => array('editlabel', 'confirm_rename'),
+            '/custom/smartauth/auth_list.php?userid=' . self::ADMIN_ID => array('editdevicelabel', 'confirm_renamedevice'),
+        );
+        foreach ($pages as $url => list($editAction, $confirmAction)) {
+            $page = $this->get($url);
+            $this->assertSame(1, preg_match('/href="([^"]*action=' . $editAction . '[^"]*&token=[^"]+)"/', $page['body'], $m), 'No rename link carrying a token on ' . $url);
 
-        $response = $this->get(self::TAB_URL . '&action=viewhistory&token_id=' . $tokenId . '&token=' . rawurlencode($m[1]));
+            $dialog = $this->get(html_entity_decode($m[1]));
 
-        $this->assertStringNotContainsString('refused by CSRF protection', $response['body']);
-        $this->assertIsArray(json_decode($response['body'], true), 'viewhistory did not answer JSON: ' . substr($response['body'], 0, 200));
+            $this->assertStringNotContainsString('refused by CSRF protection', $dialog['body'], $url);
+            $this->assertStringContainsString($confirmAction, $dialog['body'], 'The rename dialog did not open on ' . $url);
+        }
     }
 }

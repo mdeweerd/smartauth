@@ -331,6 +331,20 @@ class SmartAuthUserDevice
     /**
      * Rename a user_device. Verifies ownership and label uniqueness
      * within the user's namespace. Returns true on success.
+     *
+     * The new label is also copied on every technical device row of the
+     * user_device (one per PWA on the phone), like linkTechnicalDevice():
+     * legacy paths reading llx_smartauth_devices.label directly (e-mail
+     * notifier, token lists) must show the name the user just chose. Every
+     * caller gets the copy: the app (UserDeviceController) and the pages of
+     * the user card (devices and tokens sub-tabs).
+     *
+     * @param int    $rowid          User device (llx_smartauth_user_devices.rowid)
+     * @param int    $expectedFkUser User who must own the device
+     * @param string $newLabel       New name, normalised here
+     * @param int    $entity         Entity of the device
+     * @return bool                  False when refused: device of another user,
+     *                               empty name or name of another device of the user
      */
     public function rename(int $rowid, int $expectedFkUser, string $newLabel, int $entity = 1): bool
     {
@@ -344,23 +358,46 @@ class SmartAuthUserDevice
             dol_syslog('[SmartAuth] SmartAuthUserDevice::rename - rowid=' . $rowid . ' not found for user ' . $expectedFkUser, LOG_WARNING);
             return false;
         }
-        if ($row['label'] === $newLabel) {
-            return true;
+        // Same label: nothing to write on the user_device, but its technical
+        // devices are still brought back to it below.
+        if ($row['label'] !== $newLabel) {
+            $existing = $this->findByLabel($expectedFkUser, $newLabel, $entity);
+            if ($existing !== null && (int) $existing['rowid'] !== (int) $rowid) {
+                dol_syslog('[SmartAuth] SmartAuthUserDevice::rename - label already used by rowid=' . (int) $existing['rowid'], LOG_INFO);
+                return false;
+            }
+            $sql = "UPDATE " . MAIN_DB_PREFIX . self::TABLE;
+            $sql .= " SET label = '" . $this->db->escape($newLabel) . "'";
+            $sql .= " WHERE rowid = " . (int) $rowid;
+            $sql .= " AND fk_user = " . (int) $expectedFkUser;
+            if (!$this->db->query($sql)) {
+                dol_syslog('[SmartAuth] SmartAuthUserDevice: rename failed: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
+                return false;
+            }
         }
-        $existing = $this->findByLabel($expectedFkUser, $newLabel, $entity);
-        if ($existing !== null && (int) $existing['rowid'] !== (int) $rowid) {
-            dol_syslog('[SmartAuth] SmartAuthUserDevice::rename - label already used by rowid=' . (int) $existing['rowid'], LOG_INFO);
-            return false;
-        }
-        $sql = "UPDATE " . MAIN_DB_PREFIX . self::TABLE;
-        $sql .= " SET label = '" . $this->db->escape($newLabel) . "'";
-        $sql .= " WHERE rowid = " . (int) $rowid;
-        $sql .= " AND fk_user = " . (int) $expectedFkUser;
-        if (!$this->db->query($sql)) {
-            dol_syslog('[SmartAuth] SmartAuthUserDevice: rename failed: ' . (method_exists($this->db, 'lasterror') ? $this->db->lasterror() : ''), LOG_ERR);
-            return false;
-        }
+        $this->propagateLabelToTechnicalDevices($rowid, $expectedFkUser, $entity, $newLabel);
         return true;
+    }
+
+    /**
+     * Copy the label of a user_device on every technical device row that
+     * still points to it. Cheap one-shot UPDATE; a failure is logged and
+     * does not undo the rename of the user_device.
+     *
+     * @param int    $userDeviceId User device (llx_smartauth_user_devices.rowid)
+     * @param int    $userId       Owner of the user device and of its technical devices
+     * @param int    $entity       Entity of the technical devices
+     * @param string $newLabel     Label to copy
+     * @return void
+     */
+    private function propagateLabelToTechnicalDevices(int $userDeviceId, int $userId, int $entity, string $newLabel): void
+    {
+        $sql = "UPDATE " . MAIN_DB_PREFIX . self::DEVICES_TABLE;
+        $sql .= " SET label = '" . $this->db->escape($newLabel) . "'";
+        $sql .= " WHERE fk_user_device = " . (int) $userDeviceId;
+        $sql .= " AND fk_user_creat = " . (int) $userId;
+        $sql .= " AND entity = " . (int) $entity;
+        $this->queryLogged($sql, 'propagateLabelToTechnicalDevices');
     }
 
     /**

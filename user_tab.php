@@ -26,7 +26,6 @@
  */
 
 // Load Dolibarr environment
-// Load Dolibarr environment
 $res = 0;
 // Try main.inc.php into web root known defined into CONTEXT_DOCUMENT_ROOT (not always defined)
 if (!$res && !empty($_SERVER["CONTEXT_DOCUMENT_ROOT"])) {
@@ -60,46 +59,39 @@ if (!$res && file_exists("../../../main.inc.php")) {
 if (!$res) {
 	die("Include of main fails");
 }
+/**
+ * The main.inc.php has been included so the following variable are now defined:
+ * @var Conf $conf
+ * @var DoliDB $db
+ * @var HookManager $hookmanager
+ * @var Translate $langs
+ * @var User $user
+ */
 
 require_once DOL_DOCUMENT_ROOT . '/core/lib/usergroups.lib.php';
-require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
-require_once DOL_DOCUMENT_ROOT . '/core/lib/images.lib.php';
-require_once DOL_DOCUMENT_ROOT . '/core/class/html.formfile.class.php';
-require_once DOL_DOCUMENT_ROOT . '/core/lib/functions.lib.php';
 
 // load module libraries
-dol_include_once('/smartauth/class/smartauth.class.php');
-dol_include_once('/smartauth/class/smartlogs.class.php');
 dol_include_once('/smartauth/class/smartauthqrpairing.class.php');
 dol_include_once('/smartauth/class/smartauthuserdevice.class.php');
-dol_include_once('/smartauth/class/smartauthusertokenadmin.class.php');
+dol_include_once('/smartauth/class/smartauthdevices.class.php');
 dol_include_once('/smartauth/api/RouteController.php');
 dol_include_once('/smartauth/api/ModulePathHelper.php');
-dol_include_once('/smartauth/lib/tools.php');
 dol_include_once('/smartauth/lib/smartauth.lib.php');
+dol_include_once('/smartauth/lib/smartauth_user.lib.php');
 
 // Load translation files required by page
 $langs->loadLangs(array('users', 'other', 'smartauth@smartauth'));
 
-$action = GETPOST('action', 'aZ09');
-$confirm = GETPOST('confirm');
-$id = (int) ((GETPOST('userid', 'int') ? GETPOST('userid', 'int') : GETPOST('id', 'int')));
-$ref = GETPOST('ref', 'alpha');
-$contextpage = GETPOST('contextpage', 'aZ') ? GETPOST('contextpage', 'aZ') : 'userdoc'; // To manage different context of search
-
-if (!isset($id) || empty($id)) {
-	accessforbidden();
-}
-
+$action     = GETPOST('action', 'aZ09');
 $massaction = GETPOST('massaction', 'alpha'); // The bulk action (combo box choice into lists)
-$cancel     = GETPOST('cancel', 'alpha'); // We click on a Cancel button
+$confirm    = GETPOST('confirm', 'alpha'); // Result of a confirmation
 $toselect   = GETPOST('toselect', 'array'); // Array of ids of elements selected into a list
-$backtopage = GETPOST('backtopage', 'alpha'); // Go back to a dedicated page
+$contextpage = GETPOST('contextpage', 'aZ') ? GETPOST('contextpage', 'aZ') : 'smartauthuserdevices'; // To manage different context of search
 $optioncss  = GETPOST('optioncss', 'aZ'); // Option for the css output (always '' except when 'print')
-$mode       = GETPOST('mode', 'aZ'); // The output mode ('list', 'kanban', 'hierarchy', 'calendar', ...)
+$id = (int) ((GETPOST('userid', 'int') ? GETPOST('userid', 'int') : GETPOST('id', 'int')));
 
 // Load variable for pagination
-$limit = 5; //hard
+$limit = (int) (GETPOST('limit', 'int') ? GETPOST('limit', 'int') : $conf->liste_limit);
 $sortfield = GETPOST('sortfield', 'aZ09comma');
 $sortorder = GETPOST('sortorder', 'aZ09comma');
 $page = (int) (GETPOSTISSET('pageplusone') ? ((int) GETPOST('pageplusone') - 1) : GETPOST("page", 'int'));
@@ -111,39 +103,41 @@ $offset = $limit * $page;
 $pageprev = $page - 1;
 $pagenext = $page + 1;
 
-// Define value to know what current user can do on users
-$canadduser = (!empty($user->admin) || $user->hasRight("user", "user", "write"));
-$canreaduser = (!empty($user->admin) || $user->hasRight("user", "user", "read"));
-$canedituser = (!empty($user->admin) || $user->hasRight("user", "user", "write"));
-$candisableuser = (!empty($user->admin) || $user->hasRight("user", "user", "delete"));
-$canreadgroup = $canreaduser;
-$caneditgroup = $canedituser;
-if (!empty($conf->global->MAIN_USE_ADVANCED_PERMS)) {
-	$canreadgroup = (!empty($user->admin) || $user->hasRight("user", "group_advance", "read"));
-	$caneditgroup = (!empty($user->admin) || $user->hasRight("user", "group_advance", "write"));
+// Definition of array of fields for columns of the list of the devices
+$arrayfields = array(
+	'ud.label' => array('label' => 'SmartAuthUserDeviceLabel', 'checked' => '1', 'position' => 10),
+	'session_count' => array('label' => 'SmartAuthUserDeviceSessions', 'checked' => '1', 'position' => 20),
+	'ud.install_mode' => array('label' => 'SmartAuthUserDeviceInstalled', 'checked' => '1', 'position' => 30),
+	'ud.date_lastseen' => array('label' => 'SmartAuthUserDeviceLastSeen', 'checked' => '1', 'position' => 40),
+	'ud.date_creation' => array('label' => 'DateCreation', 'checked' => '0', 'position' => 500),
+);
+
+// Default sort order (if not yet defined by previous GETPOST)
+if (!array_key_exists($sortfield, $arrayfields)) {
+	$sortfield = 'ud.date_lastseen';
 }
-// Define value to know what current user can do on properties of edited user
-if ($id) {
-	// $user est le user qui edite, $id est l'id de l'utilisateur edite
-	$caneditfield = ((($user->id == $id) && $user->hasRight("user", "self", "write"))
-		|| (($user->id != $id) && $user->hasRight("user", "user", "write")));
+if (empty($sortorder)) {
+	$sortorder = 'DESC';
 }
 
-$permissiontoadd = $caneditfield;
-$permtoedit = $caneditfield;
-
-// Security check
-$socid = 0;
-if ($user->socid > 0) {
-	$socid = $user->socid;
+// Initialize array of search criterias
+$search_label = GETPOST('search_label', 'alpha');
+$search_install_mode = GETPOST('search_install_mode', 'aZ09');
+if (!in_array($search_install_mode, array(SmartAuthUserDevice::INSTALL_STANDALONE, SmartAuthUserDevice::INSTALL_BROWSER, 'unknown'), true)) {
+	$search_install_mode = '';
 }
-$feature2 = 'user';
+$search_date_lastseen_dtstart = dol_mktime(0, 0, 0, (int) GETPOST('search_date_lastseen_dtstartmonth', 'int'), (int) GETPOST('search_date_lastseen_dtstartday', 'int'), (int) GETPOST('search_date_lastseen_dtstartyear', 'int'));
+$search_date_lastseen_dtend = dol_mktime(23, 59, 59, (int) GETPOST('search_date_lastseen_dtendmonth', 'int'), (int) GETPOST('search_date_lastseen_dtendday', 'int'), (int) GETPOST('search_date_lastseen_dtendyear', 'int'));
+$search_date_creation_dtstart = dol_mktime(0, 0, 0, (int) GETPOST('search_date_creation_dtstartmonth', 'int'), (int) GETPOST('search_date_creation_dtstartday', 'int'), (int) GETPOST('search_date_creation_dtstartyear', 'int'));
+$search_date_creation_dtend = dol_mktime(23, 59, 59, (int) GETPOST('search_date_creation_dtendmonth', 'int'), (int) GETPOST('search_date_creation_dtendday', 'int'), (int) GETPOST('search_date_creation_dtendyear', 'int'));
 
-$result = restrictedArea($user, 'user', $id, 'user&user', $feature2);
-
-if ($user->id <> $id && !$canreaduser) {
-	accessforbidden();
+// Security check: the rules of the user card
+if (!isModEnabled('smartauth')) {
+	accessforbidden('Module smartauth not enabled');
 }
+// Renaming a device follows the rules of the card, as everywhere in the
+// SmartAuth tab; revoking or deleting it stays with its owner.
+$canEditCard = smartauthUserTabCheckAccess($user, $id);
 
 // QR pairing: a user pairs his own devices; an admin equipping technicians who
 // have neither password nor e-mail may also pair a device for the user of this
@@ -160,44 +154,20 @@ if ($qrIsForOtherUser) {
 	$qrCanPair = $qrTargetUser->fetch((int) $id) > 0 && SmartAuthQrPairing::canPairForOtherUser($user, $qrTargetUser);
 }
 
-// Id of the user whose card is being displayed. $id is reassigned further down
-// (the page swaps $object from User to SmartAuth and re-reads GETPOST('id')),
-// so every query that must be scoped to the displayed user reads this variable
-// instead. It also survives the ?userid= entry point, which GETPOST('id') does
-// not.
-$targetUserId = (int) $id;
-
-// Get parameters
-$sortfield = GETPOST('sortfield', 'aZ09comma');
-$sortorder = GETPOST('sortorder', 'aZ09comma');
-$page = (int) (GETPOSTISSET('pageplusone') ? ((int) GETPOST('pageplusone') - 1) : GETPOST("page", 'int'));
-if (empty($page) || $page == -1) {
-	$page = 0;
-}
-$offset = $limit * $page;
-$pageprev = $page - 1;
-$pagenext = $page + 1;
-if (!$sortorder) {
-	$sortorder = "DESC";
-}
-if (!$sortfield) {
-	// Must stay table-qualified: both list queries below LEFT JOIN
-	// llx_smartauth_devices, which also has a rowid, so a bare "rowid" is
-	// ambiguous and the ORDER BY makes the whole query fail (SQLite:
-	// "ambiguous column name", MySQL: error 1052) -- the list then rendered
-	// nothing but a Dolibarr technical error. The column headers already
-	// build their sort links as "t.<field>".
-	$sortfield = "t.rowid";
+// The devices of another user also need the right to read SmartAuth, as
+// their tokens and API connections (smartauthUserTabCanReadLists()).
+// Pairing a device for him needs it as well: Dolibarr grants the read right
+// of a module with any other of its rights.
+if (!smartauthUserTabCanReadLists($user, $id)) {
+	accessforbidden();
 }
 
 $object = new User($db);
-if ($id > 0 || !empty($ref)) {
-	$result = $object->fetch($id, $ref, '', 1);
-	$object->getrights();
-}
+$result = $object->fetch($id, '', '', 1);
+$object->getrights();
 
 // Initialize technical object to manage hooks of page. Note that conf->hooks_modules contains array of hook context
-$hookmanager->initHooks(array('usercard', 'userdoc', 'globalcard'));
+$hookmanager->initHooks(array('usercard', 'userdoc', 'globalcard', $contextpage));
 
 
 
@@ -205,113 +175,18 @@ $hookmanager->initHooks(array('usercard', 'userdoc', 'globalcard'));
  * Actions
  */
 
-$parameters = array('id' => $targetUserId);
+if (GETPOST('cancel', 'alpha')) {
+	$action = 'list';
+	$massaction = '';
+}
+if (!GETPOST('confirmmassaction', 'alpha') && $massaction != 'presend' && $massaction != 'confirm_presend') {
+	$massaction = '';
+}
+
+$parameters = array('id' => $id, 'arrayfields' => &$arrayfields);
 $reshook = $hookmanager->executeHooks('doActions', $parameters, $object, $action); // Note that $action and $object may have been modified by some hooks
 if ($reshook < 0) {
 	setEventMessages($hookmanager->error, $hookmanager->errors, 'errors');
-}
-
-// revoke, delete_token and rename are GET links. main.inc.php only checks the
-// CSRF token of actions named after its own list (add, del, set, update...),
-// so the page checks it itself for every state-changing link.
-if (in_array($action, array('revoke', 'delete_token', 'rename'), true)) {
-	$csrfToken = (string) GETPOST('token', 'alpha');
-	if ($csrfToken === '' || !hash_equals((string) currentToken(), $csrfToken)) {
-		dol_syslog('[SmartAuth] user_tab.php: action ' . $action . ' refused, missing or invalid CSRF token (user ' . ((int) $user->id) . ')', LOG_WARNING);
-		accessforbidden('Bad value for CSRF token');
-	}
-}
-
-// Handle revoke action. Token ops are delegated to SmartAuthUserTokenAdmin so
-// they stay testable in isolation; the page only maps the result to a message.
-if ($action == 'revoke' && $permtoedit) {
-	$token_id = (int) GETPOST('token_id', 'int');
-
-	if ($token_id > 0) {
-		$tokenAdmin = new SmartAuthUserTokenAdmin($db);
-		$res = $tokenAdmin->revoke((int) $token_id, (int) $id);
-		if ($res === SmartAuthUserTokenAdmin::RES_OK) {
-			setEventMessages($langs->trans("TokenRevoked"), null, 'mesgs');
-			header("Location: " . $_SERVER['PHP_SELF'] . '?id=' . $id);
-			exit;
-		} elseif ($res === SmartAuthUserTokenAdmin::RES_DB_ERROR) {
-			setEventMessages($langs->trans("ErrorRevokingToken"), null, 'errors');
-		} else {
-			setEventMessages($langs->trans("TokenNotFound"), null, 'errors');
-		}
-	}
-}
-
-// Handle delete action -- a REAL row delete, distinct from "revoke" which only
-// flips status to STATUS_REVOKED (disable). Same ownership check as revoke.
-if ($action == 'delete_token' && $permtoedit) {
-	$token_id = (int) GETPOST('token_id', 'int');
-
-	if ($token_id > 0) {
-		$tokenAdmin = new SmartAuthUserTokenAdmin($db);
-		$res = $tokenAdmin->delete((int) $token_id, (int) $id);
-		if ($res === SmartAuthUserTokenAdmin::RES_OK) {
-			setEventMessages($langs->trans("SmartAuthTokenDeleted"), null, 'mesgs');
-			header("Location: " . $_SERVER['PHP_SELF'] . '?id=' . $id);
-			exit;
-		} elseif ($res === SmartAuthUserTokenAdmin::RES_DB_ERROR) {
-			setEventMessages($langs->trans("ErrorDeletingToken"), null, 'errors');
-		} else {
-			setEventMessages($langs->trans("TokenNotFound"), null, 'errors');
-		}
-	}
-}
-
-// Handle token mass actions: revoke (status=STATUS_REVOKED) or really DELETE
-// every selected token row. Ownership is enforced per row inside the helper.
-if (in_array($action, array('masstokenrevoke', 'masstokendelete'), true) && $permtoedit) {
-	// The action names match none of the prefixes main.inc.php checks, and
-	// GETPOST() also reads the query string: refuse anything but a POST
-	// carrying the session CSRF token, as the device mass actions do.
-	$csrfToken = (string) GETPOST('token', 'alpha');
-	if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || $csrfToken === '' || !hash_equals((string) currentToken(), $csrfToken)) {
-		dol_syslog('[SmartAuth] user_tab.php: action ' . $action . ' refused, not a POST or missing/invalid CSRF token (user ' . ((int) $user->id) . ')', LOG_WARNING);
-		accessforbidden('Bad value for CSRF token');
-	}
-	$tokenAdmin = new SmartAuthUserTokenAdmin($db);
-	$tokIds = GETPOST('toselect', 'array');
-	if ($action === 'masstokendelete') {
-		$tokDone = $tokenAdmin->massDelete((array) $tokIds, (int) $id);
-	} else {
-		$tokDone = $tokenAdmin->massRevoke((array) $tokIds, (int) $id);
-	}
-	setEventMessages($langs->trans($action === 'masstokendelete' ? 'TokensMassDeleted' : 'TokensMassRevoked', $tokDone), null, 'mesgs');
-	header("Location: " . $_SERVER['PHP_SELF'] . '?id=' . ((int) $id));
-	exit;
-}
-
-// Handle rename device action: the label lives on the device of the token
-// (llx_smartauth_devices.label), as for userdevicerename below.
-if ($action == 'rename' && $permtoedit) {
-	$token_id = (int) GETPOST('token_id', 'int');
-	$device_label = dol_trunc(trim((string) GETPOST('device_label', 'alphanohtml')), 255, 'right', 'UTF-8', 1);
-
-	if ($token_id > 0 && $device_label !== '') {
-		$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_devices";
-		$sql .= " SET label = '" . $db->escape($device_label) . "'";
-		$sql .= " WHERE rowid IN (SELECT fk_device_id FROM " . MAIN_DB_PREFIX . "smartauth_auth";
-		$sql .= " WHERE rowid = " . ((int) $token_id) . " AND fk_authid = " . ((int) $targetUserId);
-		$sql .= " AND entity IN (" . getEntity('auth') . "))";
-
-		$resRename = $db->query($sql);
-		if ($resRename) {
-			if ($db->affected_rows($resRename) > 0) {
-				setEventMessages($langs->trans("DeviceRenamed"), null, 'mesgs');
-			} else {
-				dol_syslog('[SmartAuth] user_tab.php: rename skipped, token #' . $token_id . ' has no device owned by user ' . $targetUserId, LOG_WARNING);
-				setEventMessages($langs->trans("TokenNotFound"), null, 'errors');
-			}
-			header("Location: " . $_SERVER['PHP_SELF'] . '?id=' . $targetUserId);
-			exit;
-		}
-		dol_syslog('[SmartAuth] user_tab.php: rename failed on token #' . $token_id . ': ' . $db->lasterror(), LOG_ERR);
-		setEventMessages($langs->trans("Error") . ' ' . $db->lasterror(), null, 'errors');
-	}
 }
 
 // =====================================================================
@@ -414,63 +289,6 @@ if (in_array($qrpairAction, array('qrpairstatus', 'qrpairconfirm', 'qrpaircancel
 }
 
 // =====================================================================
-// Token activity history (AJAX, read-only). Feeds the modal opened by the
-// history icon of the token list, which had no server side at all until
-// now: the fetch() landed on the full HTML page, json() threw, and the
-// modal always ended on "ErrorLoadingHistory".
-// The JS expects a flat array of {time, method, url, status} and renders
-// "no history" on an empty one.
-// Authorisation: who may open this card is settled by restrictedArea()
-// above; the INNER JOIN on smartauth_auth then scopes the rows to the
-// displayed user, so a forged token_id belonging to somebody else matches
-// nothing instead of leaking their traffic.
-// =====================================================================
-if ($action === 'viewhistory') {
-	header('Content-Type: application/json; charset=utf-8');
-	header('Cache-Control: no-store');
-
-	$histTokenId = (int) GETPOST('token_id', 'int');
-	if ($histTokenId <= 0) {
-		dol_syslog('[SmartAuth] user_tab.php: viewhistory called without a valid token_id by user_id=' . $user->id, LOG_WARNING);
-		http_response_code(400);
-		echo json_encode(array('error' => 'invalid_token_id'));
-		exit;
-	}
-
-	$histSql = "SELECT l.tms, l.method, l.url_requested, l.http_status";
-	$histSql .= " FROM " . MAIN_DB_PREFIX . "smartauth_logs AS l";
-	$histSql .= " INNER JOIN " . MAIN_DB_PREFIX . "smartauth_auth AS a ON a.rowid = l.fk_key";
-	$histSql .= " WHERE l.fk_key = " . $histTokenId;
-	$histSql .= " AND a.fk_authid = " . $targetUserId;
-	$histSql .= " AND a.entity IN (" . getEntity('auth') . ")";
-	$histSql .= " ORDER BY l.tms DESC";
-	$histSql .= $db->plimit(50, 0);
-
-	$histResql = $db->query($histSql);
-	if (!$histResql) {
-		dol_syslog('[SmartAuth] user_tab.php: viewhistory query failed for token #' . $histTokenId . ': ' . $db->lasterror(), LOG_ERR);
-		http_response_code(500);
-		echo json_encode(array('error' => 'db_error'));
-		exit;
-	}
-
-	$histRows = array();
-	while ($histObj = $db->fetch_object($histResql)) {
-		$histRows[] = array(
-			// The JS builds a Date from time * 1000, so seconds here.
-			'time' => (int) $db->jdate($histObj->tms),
-			'method' => (string) $histObj->method,
-			'url' => (string) $histObj->url_requested,
-			'status' => (int) $histObj->http_status,
-		);
-	}
-	$db->free($histResql);
-
-	echo json_encode($histRows);
-	exit;
-}
-
-// =====================================================================
 // QR-pair generate handler (Post-Redirect-Get).
 // Triggered by the explicit "Générer un QR code" button on the card.
 // On purpose we do NOT generate a fresh pairing on every page load --
@@ -534,102 +352,129 @@ if ($qrpairAction === 'qrpairgenerate' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') 
 }
 
 // =====================================================================
-// Logical user-device handlers (rename / revoke). Only the owner of the
-// devices being touched is allowed to act; cross-user requests get a
-// hard accessforbidden(). Both actions follow the POST -> 303 PRG
-// pattern so a refresh after submit does not re-execute the action.
+// Logical user-device actions. Only the owner of the devices revokes or
+// deletes them, whoever may edit the card renames them: other requests get a
+// hard accessforbidden(), and revoke(), delete() and rename() check the
+// owner of the device again, so a forged id is a no-op. Each action ends
+// with a 303 redirect, so a refresh does not run it again.
+//   - mass action "revoke": run at once, like the "disable" mass action of
+//     the core user list;
+//   - mass action "predelete": confirmation, which sends "deletedevices"
+//     (not "delete": restrictedArea() reads it as the deletion of the user
+//     of the card, and requires the right to delete users);
+//   - pencil of a row: "editlabel" opens the rename dialog, which sends
+//     "confirm_rename" with the new label.
 // =====================================================================
-$userDeviceAction = (string) $action;
-if (in_array($userDeviceAction, array('userdevicerevoke', 'userdevicerename', 'userdevicedelete', 'userdevicemassrevoke', 'userdevicemassdelete'), true)
-	&& ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'
-) {
-	if ((int) $user->id !== (int) $id) {
-		accessforbidden();
-	}
-	if (newToken() !== (string) GETPOST('token', 'alpha')) {
-		accessforbidden();
-	}
+$userDeviceEntity = (int) $conf->entity;
+$userDeviceRepo = new SmartAuthUserDevice($db);
+$isDeviceOwner = ((int) $user->id === (int) $id);
 
-	$udEntity = (int) ($conf->entity ?? 1);
-	$udRepo = new SmartAuthUserDevice($db);
-	$udId = (int) GETPOST('user_device_id', 'int');
-
-	// todo l.25 -- mass actions on "Mes appareils": revoke or really DELETE
-	// every selected logical device in one POST. Ownership is enforced inside
-	// revoke()/delete() (fk_user check), so a forged id silently no-ops.
-	if ($userDeviceAction === 'userdevicemassrevoke' || $userDeviceAction === 'userdevicemassdelete') {
-		$udIds = GETPOST('user_device_ids', 'array');
-		$udDone = 0;
-		foreach ((array) $udIds as $udOne) {
-			$udOne = (int) $udOne;
-			if ($udOne <= 0) {
-				continue;
-			}
-			if ($userDeviceAction === 'userdevicemassdelete') {
-				if ($udRepo->delete($udOne, (int) $user->id, $udEntity)) {
-					$udDone++;
-				}
-			} else {
-				// revoke() answers the number of sessions cut, 0 as well for a
-				// device that is not the caller's or already revoked: count the
-				// devices that were really revocable.
-				$udRow = $udRepo->findById($udOne, $udEntity);
-				$udRevocable = $udRow !== null && (int) $udRow['fk_user'] === (int) $user->id
-					&& (int) $udRow['status'] !== SmartAuthUserDevice::STATUS_REVOKED;
-				$udRepo->revoke($udOne, (int) $user->id, $udEntity);
-				if ($udRevocable) {
-					$udDone++;
-				}
-			}
-		}
-		setEventMessages($langs->trans($userDeviceAction === 'userdevicemassdelete' ? 'SmartAuthUserDeviceMassDeleted' : 'SmartAuthUserDeviceMassRevoked', $udDone), null, 'mesgs');
-	} elseif ($udId > 0) {
-		if ($userDeviceAction === 'userdevicerevoke') {
-			$udRepo->revoke($udId, (int) $user->id, $udEntity);
-		} elseif ($userDeviceAction === 'userdevicedelete') {
-			// Real removal of the logical device (todo l.25), not a revoke.
-			$udRepo->delete($udId, (int) $user->id, $udEntity);
-		} elseif ($userDeviceAction === 'userdevicerename') {
-			$udNewLabel = SmartAuthUserDevice::normaliseLabel((string) GETPOST('new_label', 'alphanohtml'));
-			if ($udNewLabel !== '') {
-				$udRepo->rename($udId, (int) $user->id, $udNewLabel, $udEntity);
-				// Keep llx_smartauth_devices.label in sync so legacy
-				// queries see the new name immediately.
-				$sql = "UPDATE " . MAIN_DB_PREFIX . "smartauth_devices";
-				$sql .= " SET label = '" . $db->escape($udNewLabel) . "'";
-				$sql .= " WHERE fk_user_device = " . $udId;
-				$sql .= " AND fk_user_creat = " . ((int) $user->id);
-				$sql .= " AND entity = " . $udEntity;
-				$db->query($sql);
-			}
-		}
-	}
-
-	header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . ((int) $id), true, 303);
-	exit;
-}
-
-if (GETPOST('cancel', 'alpha')) {
-	$action = 'list';
-	$massaction = '';
-}
-if (!GETPOST('confirmmassaction', 'alpha') && $massaction != 'presend' && $massaction != 'confirm_presend') {
-	$massaction = '';
-}
-
-// doActions already ran above: its $reshook still decides here.
 if (empty($reshook)) {
 	// Selection of new fields
 	include DOL_DOCUMENT_ROOT . '/core/actions_changeselectedfields.inc.php';
 
-	// Mass actions
-	$objectclass = 'SmartAuth';
-	$objectlabel = 'SmartAuth';
-	$uploaddir = $conf->smartauth->dir_output;
-	include DOL_DOCUMENT_ROOT . '/core/actions_massactions.inc.php';
+	// Purge search criteria
+	if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')) { // All tests are required to be compatible with all browsers
+		$search_label = '';
+		$search_install_mode = '';
+		$search_date_lastseen_dtstart = '';
+		$search_date_lastseen_dtend = '';
+		$search_date_creation_dtstart = '';
+		$search_date_creation_dtend = '';
+		$toselect = array();
+	}
+	if (
+		GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')
+		|| GETPOST('button_search_x', 'alpha') || GETPOST('button_search.x', 'alpha') || GETPOST('button_search', 'alpha')
+	) {
+		$massaction = ''; // Protection to avoid mass action if we force a new search during a mass action confirmation
+	}
+}
 
-	// You can add more action here
-	// if ($action == 'xxx' && $permissiontoxxx) ...
+// Parameters of the list in its links, kept by the actions below
+$param = '&id=' . ((int) $id);
+if ($contextpage != $_SERVER["PHP_SELF"]) {
+	$param .= '&contextpage=' . urlencode($contextpage);
+}
+if ($limit > 0 && $limit != $conf->liste_limit) {
+	$param .= '&limit=' . ((int) $limit);
+}
+if ($optioncss != '') {
+	$param .= '&optioncss=' . urlencode($optioncss);
+}
+if ($search_label !== '') {
+	$param .= '&search_label=' . urlencode($search_label);
+}
+if ($search_install_mode !== '') {
+	$param .= '&search_install_mode=' . urlencode($search_install_mode);
+}
+$searchDates = array(
+	'search_date_lastseen_dtstart' => $search_date_lastseen_dtstart,
+	'search_date_lastseen_dtend' => $search_date_lastseen_dtend,
+	'search_date_creation_dtstart' => $search_date_creation_dtstart,
+	'search_date_creation_dtend' => $search_date_creation_dtend,
+);
+foreach ($searchDates as $searchDateName => $searchDate) {
+	if (!empty($searchDate)) {
+		$param .= '&' . $searchDateName . 'day=' . ((int) dol_print_date($searchDate, '%d'));
+		$param .= '&' . $searchDateName . 'month=' . ((int) dol_print_date($searchDate, '%m'));
+		$param .= '&' . $searchDateName . 'year=' . ((int) dol_print_date($searchDate, '%Y'));
+	}
+}
+// Add $param from hooks. Its result is not kept: $reshook still holds the
+// one of doActions, read by the actions below.
+$parameters = array();
+$hookmanager->executeHooks('printFieldListSearchParam', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
+$param .= $hookmanager->resPrint;
+
+// The list as it is shown: filters, sort and page
+$listUrl = $_SERVER['PHP_SELF'] . '?' . ltrim($param, '&') . '&sortfield=' . urlencode($sortfield) . '&sortorder=' . urlencode($sortorder) . '&page=' . ((int) $page);
+
+if (empty($reshook)) {
+	if ($massaction === 'revoke' || ($action === 'deletedevices' && $confirm === 'yes') || ($action === 'confirm_rename' && $confirm === 'yes')) {
+		if ($action === 'confirm_rename' ? !$canEditCard : !$isDeviceOwner) {
+			accessforbidden();
+		}
+		smartauthRequireCsrfToken($massaction === 'revoke' ? $massaction : $action);
+
+		if ($action === 'confirm_rename') {
+			$userDeviceId = (int) GETPOST('user_device_id', 'int');
+			if ($userDeviceId > 0 && $userDeviceRepo->rename($userDeviceId, $id, (string) GETPOST('new_label', 'alphanohtml'), $userDeviceEntity)) {
+				setEventMessages($langs->trans('DeviceRenamed'), null, 'mesgs');
+			} else {
+				setEventMessages($langs->trans('SmartAuthUserDeviceRenameRefused'), null, 'errors');
+			}
+		} else {
+			$nbDevicesDone = 0;
+			foreach ((array) $toselect as $selectedDeviceId) {
+				$selectedDeviceId = (int) $selectedDeviceId;
+				if ($selectedDeviceId <= 0) {
+					continue;
+				}
+				if ($action === 'deletedevices') {
+					// Real removal of the logical device, not a revoke.
+					if ($userDeviceRepo->delete($selectedDeviceId, (int) $user->id, $userDeviceEntity)) {
+						$nbDevicesDone++;
+					}
+				} else {
+					// revoke() answers the number of sessions cut, 0 as well for a
+					// device that is not the caller's or already revoked: count the
+					// devices that were really revocable.
+					$selectedDevice = $userDeviceRepo->findById($selectedDeviceId, $userDeviceEntity);
+					$isRevocable = $selectedDevice !== null && (int) $selectedDevice['fk_user'] === (int) $user->id
+						&& (int) $selectedDevice['status'] !== SmartAuthUserDevice::STATUS_REVOKED;
+					$userDeviceRepo->revoke($selectedDeviceId, (int) $user->id, $userDeviceEntity);
+					if ($isRevocable) {
+						$nbDevicesDone++;
+					}
+				}
+			}
+			setEventMessages($langs->trans($action === 'deletedevices' ? 'SmartAuthUserDeviceMassDeleted' : 'SmartAuthUserDeviceMassRevoked', $nbDevicesDone), null, 'mesgs');
+		}
+
+		header('Location: ' . $listUrl, true, 303);
+		exit;
+	}
 }
 
 //========================
@@ -640,11 +485,100 @@ if (empty($reshook)) {
 
 $form = new Form($db);
 
-
 $person_name = !empty($object->firstname) ? $object->lastname . ", " . $object->firstname : $object->lastname;
 $title = $person_name . " - " . $langs->trans('SmartAuth');
 $help_url = '';
-llxHeader('', $title, $help_url);
+
+// Build and execute select of the devices of the user. One logical row per
+// physical device the user declared: several PWAs on the same phone collapse
+// into a single line, and revoking the device cuts every session attached to
+// it in one shot. Revoked devices are not listed.
+// --------------------------------------------------------------------
+$sql = "SELECT ud.rowid, ud.label, ud.icon, ud.install_mode, ud.date_installed, ud.date_creation, ud.date_lastseen,";
+// Applications still connected through the device (its technical devices)
+$sql .= " (SELECT COUNT(*) FROM " . MAIN_DB_PREFIX . "smartauth_devices as d WHERE d.fk_user_device = ud.rowid AND d.status <> " . SmartAuthDevices::STATUS_CANCELED . ") as session_count";
+// Add fields from hooks
+$parameters = array();
+$reshook = $hookmanager->executeHooks('printFieldListSelect', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
+$sql .= $hookmanager->resPrint;
+$sql = preg_replace('/,\s*$/', '', $sql);
+
+$sqlfields = $sql; // $sql fields to remove for count total
+
+$sql .= " FROM " . MAIN_DB_PREFIX . "smartauth_user_devices as ud";
+// Add table from hooks
+$parameters = array();
+$reshook = $hookmanager->executeHooks('printFieldListFrom', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
+$sql .= $hookmanager->resPrint;
+$sql .= " WHERE ud.fk_user = " . ((int) $id);
+$sql .= " AND ud.entity IN (" . getEntity('smartauthuserdevice') . ")";
+$sql .= " AND ud.status = " . SmartAuthUserDevice::STATUS_ACTIVE;
+if ($search_label !== '') {
+	$sql .= natural_search('ud.label', $search_label);
+}
+if ($search_install_mode === 'unknown') {
+	// The application never reported its install state
+	$sql .= " AND ud.install_mode IS NULL";
+} elseif ($search_install_mode !== '') {
+	$sql .= " AND ud.install_mode = '" . $db->escape($search_install_mode) . "'";
+}
+if (!empty($search_date_lastseen_dtstart)) {
+	$sql .= " AND ud.date_lastseen >= '" . $db->idate($search_date_lastseen_dtstart) . "'";
+}
+if (!empty($search_date_lastseen_dtend)) {
+	$sql .= " AND ud.date_lastseen <= '" . $db->idate($search_date_lastseen_dtend) . "'";
+}
+if (!empty($search_date_creation_dtstart)) {
+	$sql .= " AND ud.date_creation >= '" . $db->idate($search_date_creation_dtstart) . "'";
+}
+if (!empty($search_date_creation_dtend)) {
+	$sql .= " AND ud.date_creation <= '" . $db->idate($search_date_creation_dtend) . "'";
+}
+// Add where from hooks
+$parameters = array();
+$reshook = $hookmanager->executeHooks('printFieldListWhere', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
+$sql .= $hookmanager->resPrint;
+
+// Count total nb of records
+$nbtotalofrecords = '';
+if (!getDolGlobalInt('MAIN_DISABLE_FULL_SCANLIST')) {
+	/* The fast and low memory method to get and count full list converts the sql into a sql count */
+	$sqlforcount = preg_replace('/^' . preg_quote($sqlfields, '/') . '/', 'SELECT COUNT(*) as nbtotalofrecords', $sql);
+
+	$resql = $db->query($sqlforcount);
+	if ($resql) {
+		$objforcount = $db->fetch_object($resql);
+		$nbtotalofrecords = $objforcount->nbtotalofrecords;
+	} else {
+		dol_print_error($db);
+	}
+
+	if (($page * $limit) > $nbtotalofrecords) {	// if total resultset is smaller than the paging size (filtering), goto and load page 0
+		$page = 0;
+		$offset = 0;
+	}
+	$db->free($resql);
+}
+
+// Complete request and execute it with limit
+$sql .= $db->order($sortfield, $sortorder);
+if ($limit) {
+	$sql .= $db->plimit($limit + 1, $offset);
+}
+
+$resql = $db->query($sql);
+if (!$resql) {
+	dol_print_error($db);
+	exit;
+}
+
+$num = $db->num_rows($resql);
+
+
+// Output page
+// --------------------------------------------------------------------
+
+llxHeader('', $title, $help_url, '', 0, 0, '', '', '', 'bodyforlist mod-smartauth page-user_tab');
 
 if ($object->id) {
 	/*
@@ -653,9 +587,19 @@ if ($object->id) {
 	if (isModEnabled('notification')) {
 		$langs->load("mails");
 	}
-	$head = user_prepare_head($object);
+	smartauthPrintUserTabHead($user, $object, 'devices');
 
-	print dol_get_fiche_head($head, 'tabSmartAuth', $langs->trans("User"), -1, 'user');
+	// Rename dialog of a device, opened by the pencil of its row.
+	if ($action === 'editlabel' && $canEditCard) {
+		$userDeviceId = (int) GETPOST('user_device_id', 'int');
+		$deviceToRename = $userDeviceRepo->findById($userDeviceId, $userDeviceEntity);
+		if ($deviceToRename !== null && (int) $deviceToRename['fk_user'] === (int) $id) {
+			$formquestion = array(
+				array('type' => 'text', 'name' => 'new_label', 'label' => $langs->trans('SmartAuthUserDeviceLabel'), 'value' => dol_escape_htmltag((string) $deviceToRename['label']), 'morecss' => 'minwidth200'),
+			);
+			print $form->formconfirm($listUrl . '&user_device_id=' . $userDeviceId, $langs->trans('RenameDevice'), '', 'confirm_rename', $formquestion, '', 1);
+		}
+	}
 
 	// =====================================================================
 	// QR-pair card (cross-device pairing). Rendered as the right column of
@@ -796,274 +740,39 @@ if ($object->id) {
 	print '<div class="fichecenter">';
 
 	// ------------------------------------------------------------------------------------------------------------ LOGICAL DEVICES
-	// "Mes appareils" : one logical row per physical device the user
-	// declared. Several PWAs on the same phone collapse into a single
-	// line here; clicking "Révoquer cet appareil" cascades through every
-	// session attached to the parent in one shot.
-	$udEntity = (int) ($conf->entity ?? 1);
-	$udRepo = new SmartAuthUserDevice($db);
-	$udRows = $udRepo->listForUser((int) $id, $udEntity);
-	$udIsOwner = ((int) $user->id === (int) $id);
+	$arrayofselected = is_array($toselect) ? $toselect : array();
 
-	print '<div class="div-table-responsive-no-min" style="margin-bottom:18px;">';
-	print '<table class="noborder centpercent">';
-	print '<thead><tr class="liste_titre">';
-	// todo l.25 -- selection column for the mass actions (owner only). The
-	// checkboxes live OUTSIDE the per-row rename/revoke forms (HTML5 form=
-	// attribute) so nothing nests, and target the sibling mass-action form.
-	if ($udIsOwner) {
-		print '<th class="center" style="width:24px;"><input type="checkbox" id="ud-select-all" title="' . dol_escape_htmltag($langs->trans('SelectAll')) . '"></th>';
+	// List of mass actions available: only the owner manages their devices.
+	$arrayofmassactions = array();
+	if ($isDeviceOwner) {
+		$arrayofmassactions['revoke'] = img_picto('', 'fa-ban', 'class="pictofixedwidth"') . $langs->trans("SmartAuthUserDeviceMassRevoke");
+		$arrayofmassactions['predelete'] = img_picto('', 'delete', 'class="pictofixedwidth"') . $langs->trans("Delete");
 	}
-	print '<th>' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceLabel')) . '</th>';
-	print '<th class="center">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceSessions')) . '</th>';
-	print '<th class="center">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalled')) . '</th>';
-	print '<th class="center">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceLastSeen')) . '</th>';
-	if ($udIsOwner) {
-		print '<th class="right">' . dol_escape_htmltag($langs->trans('Actions')) . '</th>';
+	if (GETPOST('nomassaction', 'int') || in_array($massaction, array('presend', 'predelete'))) {
+		$arrayofmassactions = array();
 	}
-	print '</tr></thead><tbody>';
+	$massactionbutton = $form->selectMassAction('', $arrayofmassactions);
 
-	if (empty($udRows)) {
-		$colspan = $udIsOwner ? 6 : 4;
-		print '<tr><td colspan="' . $colspan . '" class="opacitymedium">';
-		print dol_escape_htmltag($langs->trans('SmartAuthUserDeviceEmpty'));
-		print '</td></tr>';
-	} else {
-		$udIconMap = array(
-			SmartAuthUserDevice::ICON_PHONE => 'fa-mobile-alt',
-			SmartAuthUserDevice::ICON_TABLET => 'fa-tablet-alt',
-			SmartAuthUserDevice::ICON_LAPTOP => 'fa-laptop',
-			SmartAuthUserDevice::ICON_DESKTOP => 'fa-desktop',
-		);
-		foreach ($udRows as $udRow) {
-			$udIconClass = $udIconMap[$udRow['icon']] ?? 'fa-mobile-alt';
-			$udRowId = (int) $udRow['rowid'];
-			print '<tr class="oddeven">';
-			if ($udIsOwner) {
-				print '<td class="center"><input type="checkbox" class="ud-check" name="user_device_ids[]" value="' . $udRowId . '" form="ud-massform"></td>';
-			}
-			print '<td>';
-			print '<i class="fas ' . $udIconClass . '" aria-hidden="true" style="margin-right:6px;"></i>';
-			print dol_escape_htmltag((string) $udRow['label']);
-			print '</td>';
-			print '<td class="center">' . (int) ($udRow['session_count'] ?? 0) . '</td>';
-			// Install state. NULL means the app never reported (old PWA
-			// build, or the device predates the feature) and must not be
-			// shown as "no": we simply do not know. A device seen once
-			// running from the home screen stays "yes" forever, a later
-			// browser visit does not remove the icon from the phone.
-			print '<td class="center">';
-			if ($udRow['install_mode'] === SmartAuthUserDevice::INSTALL_STANDALONE) {
-				if (!empty($udRow['date_installed'])) {
-					$udInstalledOn = dol_print_date($db->jdate($udRow['date_installed']), 'day');
-					print dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledYes', $udInstalledOn));
-				} else {
-					print dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledYesNoDate'));
-				}
-			} elseif ($udRow['install_mode'] === SmartAuthUserDevice::INSTALL_BROWSER) {
-				print '<span class="opacitymedium">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledNo')) . '</span>';
-			} else {
-				print '<span class="opacitymedium">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledUnknown')) . '</span>';
-			}
-			print '</td>';
-			print '<td class="center">';
-			print !empty($udRow['date_lastseen']) ? dol_print_date($db->jdate($udRow['date_lastseen']), 'dayhour') : '-';
-			print '</td>';
-			if ($udIsOwner) {
-				print '<td class="right">';
-				// Rename form (inline, label-only).
-				print '<form method="POST" action="' . dol_escape_htmltag($_SERVER['PHP_SELF']) . '?id=' . ((int) $id) . '" style="display:inline-block;margin-right:8px;">';
-				print '<input type="hidden" name="action" value="userdevicerename">';
-				print '<input type="hidden" name="token" value="' . newToken() . '">';
-				print '<input type="hidden" name="user_device_id" value="' . $udRowId . '">';
-				print '<input type="text" name="new_label" maxlength="100" value="' . dol_escape_htmltag((string) $udRow['label']) . '" style="width:140px;">';
-				print '<button type="submit" class="butAction" style="padding:2px 8px;font-size:12px;">' . dol_escape_htmltag($langs->trans('Rename')) . '</button>';
-				print '</form>';
-				// Revoke form (disable, keeps the row) with JS confirm.
-				$udConfirmMsg = $langs->transnoentities('SmartAuthUserDeviceRevokeConfirm', $udRow['label']);
-				print '<form method="POST" action="' . dol_escape_htmltag($_SERVER['PHP_SELF']) . '?id=' . ((int) $id) . '" style="display:inline-block;margin-right:6px;" onsubmit="return confirm(' . htmlspecialchars(json_encode($udConfirmMsg), ENT_QUOTES, 'UTF-8') . ');">';
-				print '<input type="hidden" name="action" value="userdevicerevoke">';
-				print '<input type="hidden" name="token" value="' . newToken() . '">';
-				print '<input type="hidden" name="user_device_id" value="' . $udRowId . '">';
-				print '<button type="submit" class="butAction" style="padding:2px 8px;font-size:12px;">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceRevokeAction')) . '</button>';
-				print '</form>';
-				// Delete form (todo l.25): really removes the logical device.
-				$udDelConfirmMsg = $langs->transnoentities('SmartAuthUserDeviceDeleteConfirm', $udRow['label']);
-				print '<form method="POST" action="' . dol_escape_htmltag($_SERVER['PHP_SELF']) . '?id=' . ((int) $id) . '" style="display:inline-block;" onsubmit="return confirm(' . htmlspecialchars(json_encode($udDelConfirmMsg), ENT_QUOTES, 'UTF-8') . ');">';
-				print '<input type="hidden" name="action" value="userdevicedelete">';
-				print '<input type="hidden" name="token" value="' . newToken() . '">';
-				print '<input type="hidden" name="user_device_id" value="' . $udRowId . '">';
-				print '<button type="submit" class="butActionDelete" style="padding:2px 8px;font-size:12px;">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceDeleteAction')) . '</button>';
-				print '</form>';
-				print '</td>';
-			}
-			print '</tr>';
-		}
+	print '<form method="POST" id="searchFormList" action="' . $_SERVER["PHP_SELF"] . '?id=' . ((int) $id) . '">' . "\n";
+	if ($optioncss != '') {
+		print '<input type="hidden" name="optioncss" value="' . $optioncss . '">';
 	}
-	print '</tbody></table>';
-	print '</div>';
+	print '<input type="hidden" name="token" value="' . newToken() . '">';
+	print '<input type="hidden" name="formfilteraction" id="formfilteraction" value="list">';
+	print '<input type="hidden" name="action" value="list">';
+	print '<input type="hidden" name="sortfield" value="' . $sortfield . '">';
+	print '<input type="hidden" name="sortorder" value="' . $sortorder . '">';
+	print '<input type="hidden" name="page" value="' . $page . '">';
+	print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
+	print '<input type="hidden" name="page_y" value="">';
 
-	// todo l.25 -- mass-action bar for "Mes appareils" (owner, non-empty list).
-	// Sibling form referenced by the row checkboxes via their form= attribute,
-	// so it never nests inside the per-row rename/revoke/delete forms.
-	if ($udIsOwner && !empty($udRows)) {
-		$udMassDelConfirm = $langs->transnoentities('SmartAuthUserDeviceMassDeleteConfirm');
-		$udMassRevConfirm = $langs->transnoentities('SmartAuthUserDeviceMassRevokeConfirm');
-		print '<form id="ud-massform" method="POST" action="' . dol_escape_htmltag($_SERVER['PHP_SELF']) . '?id=' . ((int) $id) . '" style="margin:-8px 0 18px;">';
-		print '<input type="hidden" name="token" value="' . newToken() . '">';
-		print '<button type="submit" name="action" value="userdevicemassrevoke" class="butAction" onclick="return confirm(' . htmlspecialchars(json_encode($udMassRevConfirm), ENT_QUOTES, 'UTF-8') . ');">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceMassRevoke')) . '</button> ';
-		print '<button type="submit" name="action" value="userdevicemassdelete" class="butActionDelete" onclick="return confirm(' . htmlspecialchars(json_encode($udMassDelConfirm), ENT_QUOTES, 'UTF-8') . ');">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceMassDelete')) . '</button>';
-		print '</form>';
-		print '<script>(function(){var a=document.getElementById("ud-select-all");if(!a)return;a.addEventListener("change",function(){document.querySelectorAll(".ud-check").forEach(function(c){c.checked=a.checked;});});})();</script>';
+	print_barre_liste($langs->trans("SmartAuthUserTabDevices"), $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'fa-mobile-alt', 0, '', '', $limit, 0, 0, 1);
+
+	// Confirmation of the deletion, as massactions_pre.tpl.php asks it but for
+	// the action "deletedevices" (see the actions above).
+	if ($massaction == 'predelete') {
+		print $form->formconfirm($_SERVER["PHP_SELF"] . '?id=' . ((int) $id), $langs->trans("ConfirmMassDeletion"), $langs->trans("ConfirmMassDeletionQuestion", count($toselect)), "deletedevices", null, '', 0, 200, 500, 1);
 	}
-
-	// ------------------------------------------------------------------------------------------------------------ API KEYS
-	//note eric attention truandage, object était user et passe maintenant Auth ...
-	// Was GETPOST('id', 'int'), which dropped the ?userid= entry point handled
-	// at the top of the page and left $id at 0 there -- the action links built
-	// below (revoke, delete, rename) then pointed at id=0.
-	$id = $targetUserId;
-	// Initialize technical objects
-	$object = new SmartAuth($db);
-	$object->fields['fk_authid']['visible'] = 0;
-	$object->fields['auth_element']['visible'] = 0;
-
-	$diroutputmassaction = $conf->smartauth->dir_output . '/temp/massgeneration/' . $user->id;
-	// print "<p>contexte: $contextpage</p>";
-	$hookmanager->initHooks(array($contextpage)); 	// Note that conf->hooks_modules contains array of activated contexes
-
-	// Default sort order (if not yet defined by previous GETPOST)
-	if (!$sortfield) {
-		reset($object->fields);					// Reset is required to avoid key() to return null.
-		$sortfield = "t." . key($object->fields); // Set here default search field. By default 1st field in definition.
-	}
-
-	// Definition of array of fields for columns
-	$arrayfields = array();
-	foreach ($object->fields as $key => $val) {
-		// If $val['visible']==0, then we never show the field
-		if (!empty($val['visible'])) {
-			$visible = (int) dol_eval((string) $val['visible'], 1);
-			$arrayfields['t.' . $key] = array(
-				'label' => $val['label'],
-				'checked' => (($visible < 0) ? 0 : 1),
-				'enabled' => (abs($visible) != 3 && dol_eval((string) $val['enabled'], 1)),
-				'position' => $val['position'],
-				'help' => isset($val['help']) ? $val['help'] : ''
-			);
-		}
-	}
-	// Extra fields
-
-	$object->fields = dol_sort_array($object->fields, 'position');
-	$arrayfields = dol_sort_array($arrayfields, 'position');
-
-
-
-	// Build and execute select
-	// --------------------------------------------------------------------
-	$sql = 'SELECT ';
-	$sql .= $object->getFieldList('t');
-	// llx_smartauth_auth has no user_agent column; the previous code used
-	// $obj->user_agent (always empty) and parseDeviceInfo('') returned the
-	// "(PROV)" placeholder, masking the real device. Pull label/uuid from
-	// the linked smartauth_devices row to display a meaningful name.
-	$sql .= ', d.label AS device_label_db, d.uuid AS device_uuid_db';
-	// Add fields from hooks
-	$parameters = array();
-	$reshook = $hookmanager->executeHooks('printFieldListSelect', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	$sql .= $hookmanager->resPrint;
-	$sql = preg_replace('/,\s*$/', '', $sql);
-
-	$sqlfields = $sql; // $sql fields to remove for count total
-
-	$sql .= " FROM " . MAIN_DB_PREFIX . $object->table_element . " as t";
-	$sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "smartauth_devices AS d ON d.rowid = t.fk_device_id";
-
-	// Add table from hooks
-	$parameters = array();
-	$reshook = $hookmanager->executeHooks('printFieldListFrom', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	$sql .= $hookmanager->resPrint;
-	$sql .= " WHERE 1 = 1";
-
-	// This tab is the SmartAuth view OF THE DISPLAYED USER, so the scope is
-	// $targetUserId, never $user->id (the one browsing). The previous
-	// "if (!$user->admin)" guard got both cases wrong: an admin saw every
-	// token of every user on any card, and a non-admin with user->user->read
-	// saw HIS OWN tokens presented as a colleague's. It also disagreed with
-	// the actions on the very same rows, which SmartAuthUserTokenAdmin scopes
-	// to $id (so an admin got "TokenNotFound" when revoking what he was shown).
-	// Who may open the card at all is settled above by restrictedArea().
-	$sql .= " AND t.fk_authid = " . $targetUserId;
-	$sql .= " AND t.entity IN (" . getEntity('auth') . ")";
-
-	// Add where from hooks
-	$parameters = array();
-	$reshook = $hookmanager->executeHooks('printFieldListWhere', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	$sql .= $hookmanager->resPrint;
-
-	// Count total nb of records
-	$nbtotalofrecords = '';
-	if (!getDolGlobalInt('MAIN_DISABLE_FULL_SCANLIST')) {
-		/* The fast and low memory method to get and count full list converts the sql into a sql count */
-		$sqlforcount = preg_replace('/^' . preg_quote($sqlfields, '/') . '/', 'SELECT COUNT(*) as nbtotalofrecords', $sql);
-		$sqlforcount = preg_replace('/GROUP BY .*$/', '', $sqlforcount);
-
-		$resql = $db->query($sqlforcount);
-		if ($resql) {
-			$objforcount = $db->fetch_object($resql);
-			$nbtotalofrecords = $objforcount->nbtotalofrecords;
-		} else {
-			dol_print_error($db);
-		}
-
-		if (($page * $limit) > $nbtotalofrecords) {	// if total resultset is smaller than the paging size (filtering), goto and load page 0
-			$page = 0;
-			$offset = 0;
-		}
-		$db->free($resql);
-	}
-
-	// Complete request and execute it with limit
-	$sql .= $db->order($sortfield, $sortorder);
-	if ($limit) {
-		$sql .= $db->plimit($limit + 1, $offset);
-	}
-	// print $sql;
-
-	$resql = $db->query($sql);
-	if (!$resql) {
-		dol_print_error($db);
-		exit;
-	}
-
-	$num = $db->num_rows($resql);
-
-	// Initialise list-related variables read by partial templates below
-	// (getTitleFieldOfList, printFieldListTitle hook, etc.). Without this,
-	// PHP 8.x emits a stream of "Undefined variable $param" warnings on
-	// every page load.
-	$param = '';
-	$massactionbutton = '';
-
-	print '<form method="POST" id="searchFormList" action="' . $_SERVER["PHP_SELF"] . '">' . "\n";
-	// main.inc.php refuses any POST without the CSRF token, and the mass
-	// actions act on the tokens of the displayed user.
-	print '<input type="hidden" name="token" value="' . newToken() . '">' . "\n";
-	print '<input type="hidden" name="id" value="' . ((int) $targetUserId) . '">' . "\n";
-
-	$newcardbutton = '';
-
-	print "<p>" . $langs->trans("SmartAuthHereIsYourLastKeys", dol_buildpath("/smartauth/auth_list.php", 1)) . "</p>";
-
-	// print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'object_'.$object->picto, 0, $newcardbutton, '', $limit, 0, 0, 1);
-
-	// Add code for pre mass action (confirmation or email presend form)
-	$topicmail = "SendAuthRef";
-	$modelmail = "auth";
-	$objecttmp = new SmartAuth($db);
-	$trackid = 'xxxx' . $object->id;
-	include DOL_DOCUMENT_ROOT . '/core/tpl/massactions_pre.tpl.php';
 
 	$moreforfilter = '';
 
@@ -1078,29 +787,53 @@ if ($object->id) {
 	if (!empty($moreforfilter)) {
 		print '<div class="liste_titre liste_titre_bydiv centpercent">';
 		print $moreforfilter;
-		$parameters = array();
-		$reshook = $hookmanager->executeHooks('printFieldPreListTitle', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-		print $hookmanager->resPrint;
 		print '</div>';
 	}
 
-	$varpage = empty($contextpage) ? $_SERVER["PHP_SELF"] : $contextpage;
-	$arrayofmassactions = array();
-	$selectedfields = ($mode != 'kanban' ? $form->multiSelectArrayWithCheckbox('selectedfields', $arrayfields, $varpage, getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN', '')) : ''); // This also change content of $arrayfields
+	$selectedfields = $form->multiSelectArrayWithCheckbox('selectedfields', $arrayfields, $contextpage, getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN', '')); // This also change content of $arrayfields
 	$selectedfields .= (count($arrayofmassactions) ? $form->showCheckAddButtons('checkforselect', 1) : '');
 
 	print '<div class="div-table-responsive">'; // You can use div-table-responsive-no-min if you dont need reserved height for your table
 	print '<table class="tagtable nobottomiftotal liste' . ($moreforfilter ? " listwithfilterbefore" : "") . '">' . "\n";
 
-
+	// Fields title search
+	// --------------------------------------------------------------------
+	print '<tr class="liste_titre_filter">';
+	// Action column
+	if (getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
+		print '<td class="liste_titre center maxwidthsearch">' . $form->showFilterButtons('left') . '</td>';
+	}
+	if (!empty($arrayfields['ud.label']['checked'])) {
+		print '<td class="liste_titre"><input type="text" class="flat maxwidth150" name="search_label" value="' . dol_escape_htmltag($search_label) . '"></td>';
+	}
+	if (!empty($arrayfields['session_count']['checked'])) {
+		print '<td class="liste_titre"></td>';
+	}
+	if (!empty($arrayfields['ud.install_mode']['checked'])) {
+		$installStates = array(
+			SmartAuthUserDevice::INSTALL_STANDALONE => $langs->trans('SmartAuthUserDeviceInstalledYesNoDate'),
+			SmartAuthUserDevice::INSTALL_BROWSER => $langs->trans('SmartAuthUserDeviceInstalledNo'),
+			'unknown' => $langs->trans('SmartAuthUserDeviceInstalledUnknown'),
+		);
+		print '<td class="liste_titre center">' . $form->selectarray('search_install_mode', $installStates, $search_install_mode, 1, 0, 0, '', 0, 0, 0, '', 'maxwidth200') . '</td>';
+	}
+	foreach (array('ud.date_lastseen' => 'search_date_lastseen', 'ud.date_creation' => 'search_date_creation') as $dateField => $searchDateName) {
+		if (!empty($arrayfields[$dateField]['checked'])) {
+			print '<td class="liste_titre center">';
+			print '<div class="nowrap">' . $form->selectDate($searchDates[$searchDateName . '_dtstart'] ? $searchDates[$searchDateName . '_dtstart'] : '', $searchDateName . '_dtstart', 0, 0, 1, '', 1, 0, 0, '', '', '', '', 1, '', $langs->trans('From')) . '</div>';
+			print '<div class="nowrap">' . $form->selectDate($searchDates[$searchDateName . '_dtend'] ? $searchDates[$searchDateName . '_dtend'] : '', $searchDateName . '_dtend', 0, 0, 1, '', 1, 0, 0, '', '', '', '', 1, '', $langs->trans('to')) . '</div>';
+			print '</td>';
+		}
+	}
 	// Fields from hook
 	$parameters = array('arrayfields' => $arrayfields);
 	$reshook = $hookmanager->executeHooks('printFieldListOption', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
 	print $hookmanager->resPrint;
-	/*if (!empty($arrayfields['anotherfield']['checked'])) {
-	print '<td class="liste_titre"></td>';
-}*/
-	// print '</tr>'."\n";
+	// Action column
+	if (!getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
+		print '<td class="liste_titre center maxwidthsearch">' . $form->showFilterButtons() . '</td>';
+	}
+	print '</tr>' . "\n";
 
 	$totalarray = array();
 	$totalarray['nbfield'] = 0;
@@ -1109,31 +842,35 @@ if ($object->id) {
 	// --------------------------------------------------------------------
 	print '<tr class="liste_titre">';
 	// Action column
-	// if (getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
-	// print getTitleFieldOfList($selectedfields, 0, $_SERVER["PHP_SELF"], '', '', '', '', $sortfield, $sortorder, 'center maxwidthsearch ')."\n";
-	// $totalarray['nbfield']++;
-	// }
-	smartauthPrintListFieldTitles($object, $arrayfields, $param, $sortfield, $sortorder, $totalarray);
-
+	if (getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
+		print getTitleFieldOfList($selectedfields, 0, $_SERVER["PHP_SELF"], '', '', '', '', $sortfield, $sortorder, 'center maxwidthsearch ') . "\n";
+		$totalarray['nbfield']++;
+	}
+	foreach ($arrayfields as $fieldKey => $field) {
+		if (!empty($field['checked'])) {
+			print getTitleFieldOfList($field['label'], 0, $_SERVER["PHP_SELF"], $fieldKey, '', $param, '', $sortfield, $sortorder, ($fieldKey === 'ud.label' ? '' : 'center ')) . "\n";
+			$totalarray['nbfield']++;
+		}
+	}
 	// Hook fields
 	$parameters = array('arrayfields' => $arrayfields, 'param' => $param, 'sortfield' => $sortfield, 'sortorder' => $sortorder, 'totalarray' => &$totalarray);
 	$reshook = $hookmanager->executeHooks('printFieldListTitle', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
 	print $hookmanager->resPrint;
-	// Action column header carries the "select all" checkbox for the token
-	// mass actions (todo l.25).
-	print '<th class="center liste_titre"><input type="checkbox" id="tok-select-all" title="' . dol_escape_htmltag($langs->trans('SelectAll')) . '"></th>' . "\n";
 	// Action column
-	// if (!getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
-	// print getTitleFieldOfList($selectedfields, 0, $_SERVER["PHP_SELF"], '', '', '', '', $sortfield, $sortorder, 'center maxwidthsearch ')."\n";
-	// $totalarray['nbfield']++;
-	// }
+	if (!getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
+		print getTitleFieldOfList($selectedfields, 0, $_SERVER["PHP_SELF"], '', '', '', '', $sortfield, $sortorder, 'center maxwidthsearch ') . "\n";
+		$totalarray['nbfield']++;
+	}
 	print '</tr>' . "\n";
-
-	// Detect if we need a fetch on each output line
-	$needToFetchEachLine = 0;
 
 	// Loop on record
 	// --------------------------------------------------------------------
+	$deviceIcons = array(
+		SmartAuthUserDevice::ICON_PHONE => 'fa-mobile-alt',
+		SmartAuthUserDevice::ICON_TABLET => 'fa-tablet-alt',
+		SmartAuthUserDevice::ICON_LAPTOP => 'fa-laptop',
+		SmartAuthUserDevice::ICON_DESKTOP => 'fa-desktop',
+	);
 	$i = 0;
 	$savnbfield = $totalarray['nbfield'];
 	$totalarray = array();
@@ -1144,490 +881,86 @@ if ($object->id) {
 		if (empty($obj)) {
 			break; // Should not happen
 		}
+		$deviceRowId = (int) $obj->rowid;
 
-		// Store properties in $object
-		$object->setVarsFromFetchObj($obj);
-
-		//erics
-		// Parse device information. The auth row itself has no user_agent
-		// column; we display the linked smartauth_devices.label / uuid
-		// when present, with parseDeviceInfo as a last-resort fallback.
-		$deviceInfo = parseDeviceInfo($obj->device_label_db ?? '');
-		$countryInfo = getCountryFromIP($obj->ip);
-
-		// The rename action writes llx_smartauth_devices.label, read here.
-		$deviceLabel = !empty($obj->device_label_db) ? (string) $obj->device_label_db : null;
-
-		// $object->appuid = $object->getModuleName($object->appuid);
-
-		/*
-	$object->thirdparty = null;
-	if ($obj->fk_soc > 0) {
-		if (!empty($conf->cache['thirdparty'][$obj->fk_soc])) {
-			$companyobj = $conf->cache['thirdparty'][$obj->fk_soc];
-		} else {
-			$companyobj = new Societe($db);
-			$companyobj->fetch($obj->fk_soc);
-			$conf->cache['thirdparty'][$obj->fk_soc] = $companyobj;
+		// Selection box of the mass actions
+		$selectBox = '';
+		if ($massactionbutton || $massaction) { // If we are in select mode (massactionbutton defined) or if we have already selected and sent an action ($massaction) defined
+			$selectBox = '<input id="cb' . $deviceRowId . '" class="flat checkforselect" type="checkbox" name="toselect[]" value="' . $deviceRowId . '"' . (in_array($deviceRowId, $arrayofselected) ? ' checked="checked"' : '') . '>';
 		}
 
-		$object->thirdparty = $companyobj;
-	}*/
-
-		// Show line of result
-		$j = 0;
-		print '<tr data-rowid="' . $object->id . '" class="oddeven">';
-		if (getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
-			print '<td class="nowrap center">';
-			print '<input type="checkbox" class="flat checkforselect" name="toselect[]" value="' . $object->id . '">';
-			print '</td>';
-			if (!$i) $totalarray['nbfield']++;
-		}
-
-		foreach ($object->fields as $key => $val) {
-			$cssforfield = (empty($val['csslist']) ? (empty($val['css']) ? '' : $val['css']) : $val['csslist']);
-
-			if (!empty($arrayfields['t.' . $key]['checked'])) {
-				// Special handling for specific fields
-				if ($key == 'rowid') {
-					print '<td class="' . $cssforfield . '">';
-					print img_picto('', $deviceInfo['icon']) . ' ';
-					print '<strong>#' . $object->id . '</strong><br>';
-					if ($deviceLabel) {
-						print '<span style="color: #6366f1; font-weight: bold;">' . img_picto('', 'fa-pen') . ' ' . dol_escape_htmltag($deviceLabel) . '</span><br>';
-					}
-					// Parsed from the device label, which the mobile client writes.
-					print '<small style="color: #6b7280;">' . dol_escape_htmltag($deviceInfo['name']);
-					if ($deviceInfo['os']) {
-						print ' (' . dol_escape_htmltag($deviceInfo['os']) . ')';
-					}
-					print '</small>';
-					print '</td>';
-				} elseif ($key == 'ip') {
-					print '<td class="' . $cssforfield . '">';
-					print $countryInfo['flag'] . ' ';
-					print '<code style="background: #f3f4f6; padding: 2px 6px; border-radius: 3px;">' . dol_escape_htmltag($obj->ip) . '</code><br>';
-					print '<small style="color: #6b7280;">' . dol_escape_htmltag($countryInfo['name']) . '</small>';
-					print '</td>';
-				} elseif ($key == 'token_type') {
-					print '<td class="center ' . $cssforfield . '">';
-					print getTokenTypeBadge($obj->token_type);
-					print '</td>';
-				} elseif ($key == 'date_lastused') {
-					print '<td class="center ' . $cssforfield . '">';
-					print getRelativeTime($db->jdate($obj->date_lastused));
-					print '<br><small style="color: #9ca3af;">' . dol_print_date($db->jdate($obj->date_lastused), '%d/%m %H:%M') . '</small>';
-					print '</td>';
-				} elseif ($key == 'date_creation') {
-					print '<td class="center ' . $cssforfield . '">';
-					$age_days = floor((time() - $db->jdate($obj->date_creation)) / 86400);
-					print dol_print_date($db->jdate($obj->date_creation), 'day');
-					print '<br><small style="color: #9ca3af;">' . $age_days . ' ' . $langs->trans("days") . '</small>';
-					print '</td>';
-				} elseif ($key == 'date_eol') {
-					print '<td class="center ' . $cssforfield . '">';
-					$days_left = floor(($db->jdate($obj->date_eol) - time()) / 86400);
-					if ($days_left < 0) {
-						print '<span style="color: #ef4444;">' . img_picto('', 'warning') . ' ' . $langs->trans("Expired") . '</span>';
-					} elseif ($days_left < 7) {
-						print '<span style="color: #f59e0b;">⏰ ' . dol_print_date($db->jdate($obj->date_eol), 'day') . '</span>';
-						print '<br><small>(' . $days_left . ' ' . $langs->trans("days") . ')</small>';
-					} else {
-						print dol_print_date($db->jdate($obj->date_eol), 'day');
-						print '<br><small style="color: #9ca3af;">' . $days_left . ' ' . $langs->trans("days") . '</small>';
-					}
-					print '</td>';
-				} elseif ($key == 'status') {
-					print '<td class="center ' . $cssforfield . '">';
-					print $object->getLibStatut(5);
-					print '</td>';
-				} elseif ($key == 'fk_device_id') {
-					// The default rendering resolves the FK and shows the
-					// auto-generated ref ("SMAUTHD-0003"), which is opaque
-					// to the user. Display the linked device.label
-					// instead (LEFT JOIN result), truncated to 20 chars
-					// and wrapped in a link to the device card. Tooltip
-					// keeps the full label so nothing is lost on truncate.
-					print '<td' . ($cssforfield ? ' class="' . $cssforfield . '"' : '') . '>';
-					$deviceFullLabel = (string) ($obj->device_label_db ?? '');
-					$deviceLinkId = (int) ($obj->fk_device_id ?? 0);
-					if ($deviceFullLabel !== '' && $deviceLinkId > 0) {
-						$shown = dol_trunc($deviceFullLabel, 20, 'right', 'UTF-8', 1);
-						$deviceUrl = dol_buildpath('/smartauth/smartauthdevices_card.php', 1) . '?id=' . $deviceLinkId;
-						print '<a href="' . dol_escape_htmltag($deviceUrl) . '" title="' . dol_escape_htmltag($deviceFullLabel) . '">' . dol_escape_htmltag($shown) . '</a>';
-					} else {
-						print '<span style="color:#9ca3af;font-style:italic;">' . dol_escape_htmltag($langs->trans('Anonymous')) . '</span>';
-					}
-					print '</td>';
-				} else {
-					// Default field display
-					print '<td' . ($cssforfield ? ' class="' . $cssforfield . '"' : '') . '>';
-					print $object->showOutputField($val, $key, $object->$key, '');
-					print '</td>';
-				}
-
-				if (!$i) $totalarray['nbfield']++;
-			}
-		}
-		// Actions column
-		print '<td class="nowrap center">';
-
-		// Rename button
-		// JS string inside an HTML attribute: escape for JS, then for the attribute.
-		print '<a class="editfielda marginleftonly" href="#" onclick="renameDevice(' . ((int) $object->id) . ', \'' . dol_escape_htmltag(dol_escape_js($deviceLabel ? $deviceLabel : $deviceInfo['name'])) . '\'); return false;" title="' . dol_escape_htmltag($langs->trans("RenameDevice")) . '">';
-		print img_edit();
-		print '</a> ';
-
-		// View history button
-		print '<a class="marginleftonly" href="#" onclick="viewHistory(' . $object->id . '); return false;" title="' . $langs->trans("ViewHistory") . '">';
-		print '<i class="fa fa-history"></i>';
-		print '</a> ';
-
-		// Revoke button -- disables the token (status=9) but keeps the row.
-		print '<a class="marginleftonly" href="' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&action=revoke&token_id=' . $object->id . '&token=' . newToken() . '" onclick="return confirm(\'' . dol_escape_js($langs->transnoentities("ConfirmRevokeToken")) . '\');" title="' . dol_escape_htmltag($langs->trans("RevokeToken")) . '">';
-		print '<i class="fa fa-ban" style="color: #f59e0b;"></i>';
-		print '</a>';
-
-		// Delete button (todo l.25) -- really removes the token row.
-		print '<a class="marginleftonly" href="' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&action=delete_token&token_id=' . $object->id . '&token=' . newToken() . '" onclick="return confirm(\'' . dol_escape_js($langs->transnoentities("ConfirmDeleteToken")) . '\');" title="' . dol_escape_htmltag($langs->trans("DeleteToken")) . '">';
-		print '<i class="fa fa-trash" style="color: #ef4444;"></i>';
-		print '</a>';
-
-		// Selection checkbox for the token mass actions (todo l.25).
-		print ' <input type="checkbox" class="tok-check" name="toselect[]" value="' . $object->id . '" style="margin-left:8px;vertical-align:middle;">';
-
-		print '</td>';
-		if (!$i) $totalarray['nbfield']++;
-
-		// Fields from hook
-		$parameters = array('arrayfields' => $arrayfields, 'object' => $object, 'obj' => $obj, 'i' => $i, 'totalarray' => &$totalarray);
-		$reshook = $hookmanager->executeHooks('printFieldListValue', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-		print $hookmanager->resPrint;
-
-		print '</tr>' . "\n";
-
-		$i++;
-	}
-
-	// Show total line
-	include DOL_DOCUMENT_ROOT . '/core/tpl/list_print_total.tpl.php';
-
-	// If no record found
-	if ($num == 0) {
-		$colspan = 1;
-		foreach ($arrayfields as $key => $val) {
-			if (!empty($val['checked'])) {
-				$colspan++;
-			}
-		}
-		print '<tr><td colspan="' . $colspan . '"><span class="opacitymedium">' . $langs->trans("NoRecordFound") . '</span></td></tr>';
-	}
-
-
-	$db->free($resql);
-
-	$parameters = array('arrayfields' => $arrayfields, 'sql' => $sql);
-	$reshook = $hookmanager->executeHooks('printFieldListFooter', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	print $hookmanager->resPrint;
-
-	print '</table>' . "\n";
-	print '</div>' . "\n";
-
-	// todo l.25 -- token mass actions bar (inside the searchFormList form, so the
-	// row checkboxes name="toselect[]" are submitted together).
-	if ($num > 0 && $permtoedit) {
-		$tokMassRevConfirm = $langs->transnoentities('ConfirmRevokeSelectedTokens');
-		$tokMassDelConfirm = $langs->transnoentities('ConfirmDeleteSelectedTokens');
-		print '<div style="margin:8px 0;">';
-		print '<button type="submit" name="action" value="masstokenrevoke" class="butAction" onclick="return confirm(' . htmlspecialchars(json_encode($tokMassRevConfirm), ENT_QUOTES, 'UTF-8') . ');">' . dol_escape_htmltag($langs->trans('RevokeSelectedTokens')) . '</button> ';
-		print '<button type="submit" name="action" value="masstokendelete" class="butActionDelete" onclick="return confirm(' . htmlspecialchars(json_encode($tokMassDelConfirm), ENT_QUOTES, 'UTF-8') . ');">' . dol_escape_htmltag($langs->trans('DeleteSelectedTokens')) . '</button>';
-		print '</div>';
-		print '<script>(function(){var a=document.getElementById("tok-select-all");if(!a)return;a.addEventListener("change",function(){document.querySelectorAll(".tok-check").forEach(function(c){c.checked=a.checked;});});})();</script>';
-	}
-
-	print '</form>' . "\n";
-
-	// ------------------------------------------------------------------------------------------------------------ API KEYS
-
-	// ------------------------------------------------------------------------------------------------------------ API LOGS
-	$object = new SmartLogs($db);
-	// Definition of array of fields for columns
-	$arrayfields = array();
-	foreach ($object->fields as $key => $val) {
-		// If $val['visible']==0, then we never show the field
-		if (!empty($val['visible'])) {
-			$visible = (int) dol_eval((string) $val['visible'], 1);
-			$arrayfields['t.' . $key] = array(
-				'label' => $val['label'],
-				'checked' => (($visible < 0) ? 0 : 1),
-				'enabled' => (abs($visible) != 3 && dol_eval((string) $val['enabled'], 1)),
-				'position' => $val['position'],
-				'help' => isset($val['help']) ? $val['help'] : ''
-			);
-		}
-	}
-
-	$object->fields = dol_sort_array($object->fields, 'position');
-	$arrayfields = dol_sort_array($arrayfields, 'position');
-
-	$form = new Form($db);
-
-	$now = dol_now();
-
-	$title = $langs->trans("SmartAuthAPILogs");
-	//$help_url = "EN:Module_Logs|FR:Module_Logs_FR|ES:Módulo_Logs";
-	$help_url = '';
-	$morejs = array();
-	$morecss = array();
-
-
-	// Build and execute select
-	// --------------------------------------------------------------------
-	$sql = 'SELECT ';
-	$sql .= $object->getFieldList('t');
-	// Pull the linked device label so the rendering loop below can show
-	// it (truncated and linked) instead of the opaque "SMAUTHD-XXXX" ref.
-	$sql .= ', d.label AS device_label_db';
-
-	// Add fields from hooks
-	$parameters = array();
-	$reshook = $hookmanager->executeHooks('printFieldListSelect', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	$sql .= $hookmanager->resPrint;
-	$sql = preg_replace('/,\s*$/', '', $sql);
-
-	$sqlfields = $sql; // $sql fields to remove for count total
-
-	$sql .= " FROM " . MAIN_DB_PREFIX . $object->table_element . " as t";
-	$sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "smartauth_devices AS d ON d.rowid = t.fk_device_id";
-
-	// Add table from hooks
-	$parameters = array();
-	$reshook = $hookmanager->executeHooks('printFieldListFrom', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	$sql .= $hookmanager->resPrint;
-	$sql .= " WHERE 1 = 1";
-
-	// Same scoping fix as the token list above: the logs shown here are those
-	// of the displayed user, whoever is browsing.
-	// Multi-entity is carried by the subquery rather than by a t.entity clause
-	// on llx_smartauth_logs: a log row belongs to the entity of the token it
-	// points at, and llx_smartauth_logs.entity is nullable (rows written before
-	// the column was systematically filled would disappear from the list).
-	$sql .= " AND t.fk_key IN (SELECT rowid FROM " . MAIN_DB_PREFIX . "smartauth_auth";
-	$sql .= " WHERE fk_authid = " . $targetUserId;
-	$sql .= " AND entity IN (" . getEntity('auth') . "))";
-
-	// Add where from hooks
-	$parameters = array();
-	$reshook = $hookmanager->executeHooks('printFieldListWhere', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	$sql .= $hookmanager->resPrint;
-
-	// Count total nb of records
-	$nbtotalofrecords = '';
-	if (!getDolGlobalInt('MAIN_DISABLE_FULL_SCANLIST')) {
-		/* The fast and low memory method to get and count full list converts the sql into a sql count */
-		$sqlforcount = preg_replace('/^' . preg_quote($sqlfields, '/') . '/', 'SELECT COUNT(*) as nbtotalofrecords', $sql);
-		$sqlforcount = preg_replace('/GROUP BY .*$/', '', $sqlforcount);
-
-		$resql = $db->query($sqlforcount);
-		if ($resql) {
-			$objforcount = $db->fetch_object($resql);
-			$nbtotalofrecords = $objforcount->nbtotalofrecords;
-		} else {
-			dol_print_error($db);
-		}
-
-		if (($page * $limit) > $nbtotalofrecords) {	// if total resultset is smaller than the paging size (filtering), goto and load page 0
-			$page = 0;
-			$offset = 0;
-		}
-		$db->free($resql);
-	}
-
-	// Complete request and execute it with limit
-	$sql .= $db->order($sortfield, $sortorder);
-	if ($limit) {
-		$sql .= $db->plimit($limit + 1, $offset);
-	}
-
-	$resql = $db->query($sql);
-	if (!$resql) {
-		dol_print_error($db);
-		exit;
-	}
-
-	$num = $db->num_rows($resql);
-
-	$arrayofselected = is_array($toselect) ? $toselect : array();
-
-	$param = '';
-	if (!empty($mode)) {
-		$param .= '&mode=' . urlencode($mode);
-	}
-	if (!empty($contextpage) && $contextpage != $_SERVER["PHP_SELF"]) {
-		$param .= '&contextpage=' . urlencode($contextpage);
-	}
-	if ($limit > 0 && $limit != $conf->liste_limit) {
-		$param .= '&limit=' . ((int) $limit);
-	}
-	if ($optioncss != '') {
-		$param .= '&optioncss=' . urlencode($optioncss);
-	}
-
-	// Add $param from hooks
-	$parameters = array();
-	$reshook = $hookmanager->executeHooks('printFieldListSearchParam', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	$param .= $hookmanager->resPrint;
-
-	// Pointer to the dedicated logs page (full list with filters and
-	// search). Mirrors the SmartAuthHereIsYourLastKeys hint above the
-	// auth list.
-	print "<p>" . $langs->trans("SmartAuthHereIsYourLastLogs", dol_buildpath("/smartauth/logs_list.php", 1)) . "</p>";
-
-	// $hideselectlimit=1 + $hidenavigation=1: this view shows the latest
-	// hits only (capped by $limit). The pagination dropdown and arrows
-	// did not work reliably here because $page/$limit are shared with
-	// the first table on this page; redirecting users to logs_list.php
-	// is both simpler and gives them proper filters.
-	print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'object_' . $object->picto, 0, $newcardbutton, '', $limit, 1, 1, 1);
-
-	$parameters = array();
-	$reshook = $hookmanager->executeHooks('printFieldPreListTitle', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
-	if (empty($reshook)) {
-		$moreforfilter .= $hookmanager->resPrint;
-	} else {
-		$moreforfilter = $hookmanager->resPrint;
-	}
-
-	$varpage = empty($contextpage) ? $_SERVER["PHP_SELF"] : $contextpage;
-
-	print '<div class="div-table-responsive">'; // You can use div-table-responsive-no-min if you dont need reserved height for your table
-	print '<table class="tagtable nobottomiftotal liste' . ($moreforfilter ? " listwithfilterbefore" : "") . '">' . "\n";
-
-	$totalarray = array();
-	$totalarray['nbfield'] = 0;
-
-	// Fields title label
-	// --------------------------------------------------------------------
-	print '<tr class="liste_titre">';
-	// Action column
-	smartauthPrintListFieldTitles($object, $arrayfields, $param, $sortfield, $sortorder, $totalarray);
-	print '</tr>' . "\n";
-
-	// Loop on record
-	// --------------------------------------------------------------------
-	$i = 0;
-	$savnbfield = $totalarray['nbfield'];
-	$totalarray = array();
-	$totalarray['nbfield'] = 0;
-	$imaxinloop = ($limit ? min($num, $limit) : $num);
-	while ($i < $imaxinloop) {
-		$obj = $db->fetch_object($resql);
-		if (empty($obj)) {
-			break; // Should not happen
-		}
-
-		// Store properties in $object
-		$object->setVarsFromFetchObj($obj);
-
-
-		// Show line of result
-		$j = 0;
-		print '<tr data-rowid="' . $object->id . '" class="oddeven">';
-
+		print '<tr data-rowid="' . $deviceRowId . '" class="oddeven">';
 		// Action column
 		if (getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
-			print '<td class="nowrap center">';
-			if ($massactionbutton || $massaction) { // If we are in select mode (massactionbutton defined) or if we have already selected and sent an action ($massaction) defined
-				$selected = 0;
-				if (in_array($object->id, $arrayofselected)) {
-					$selected = 1;
-				}
-				print '<input id="cb' . $object->id . '" class="flat checkforselect" type="checkbox" name="toselect[]" value="' . $object->id . '"' . ($selected ? ' checked="checked"' : '') . '>';
+			print '<td class="nowrap center">' . $selectBox . '</td>';
+			if (!$i) {
+				$totalarray['nbfield']++;
+			}
+		}
+		if (!empty($arrayfields['ud.label']['checked'])) {
+			print '<td class="tdoverflowmax300">';
+			print '<i class="fas ' . ($deviceIcons[$obj->icon] ?? 'fa-mobile-alt') . ' pictofixedwidth" aria-hidden="true"></i>';
+			print dol_escape_htmltag((string) $obj->label);
+			if ($canEditCard) {
+				print '<a class="editfielda marginleftonly" href="' . $listUrl . '&action=editlabel&user_device_id=' . $deviceRowId . '&token=' . newToken() . '">' . img_edit($langs->transnoentitiesnoconv('RenameDevice')) . '</a>';
 			}
 			print '</td>';
 			if (!$i) {
 				$totalarray['nbfield']++;
 			}
 		}
-		foreach ($object->fields as $key => $val) {
-			$cssforfield = (empty($val['csslist']) ? (empty($val['css']) ? '' : $val['css']) : $val['csslist']);
-			if (in_array($val['type'], array('date', 'datetime', 'timestamp'))) {
-				$cssforfield .= ($cssforfield ? ' ' : '') . 'center';
-			} elseif ($key == 'status') {
-				$cssforfield .= ($cssforfield ? ' ' : '') . 'center';
-			}
-
-			if (in_array($val['type'], array('timestamp'))) {
-				$cssforfield .= ($cssforfield ? ' ' : '') . 'nowraponall';
-			} elseif ($key == 'ref') {
-				$cssforfield .= ($cssforfield ? ' ' : '') . 'nowraponall';
-			}
-
-			if (in_array($val['type'], array('double(24,8)', 'double(6,3)', 'integer', 'real', 'price')) && !in_array($key, array('id', 'rowid', 'ref', 'status')) && empty($val['arrayofkeyval'])) {
-				$cssforfield .= ($cssforfield ? ' ' : '') . 'right';
-			}
-			//if (in_array($key, array('fk_soc', 'fk_user', 'fk_warehouse'))) $cssforfield = 'tdoverflowmax100';
-
-			if (!empty($arrayfields['t.' . $key]['checked'])) {
-				print '<td' . ($cssforfield ? ' class="' . $cssforfield . (preg_match('/tdoverflow/', $cssforfield) ? ' classfortooltip' : '') . '"' : '');
-				if (preg_match('/tdoverflow/', $cssforfield) && !is_numeric($object->$key)) {
-					print ' title="' . dol_escape_htmltag($object->$key) . '"';
-				}
-				print '>';
-				if ($key == 'status') {
-					print $object->getLibStatut(5);
-				} elseif ($key == 'rowid') {
-					print $object->showOutputField($val, $key, $object->id, '');
-				} elseif ($key == 'fk_key' && (int) $object->fk_key <= 0) {
-					// Logs emitted from public routes (login, register,
-					// manifest, qr-pair claim/poll...) carry no SmartAuth
-					// token id - show "anonyme" instead of an empty cell.
-					print '<span style="color:#9ca3af;font-style:italic;">' . dol_escape_htmltag($langs->trans('Anonymous')) . '</span>';
-				} elseif ($key == 'fk_device_id') {
-					// Same treatment as the auth list above: link to the
-					// device card with the truncated label, "anonyme" if
-					// no label was ever recorded for the device.
-					$deviceFullLabel = (string) ($obj->device_label_db ?? '');
-					$deviceLinkId = (int) ($obj->fk_device_id ?? 0);
-					if ($deviceFullLabel !== '' && $deviceLinkId > 0) {
-						$shown = dol_trunc($deviceFullLabel, 20, 'right', 'UTF-8', 1);
-						$deviceUrl = dol_buildpath('/smartauth/smartauthdevices_card.php', 1) . '?id=' . $deviceLinkId;
-						print '<a href="' . dol_escape_htmltag($deviceUrl) . '" title="' . dol_escape_htmltag($deviceFullLabel) . '">' . dol_escape_htmltag($shown) . '</a>';
-					} else {
-						print '<span style="color:#9ca3af;font-style:italic;">' . dol_escape_htmltag($langs->trans('Anonymous')) . '</span>';
-					}
-				} else {
-					print $object->showOutputField($val, $key, $object->$key, '');
-				}
-				print '</td>';
-				if (!$i) {
-					$totalarray['nbfield']++;
-				}
-				if (!empty($val['isameasure']) && $val['isameasure'] == 1) {
-					if (!$i) {
-						$totalarray['pos'][$totalarray['nbfield']] = 't.' . $key;
-					}
-					if (!isset($totalarray['val'])) {
-						$totalarray['val'] = array();
-					}
-					if (!isset($totalarray['val']['t.' . $key])) {
-						$totalarray['val']['t.' . $key] = 0;
-					}
-					$totalarray['val']['t.' . $key] += $object->$key;
-				}
+		if (!empty($arrayfields['session_count']['checked'])) {
+			print '<td class="center">' . ((int) $obj->session_count) . '</td>';
+			if (!$i) {
+				$totalarray['nbfield']++;
 			}
 		}
-		// Extra fields
-		include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_print_fields.tpl.php';
+		if (!empty($arrayfields['ud.install_mode']['checked'])) {
+			// Install state. NULL means the app never reported (old PWA
+			// build, or the device predates the feature) and must not be
+			// shown as "no": we simply do not know. A device seen once
+			// running from the home screen stays "yes" forever, a later
+			// browser visit does not remove the icon from the phone.
+			print '<td class="center">';
+			if ($obj->install_mode === SmartAuthUserDevice::INSTALL_STANDALONE) {
+				if (!empty($obj->date_installed)) {
+					print dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledYes', dol_print_date($db->jdate($obj->date_installed), 'day')));
+				} else {
+					print dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledYesNoDate'));
+				}
+			} elseif ($obj->install_mode === SmartAuthUserDevice::INSTALL_BROWSER) {
+				print '<span class="opacitymedium">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledNo')) . '</span>';
+			} else {
+				print '<span class="opacitymedium">' . dol_escape_htmltag($langs->trans('SmartAuthUserDeviceInstalledUnknown')) . '</span>';
+			}
+			print '</td>';
+			if (!$i) {
+				$totalarray['nbfield']++;
+			}
+		}
+		if (!empty($arrayfields['ud.date_lastseen']['checked'])) {
+			print '<td class="center nowraponall">' . dol_print_date($db->jdate($obj->date_lastseen), 'dayhour') . '</td>';
+			if (!$i) {
+				$totalarray['nbfield']++;
+			}
+		}
+		if (!empty($arrayfields['ud.date_creation']['checked'])) {
+			print '<td class="center nowraponall">' . dol_print_date($db->jdate($obj->date_creation), 'dayhour') . '</td>';
+			if (!$i) {
+				$totalarray['nbfield']++;
+			}
+		}
 		// Fields from hook
-		$parameters = array('arrayfields' => $arrayfields, 'object' => $object, 'obj' => $obj, 'i' => $i, 'totalarray' => &$totalarray);
+		$parameters = array('arrayfields' => $arrayfields, 'obj' => $obj, 'i' => $i, 'totalarray' => &$totalarray);
 		$reshook = $hookmanager->executeHooks('printFieldListValue', $parameters, $object, $action); // Note that $action and $object may have been modified by hook
 		print $hookmanager->resPrint;
-
-		/*if (!empty($arrayfields['anotherfield']['checked'])) {
-			print '<td class="right">'.$obj->anotherfield.'</td>';
-		}*/
-
+		// Action column
+		if (!getDolGlobalString('MAIN_CHECKBOX_LEFT_COLUMN')) {
+			print '<td class="nowrap center">' . $selectBox . '</td>';
+			if (!$i) {
+				$totalarray['nbfield']++;
+			}
+		}
 		print '</tr>' . "\n";
 
 		$i++;
@@ -1639,14 +972,13 @@ if ($object->id) {
 	// If no record found
 	if ($num == 0) {
 		$colspan = 1;
-		foreach ($arrayfields as $key => $val) {
-			if (!empty($val['checked'])) {
+		foreach ($arrayfields as $field) {
+			if (!empty($field['checked'])) {
 				$colspan++;
 			}
 		}
 		print '<tr><td colspan="' . $colspan . '"><span class="opacitymedium">' . $langs->trans("NoRecordFound") . '</span></td></tr>';
 	}
-
 
 	$db->free($resql);
 
@@ -1658,9 +990,6 @@ if ($object->id) {
 	print '</div>' . "\n";
 
 	print '</form>' . "\n";
-
-
-
 	print '</div>';
 
 	// Close the left flex column and emit the QR card as the right one.
@@ -1674,9 +1003,6 @@ if ($object->id) {
 
 	print dol_get_fiche_end();
 
-	$modulepart = 'user';
-	$param = '&id=' . $object->id;
-	// include DOL_DOCUMENT_ROOT.'/core/tpl/document_actions_post_headers.tpl.php';
 } else {
 	accessforbidden('', 0, 1);
 }
@@ -1684,89 +1010,6 @@ if ($object->id) {
 ?>
 
 <script type="text/javascript">
-// Rename device function
-function renameDevice(token_id, currentName) {
-	var newName = prompt('<?php echo dol_escape_js($langs->transnoentities("EnterDeviceName")); ?>', currentName);
-	if (newName != null && newName != '') {
-		window.location.href = '<?php echo $_SERVER['PHP_SELF']; ?>?id=<?php echo $id; ?>&action=rename&token_id=' + token_id + '&device_label=' + encodeURIComponent(newName) + '&token=<?php echo newToken(); ?>';
-	}
-}
-
-// View history in modal
-function viewHistory(token_id) {
-	// Create modal
-	var modal = document.createElement('div');
-	modal.id = 'historyModal';
-	modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; display: flex; align-items: center; justify-content: center;';
-
-	var modalContent = document.createElement('div');
-	modalContent.style.cssText = 'background: white; padding: 30px; border-radius: 8px; max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto;';
-
-	modalContent.innerHTML = '<h3><?php echo dol_escape_js($langs->transnoentities("TokenActivityHistory")); ?></h3><div id="historyContent"><?php echo dol_escape_js($langs->transnoentities("SmartAuthLoading")); ?>...</div><br><button type="button" class="button" onclick="document.getElementById(\'historyModal\').remove();"><?php echo dol_escape_js($langs->transnoentities("SmartAuthCloseDialog")); ?></button>';
-
-	modal.appendChild(modalContent);
-	document.body.appendChild(modal);
-
-	// Load history via AJAX
-	fetch('<?php echo $_SERVER['PHP_SELF']; ?>?id=<?php echo $id; ?>&action=viewhistory&token_id=' + token_id + '&token=<?php echo newToken(); ?>')
-		.then(response => response.json())
-		.then(data => {
-			// Logged values (url, method) come from API requests and are
-			// attacker-controlled: build the cells with textContent only.
-			var table = document.createElement('table');
-			table.className = 'noborder centpercent';
-			var head = table.insertRow();
-			head.className = 'liste_titre';
-			['<?php echo dol_escape_js($langs->transnoentities("SmartAuthTime")); ?>',
-			 '<?php echo dol_escape_js($langs->transnoentities("Method")); ?>',
-			 '<?php echo dol_escape_js($langs->transnoentities("Endpoint")); ?>',
-			 '<?php echo dol_escape_js($langs->transnoentities("Status")); ?>'].forEach(function(label) {
-				var th = document.createElement('th');
-				th.textContent = label;
-				head.appendChild(th);
-			});
-
-			if (data.length == 0) {
-				var emptyCell = table.insertRow().insertCell();
-				emptyCell.colSpan = 4;
-				emptyCell.className = 'center opacitymedium';
-				emptyCell.textContent = '<?php echo dol_escape_js($langs->transnoentities("NoHistory")); ?>';
-			} else {
-				data.forEach(function(item) {
-					var row = table.insertRow();
-					row.className = 'oddeven';
-					row.insertCell().textContent = new Date(item.time * 1000).toLocaleString();
-					var code = document.createElement('code');
-					code.textContent = String(item.method);
-					row.insertCell().appendChild(code);
-					var urlCell = row.insertCell();
-					urlCell.style.fontSize = '0.9em';
-					urlCell.textContent = String(item.url);
-					var statusCell = row.insertCell();
-					var status = parseInt(item.status, 10);
-					statusCell.style.color = status >= 200 && status < 300 ? '#10b981' : '#ef4444';
-					statusCell.style.fontWeight = 'bold';
-					statusCell.textContent = isNaN(status) ? '' : String(status);
-				});
-			}
-
-			var content = document.getElementById('historyContent');
-			content.textContent = '';
-			content.appendChild(table);
-		})
-		.catch(error => {
-			document.getElementById('historyContent').innerHTML = '<span style="color: #ef4444;"><?php echo dol_escape_js($langs->transnoentities("ErrorLoadingHistory")); ?></span>';
-		});
-}
-
-// Close modal on ESC key
-document.addEventListener('keydown', function(e) {
-	if (e.key === 'Escape') {
-		var modal = document.getElementById('historyModal');
-		if (modal) modal.remove();
-	}
-});
-
 // =====================================================================
 // QR-pair polling (cross-device pairing). Only runs when the section has
 // been rendered AND the QR is real (decoy mode = data-pairing-id empty).
