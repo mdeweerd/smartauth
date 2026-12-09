@@ -336,6 +336,7 @@ class OAuthConfigTest extends TestCase
         $this->assertContains('groups', $scopes);
         $this->assertContains('roles', $scopes);
         $this->assertContains('offline_access', $scopes);
+        $this->assertContains('dolibarr_api', $scopes);
     }
 
     /**

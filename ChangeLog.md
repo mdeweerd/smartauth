@@ -4,6 +4,7 @@
 
 Offer in the apps the choices of a list, radio or checkbox extrafield made by the admin
 Answer RFC 8414 clients on /.well-known/oauth-authorization-server with the same metadata as OIDC discovery
+List the dolibarr_api scope in the discovery document, it was accepted but never advertised
 
 ## 2.0.78 -- 20261203
 

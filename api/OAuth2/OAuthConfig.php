@@ -46,7 +46,10 @@ class OAuthConfig
         'email',
         'groups',
         'roles',
-        'offline_access'
+        'offline_access',
+        // dolibarr_api: issued by ScopeManager too (dolibarr_api_key claim),
+        // but MCP resource metadata advertises it: keep the discovery doc honest.
+        'dolibarr_api'
     ];
 
     /**
