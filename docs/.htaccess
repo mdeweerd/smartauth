@@ -1,0 +1,4 @@
+# Documentation markdown files are UTF-8. Without an explicit charset
+# Apache lets the browser guess the encoding and French accents break
+# (mojibake) on pages served raw under /custom/smartauth/docs/.
+AddCharset UTF-8 .md
