@@ -37,6 +37,7 @@ L'URL de l'issuer identifie votre serveur OAuth. Si vous laissez ce champ vide, 
 |-----------|-------------|
 | PKCE obligatoire pour clients publics | Recommandé pour les applications mobiles et les Single Page Applications (SPA). Activé par défaut. |
 | Mémoriser les consentements | Évite de redemander le consentement à chaque connexion pour un même utilisateur et un même client. |
+| Réduire les scopes demandés | Désactivé par défaut : une demande plus large que l'allowlist du client est refusée. Activé : les scopes hors allowlist sont ignorés et l'intersection est accordée (RFC 6749 3.3). |
 
 ## Endpoints OIDC
 
@@ -220,11 +221,14 @@ Conformément à RFC 6749 sections 3.3 et 3.4 :
 - Le paramètre `scope` est **requis** sur `/oauth/authorize`. Une demande
   sans scope, ou avec un scope vide, est refusée avec l'erreur `invalid_scope` :
   il n'y a pas de scope par défaut sur le flux par code d'autorisation.
-- Un scope demandé qui ne figure pas dans l'allowlist du client est **ignoré**
-  (RFC 6749 3.3) : le consentement et le jeton ne portent que l'intersection
-  des scopes demandés et autorisés. Si aucun scope demandé n'est autorisé
-  pour le client, la demande échoue avec `invalid_scope`, et le
-  `error_description` liste les scopes disponibles pour ce client.
+- Un scope demandé qui ne figure pas dans l'allowlist du client : par défaut
+  (option **Réduire les scopes demandés** désactivée), la demande est
+  refusée avec `invalid_scope`, et le `error_description` liste les scopes
+  disponibles pour ce client. Avec l'option activée (onglet Serveur OAuth),
+  les scopes hors allowlist sont **ignorés** (RFC 6749 3.3) : le
+  consentement et le jeton ne portent que l'intersection des scopes
+  demandés et autorisés ; si aucun scope demandé n'est autorisé, la demande
+  échoue avec `invalid_scope`.
 - La réponse du token endpoint contient toujours le paramètre `scope` avec
   les scopes réellement accordés (RFC 6749 3.4) : c'est ainsi qu'un client
   dont la demande a été réduite apprend les scopes effectifs.

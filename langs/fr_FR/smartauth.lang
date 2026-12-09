@@ -107,6 +107,8 @@ SmartAuthOAuthRequirePKCE=PKCE obligatoire pour clients publics
 SmartAuthOAuthRequirePKCEHelp=Recommandé pour les applications mobiles et SPA (Single Page Applications)
 SmartAuthOAuthConsentRemember=Mémoriser les consentements
 SmartAuthOAuthConsentRememberHelp=Évite de redemander le consentement à chaque connexion
+SmartAuthOAuthDownscoping=Réduire les scopes demandés (downscoping)
+SmartAuthOAuthDownscopingHelp=Désactivé (défaut) : une demande de scope hors allowlist du client est refusée (invalid_scope). Activé : les scopes hors allowlist sont ignorés et seuls les scopes autorisés sont accordés (RFC 6749 3.3)
 SmartAuthOAuthEndpoints=Endpoints OIDC
 SmartAuthOAuthNotEnabled=Le serveur OAuth n'est pas activé. Activez-le pour voir les endpoints disponibles.
 

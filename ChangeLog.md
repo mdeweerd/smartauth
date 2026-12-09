@@ -7,7 +7,7 @@ Answer RFC 8414 clients on /.well-known/oauth-authorization-server with the same
 List the dolibarr_api scope in the discovery document, it was accepted but never advertised
 Serve the user docs markdown with an explicit UTF-8 charset so accents stop breaking in browsers
 Return the RFC 9207 iss parameter in authorization responses so MCP clients can use a stable redirect URI
-Ignore requested scopes outside the client allowlist instead of failing the whole authorization (RFC 6749 3.3)
+Choose on the OAuth setup page whether a scope request wider than the client allowlist is refused (default) or downscoped to the allowed scopes (RFC 6749 3.3)
 Document the scope rules of every grant: scope required on authorize, downscoping, effective scope echoed in token responses (RFC 6749 3.3/3.4)
 List in the invalid_scope error the scopes the client may actually ask for, now that its identifier is known
 

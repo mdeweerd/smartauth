@@ -111,6 +111,24 @@ class OAuthAdminPagesHttpTest extends SmartAuthSessionTestCase
         $this->assertStringContainsString('name="access_ttl" value="1800"', $page, 'The saved access TTL is not shown back');
     }
 
+    /**
+     * The scope downscoping checkbox saves 1 when checked and 0 when left
+     * unchecked, like the other options of the security section.
+     */
+    public function testSetupFormSavesTheDownscopingOption(): void
+    {
+        $on = self::setupForm();
+        $on['scope_downscoping'] = '1';
+        $on['token'] = self::csrfToken(self::adminLogin(), self::SETUP_URL);
+        self::requestAs(self::adminLogin(), 'POST', self::SETUP_URL, $on);
+        $this->assertSame('1', self::constValue('SMARTAUTH_OAUTH_DOWNSCOPING'));
+
+        $off = self::setupForm();
+        $off['token'] = self::csrfToken(self::adminLogin(), self::SETUP_URL);
+        self::requestAs(self::adminLogin(), 'POST', self::SETUP_URL, $off);
+        $this->assertSame('0', self::constValue('SMARTAUTH_OAUTH_DOWNSCOPING'), 'An unchecked downscoping box must save 0');
+    }
+
     public function testSetupFormReplacesTooShortLifetimesByDefaults(): void
     {
         $fields = self::setupForm(['access_ttl' => '10', 'refresh_ttl' => '100', 'code_ttl' => '5']);

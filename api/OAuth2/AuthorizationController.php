@@ -438,6 +438,17 @@ class AuthorizationController
     /**
      * Validate scopes against client configuration
      *
+     * Two modes, selected by the SMARTAUTH_OAUTH_DOWNSCOPING option:
+     * - off (default): fail closed. Any valid scope outside the client
+     *   allowlist refuses the authorization (invalid_scope). RFC 6749 3.3
+     *   leaves the choice to the AS; refusing surfaces allowlist mistakes
+     *   to the operator instead of silently granting less than asked.
+     * - on: downscoping. Valid scopes outside the allowlist are ignored,
+     *   not fatal (RFC 6749 3.3: the AS may fully or partially ignore the
+     *   requested scope): the flow continues with the intersection so a
+     *   client asking for more than its allowlist still connects. The
+     *   ignored scopes are logged for the operator.
+     *
      * @param \SmartAuthOAuthClient $client Client object
      * @param array $scopes Requested scopes
      * @return array|null Allowed scopes or null if none remain
@@ -450,18 +461,22 @@ class AuthorizationController
             return null;
         }
 
-        // RFC 6749 3.3: the AS may fully or partially ignore the
-        // requested scope. Scopes outside the client allowlist are ignored,
-        // not fatal: the flow continues with the intersection so a client
-        // asking for more than its allowlist still connects. The ignored
-        // scopes are logged for the operator.
         $allowedScopes = $client->getAllowedScopesArray();
-        $granted = ScopeManager::filterAllowedScopes($validScopes, $allowedScopes);
         $ignored = ScopeManager::getDisallowedScopes($validScopes, $allowedScopes);
+
+        if (!OAuthConfig::downscopingEnabled()) {
+            if (!empty($ignored)) {
+                dol_syslog('[SmartAuth] AuthorizationController: Refused scopes (not allowed for this client): ' . implode(', ', $ignored), LOG_NOTICE);
+                return null;
+            }
+            return $validScopes;
+        }
+
         if (!empty($ignored)) {
             dol_syslog('[SmartAuth] AuthorizationController: Ignored scopes (not allowed for this client): ' . implode(', ', $ignored), LOG_NOTICE);
         }
 
+        $granted = ScopeManager::filterAllowedScopes($validScopes, $allowedScopes);
         return empty($granted) ? null : $granted;
     }
 

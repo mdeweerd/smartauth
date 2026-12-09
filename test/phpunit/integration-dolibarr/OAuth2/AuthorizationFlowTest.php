@@ -34,6 +34,12 @@ class AuthorizationFlowTest extends OAuthTestCase
     {
         parent::setUp();
 
+        global $conf;
+        if (!isset($conf->global) || !is_object($conf->global)) {
+            $conf->global = new \stdClass();
+        }
+        unset($conf->global->SMARTAUTH_OAUTH_DOWNSCOPING);
+
         $this->controller = new AuthorizationController($this->db);
     }
 
@@ -260,10 +266,14 @@ class AuthorizationFlowTest extends OAuthTestCase
     }
 
     /**
-     * Test scope validation with disallowed scope
+     * Test scope validation with a disallowed scope, downscoping disabled
+     * (default): the authorization is refused, not silently reduced.
      */
-    public function testScopeValidationWithDisallowed(): void
+    public function testScopeValidationWithDisallowedRefusedByDefault(): void
     {
+        global $conf;
+        $conf->global->SMARTAUTH_OAUTH_DOWNSCOPING = 0;
+
         $client = $this->createTestClient([
             'allowed_scopes' => ['openid', 'profile'],
         ]);
@@ -272,8 +282,31 @@ class AuthorizationFlowTest extends OAuthTestCase
         $method = $reflection->getMethod('validateScopes');
         $method->setAccessible(true);
 
-        // Request email scope which is not allowed: ignored, not fatal
-        // (RFC 6749 3.3). The intersection is granted.
+        // Request the email scope, which is not allowed: refused (RFC 6749
+        // 3.3 leaves the choice; the default surfaces allowlist mistakes).
+        $result = $method->invoke($this->controller, $client, ['openid', 'profile', 'email']);
+
+        $this->assertNull($result);
+    }
+
+    /**
+     * Test scope validation with a disallowed scope, downscoping enabled:
+     * scopes outside the allowlist are ignored, not fatal (RFC 6749 3.3).
+     */
+    public function testScopeValidationWithDisallowedDownscopedWhenEnabled(): void
+    {
+        global $conf;
+        $conf->global->SMARTAUTH_OAUTH_DOWNSCOPING = 1;
+
+        $client = $this->createTestClient([
+            'allowed_scopes' => ['openid', 'profile'],
+        ]);
+
+        $reflection = new \ReflectionClass($this->controller);
+        $method = $reflection->getMethod('validateScopes');
+        $method->setAccessible(true);
+
+        // The intersection is granted.
         $result = $method->invoke($this->controller, $client, ['openid', 'profile', 'email']);
 
         $this->assertNotNull($result);
@@ -283,10 +316,13 @@ class AuthorizationFlowTest extends OAuthTestCase
     }
 
     /**
-     * Test scope validation when every requested scope is disallowed
+     * Test scope validation when every requested scope is disallowed:
+     * refused in both modes (fail closed by default, empty intersection
+     * with downscoping on).
      */
     public function testScopeValidationAllDisallowed(): void
     {
+        global $conf;
         $client = $this->createTestClient([
             'allowed_scopes' => ['openid', 'profile'],
         ]);
@@ -295,9 +331,11 @@ class AuthorizationFlowTest extends OAuthTestCase
         $method = $reflection->getMethod('validateScopes');
         $method->setAccessible(true);
 
-        $result = $method->invoke($this->controller, $client, ['email', 'groups']);
+        $conf->global->SMARTAUTH_OAUTH_DOWNSCOPING = 0;
+        $this->assertNull($method->invoke($this->controller, $client, ['email', 'groups']));
 
-        $this->assertNull($result);
+        $conf->global->SMARTAUTH_OAUTH_DOWNSCOPING = 1;
+        $this->assertNull($method->invoke($this->controller, $client, ['email', 'groups']));
     }
 
     /**

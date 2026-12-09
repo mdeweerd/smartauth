@@ -138,6 +138,8 @@ SmartAuthOAuthRequirePKCE=Require PKCE for public clients
 SmartAuthOAuthRequirePKCEHelp=Recommended for mobile apps and SPAs (Single Page Applications)
 SmartAuthOAuthConsentRemember=Remember user consents
 SmartAuthOAuthConsentRememberHelp=Avoids asking for consent on every login
+SmartAuthOAuthDownscoping=Downscope requested scopes
+SmartAuthOAuthDownscopingHelp=Off (default): a request for a scope outside the client allowlist is refused (invalid_scope). On: scopes outside the allowlist are ignored and only allowed scopes are granted (RFC 6749 3.3)
 SmartAuthOAuthEndpoints=OIDC Endpoints
 SmartAuthOAuthNotEnabled=OAuth server is not enabled. Enable it to see available endpoints.
 

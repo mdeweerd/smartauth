@@ -200,6 +200,7 @@ if ($action == 'update') {
 	$codeTtl = (int) GETPOST('code_ttl', 'int');
 	$requirePkce = GETPOST('require_pkce', 'int') ? 1 : 0;
 	$consentRemember = GETPOST('consent_remember', 'int') ? 1 : 0;
+	$scopeDownscoping = GETPOST('scope_downscoping', 'int') ? 1 : 0;
 
 	// Validate TTL values
 	if ($accessTtl < 60) {
@@ -219,6 +220,7 @@ if ($action == 'update') {
 	dolibarr_set_const($db, 'SMARTAUTH_OAUTH_CODE_TTL', $codeTtl, 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'SMARTAUTH_OAUTH_REQUIRE_PKCE', $requirePkce, 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'SMARTAUTH_OAUTH_CONSENT_REMEMBER', $consentRemember, 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'SMARTAUTH_OAUTH_DOWNSCOPING', $scopeDownscoping, 'chaine', 0, '', $conf->entity);
 
 	setEventMessages($langs->trans('SetupSaved'), null, 'mesgs');
 	header("Location: ".$_SERVER["PHP_SELF"]);
@@ -253,6 +255,7 @@ $refreshTtl = getDolGlobalInt('SMARTAUTH_OAUTH_REFRESH_TTL', 2592000);
 $codeTtl = getDolGlobalInt('SMARTAUTH_OAUTH_CODE_TTL', 600);
 $requirePkce = getDolGlobalInt('SMARTAUTH_OAUTH_REQUIRE_PKCE', 1);
 $consentRemember = getDolGlobalInt('SMARTAUTH_OAUTH_CONSENT_REMEMBER', 1);
+$scopeDownscoping = getDolGlobalInt('SMARTAUTH_OAUTH_DOWNSCOPING', 0);
 
 // Auto-detect issuer if not set
 $detectedIssuer = '';
@@ -343,6 +346,15 @@ print '<td>'.$langs->trans("SmartAuthOAuthConsentRemember").'</td>';
 print '<td>';
 print '<input type="checkbox" name="consent_remember" value="1"'.($consentRemember ? ' checked' : '').'>';
 print '<br><span class="opacitymedium small">'.$langs->trans("SmartAuthOAuthConsentRememberHelp").'</span>';
+print '</td>';
+print '</tr>';
+
+// Scope downscoping (RFC 6749 3.3)
+print '<tr class="oddeven">';
+print '<td>'.$langs->trans("SmartAuthOAuthDownscoping").'</td>';
+print '<td>';
+print '<input type="checkbox" name="scope_downscoping" value="1"'.($scopeDownscoping ? ' checked' : '').'>';
+print '<br><span class="opacitymedium small">'.$langs->trans("SmartAuthOAuthDownscopingHelp").'</span>';
 print '</td>';
 print '</tr>';
 

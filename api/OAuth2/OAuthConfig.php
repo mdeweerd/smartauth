@@ -305,6 +305,22 @@ class OAuthConfig
     }
 
     /**
+     * Check if scopes outside a client's allowlist are ignored
+     * (downscoping) instead of refusing the authorization.
+     *
+     * Default off: fail closed. A scope request wider than the client
+     * allowlist is refused with invalid_scope, which surfaces allowlist
+     * mistakes to the operator. When on, RFC 6749 3.3 lets the server
+     * partially ignore the requested scope and grant the intersection.
+     *
+     * @return bool
+     */
+    public static function downscopingEnabled(): bool
+    {
+        return (bool) getDolGlobalInt('SMARTAUTH_OAUTH_DOWNSCOPING', 0);
+    }
+
+    /**
      * Check if OAuth is in bypass mode (maintenance)
      *
      * @return bool

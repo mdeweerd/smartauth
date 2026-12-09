@@ -52,7 +52,10 @@ and EndToEndAuthFlowTest.php stay green on the Dolibarr 18 harness.
 FR-2 OAuth2 / OpenID Connect provider. Dolibarr acts as the identity
 provider of third-party applications. Confidential and public clients
 (PKCE) are created and managed from the admin pages. Consent codes and
-tokens are stored per client.
+tokens are stored per client. A scope request wider than the client
+allowlist is refused with invalid_scope by default; the
+SMARTAUTH_OAUTH_DOWNSCOPING option on the OAuth setup page makes the
+server grant the intersection instead (RFC 6749 3.3 downscoping).
 Acceptance: test/phpunit/integration-dolibarr/OAuth2/ and the OAuth*
 test files stay green.
 
