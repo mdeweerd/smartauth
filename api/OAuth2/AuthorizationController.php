@@ -772,6 +772,9 @@ class AuthorizationController
         if ($state !== null) {
             $params['state'] = $state;
         }
+        // RFC 9207: identify the issuer so MCP clients (ChatGPT
+        // connectors) can pin their stable redirect URI.
+        $params['iss'] = OAuthConfig::getIssuer();
 
         $separator = strpos($redirectUri, '?') !== false ? '&' : '?';
         $redirectUrl = $redirectUri . $separator . http_build_query($params);
@@ -803,6 +806,8 @@ class AuthorizationController
         if ($state !== null) {
             $params['state'] = $state;
         }
+        // RFC 9207: iss is added to error responses too.
+        $params['iss'] = OAuthConfig::getIssuer();
 
         $separator = strpos($redirectUri, '?') !== false ? '&' : '?';
         $redirectUrl = $redirectUri . $separator . http_build_query($params);

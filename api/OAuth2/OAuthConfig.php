@@ -493,7 +493,11 @@ class OAuthConfig
             'id_token_signing_alg_values_supported' => ['RS256'],
             'token_endpoint_auth_methods_supported' => self::getTokenEndpointAuthMethods(),
             'code_challenge_methods_supported' => self::getCodeChallengeMethods(),
-            'claims_supported' => self::getSupportedClaims()
+            'claims_supported' => self::getSupportedClaims(),
+            // RFC 9207: iss is added to every authorization response
+            // (success and error), so clients such as ChatGPT can use a
+            // stable redirect URI instead of one callback ID per connection.
+            'authorization_response_iss_parameter_supported' => true
         ];
     }
 }

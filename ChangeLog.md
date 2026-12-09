@@ -6,6 +6,7 @@ Offer in the apps the choices of a list, radio or checkbox extrafield made by th
 Answer RFC 8414 clients on /.well-known/oauth-authorization-server with the same metadata as OIDC discovery
 List the dolibarr_api scope in the discovery document, it was accepted but never advertised
 Serve the user docs markdown with an explicit UTF-8 charset so accents stop breaking in browsers
+Return the RFC 9207 iss parameter in authorization responses so MCP clients can use a stable redirect URI
 
 ## 2.0.78 -- 20261203
 
