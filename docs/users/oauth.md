@@ -194,7 +194,7 @@ Définissez-les à 0 pour masquer les parcours correspondants si votre déploiem
 |-------|-------------|
 | Nom | Nom du client (exemple : "Mon application WordPress") |
 | URIs de redirection | Une URI par ligne. Doit être une URL valide en HTTPS. |
-| Scopes autorisés | Scopes que le client peut demander (openid, profile, email, groups, offline_access) |
+| Scopes autorisés | Scopes que le client peut demander (openid, profile, email, groups, roles, offline_access, dolibarr_api) |
 | Grant types autorisés | Types d'autorisation : Authorization Code (apps web), Refresh Token, Client Credentials (machine-à-machine) |
 | Type de client | Confidentiel (application serveur avec secret) ou Public (application mobile/SPA avec PKCE) |
 | PKCE obligatoire | Recommandé pour tous les clients |
@@ -208,8 +208,31 @@ Définissez-les à 0 pour masquer les parcours correspondants si votre déploiem
 | `email` | Adresse email |
 | `groups` | Groupes utilisateur |
 | `offline_access` | Accès hors ligne (refresh token) |
+| `roles` | Rôles déduits des permissions Dolibarr |
+| `dolibarr_api` | Clef API Dolibarr de l'utilisateur, exposée via le claim `dolibarr_api_key` |
 
 Des scopes personnalisés peuvent être enregistrés par les modules externes.
+
+### Exigences et valeurs par défaut des scopes
+
+Conformément à RFC 6749 sections 3.3 et 3.4 :
+
+- Le paramètre `scope` est **requis** sur `/oauth/authorize`. Une demande
+  sans scope, ou avec un scope vide, est refusée avec l'erreur `invalid_scope` :
+  il n'y a pas de scope par défaut sur le flux par code d'autorisation.
+- Un scope demandé qui ne figure pas dans l'allowlist du client est **ignoré**
+  (RFC 6749 3.3) : le consentement et le jeton ne portent que l'intersection
+  des scopes demandés et autorisés. Si aucun scope demandé n'est autorisé
+  pour le client, la demande échoue avec `invalid_scope`.
+- La réponse du token endpoint contient toujours le paramètre `scope` avec
+  les scopes réellement accordés (RFC 6749 3.4) : c'est ainsi qu'un client
+  dont la demande a été réduite apprend les scopes effectifs.
+- Sur le grant `refresh_token`, sans paramètre `scope`, le nouveau jeton
+  conserve les scopes du jeton d'origine ; une réduction via `scope` est
+  acceptée, une extension est refusée avec `invalid_scope`.
+- Sur le grant `client_credentials`, sans paramètre `scope`, tous les
+  scopes autorisés du client sont accordés, et annoncés dans le `scope`
+  de la réponse.
 
 ### Client confidentiel ou public
 
