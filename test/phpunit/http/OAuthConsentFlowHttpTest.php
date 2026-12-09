@@ -220,4 +220,35 @@ class OAuthConsentFlowHttpTest extends ApiHttpTestCase
         $this->assertStringContainsString('error=invalid_scope', $location);
         $this->assertStringContainsString('state=missing-scope-state', $location);
     }
+
+    /**
+     * RFC 6749 3.3: the client_id is known when scopes are validated, so
+     * the invalid_scope redirect must list what this client may ask for.
+     */
+    public function testAuthorizeWithOnlyDisallowedScopesListsAvailableScopes(): void
+    {
+        $this->seedClientAndUser();
+
+        $url = '/oauth/authorize?response_type=code'
+            . '&client_id=' . urlencode(self::$clientId)
+            . '&code_challenge=' . self::$codeChallenge
+            . '&code_challenge_method=S256'
+            . '&redirect_uri=' . urlencode(self::$redirectUri)
+            . '&state=disallowed-scope-state'
+            . '&scope=' . urlencode('email');
+
+        $response = $this->request('GET', $url, [], []);
+        $this->assertSame(302, $response['statusCode'], 'All-disallowed scopes must redirect, not render. Body: ' . substr($response['body'], 0, 300));
+
+        $location = (string) ($response['headers']['location'] ?? '');
+        $query = [];
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+        $this->assertSame('invalid_scope', $query['error'] ?? '', 'Location: ' . $location);
+        $this->assertStringContainsString(
+            'available: openid dolibarr_api',
+            (string) ($query['error_description'] ?? ''),
+            'invalid_scope description must list the scopes available for this client. Location: ' . $location
+        );
+        $this->assertSame('disallowed-scope-state', $query['state'] ?? '');
+    }
 }

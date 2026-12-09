@@ -165,13 +165,13 @@ class AuthorizationController
         // Step 4: Parse and validate scopes
         $scopes = ScopeManager::parseScopes($scope);
         if (empty($scopes)) {
-            $this->redirectWithError($redirectUri, 'invalid_scope', 'At least one scope is required.', $state);
+            $this->redirectWithError($redirectUri, 'invalid_scope', $this->scopeHint('scope is required, none was provided'), $state);
             return;
         }
 
         $validatedScopes = $this->validateScopes($this->client, $scopes);
         if ($validatedScopes === null) {
-            $this->redirectWithError($redirectUri, 'invalid_scope', 'One or more scopes are not allowed.', $state);
+            $this->redirectWithError($redirectUri, 'invalid_scope', $this->scopeHint('none of the requested scopes is allowed for this client'), $state);
             return;
         }
 
@@ -463,6 +463,25 @@ class AuthorizationController
         }
 
         return empty($granted) ? null : $granted;
+    }
+
+    /**
+     * RFC 6749 3.3: the client_id is known when scopes are validated, so
+     * the invalid_scope error_description tells the operator what this
+     * client may actually ask for instead of leaving them to guess. Scope
+     * names are public (scopes_supported lists them in discovery), so
+     * naming them discloses nothing the client_id does not already imply.
+     *
+     * @param string $reason Plain-ASCII reason prefix
+     * @return string Description for the invalid_scope redirect
+     */
+    private function scopeHint(string $reason): string
+    {
+        $available = $this->client !== null ? $this->client->getAllowedScopesArray() : [];
+        if (empty($available)) {
+            return $reason . ' (no scope is allowed for this client)';
+        }
+        return $reason . ' (available: ' . implode(' ', $available) . ')';
     }
 
     /**
