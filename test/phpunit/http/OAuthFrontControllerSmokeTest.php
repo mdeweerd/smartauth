@@ -88,6 +88,20 @@ class OAuthFrontControllerSmokeTest extends ApiHttpTestCase
         $this->assertJsonHasKey('issuer', $response);
     }
 
+    /**
+     * RFC 8414 authorization server metadata: same document as OIDC
+     * discovery, on the path MCP clients (ChatGPT, ...) fetch first.
+     * A 404 here is the exact bug that broke the ChatGPT connector.
+     */
+    public function testDiscoveryRfc8414MetadataLoadsCleanly(): void
+    {
+        $response = $this->get('/.well-known/oauth-authorization-server');
+        $this->assertNoPhpFatal($response, '/.well-known/oauth-authorization-server');
+        $this->assertNotSame(500, $response['statusCode'], 'Unexpected 500 on RFC 8414 metadata. Body: ' . substr($response['body'], 0, 500));
+        $this->assertJsonResponse($response);
+        $this->assertJsonHasKey('issuer', $response);
+    }
+
     public function testDiscoveryJwksLoadsCleanly(): void
     {
         $response = $this->get('/.well-known/jwks.json');

@@ -427,6 +427,11 @@ class OAuthConfigTest extends TestCase
 
         // Verify issuer matches
         $this->assertEquals('https://auth.example.com', $config['issuer']);
+
+        // RFC 9207: authorization responses carry iss, the discovery
+        // document must advertise the capability.
+        $this->assertArrayHasKey('authorization_response_iss_parameter_supported', $config);
+        $this->assertTrue($config['authorization_response_iss_parameter_supported']);
     }
 
     /**

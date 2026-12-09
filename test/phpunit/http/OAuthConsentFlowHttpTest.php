@@ -184,6 +184,8 @@ class OAuthConsentFlowHttpTest extends ApiHttpTestCase
         $this->assertStringStartsWith(self::$redirectUri . '?', $location, 'Consent POST redirect Location is not the client redirect_uri: ' . $location);
         $this->assertStringContainsString('code=', $location);
         $this->assertStringContainsString('state=consent-flow-state', $location);
+        // RFC 9207: the authorization response carries the issuer.
+        $this->assertStringContainsString('iss=http', $location, 'RFC 9207 iss missing from the consent redirect: ' . $location);
 
         // Second GET with consent remembered -> direct 302 (no consent page)
         $again = $this->requestWithCookies('GET', $this->authorizeUrl());
@@ -191,5 +193,7 @@ class OAuthConsentFlowHttpTest extends ApiHttpTestCase
         $location2 = (string) ($again['headers']['location'] ?? '');
         $this->assertStringStartsWith(self::$redirectUri . '?', $location2);
         $this->assertStringContainsString('code=', $location2);
+        // RFC 9207: same iss on the remembered-consent direct redirect.
+        $this->assertStringContainsString('iss=http', $location2, 'RFC 9207 iss missing from the direct redirect: ' . $location2);
     }
 }
