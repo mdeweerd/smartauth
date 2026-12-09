@@ -272,8 +272,30 @@ class AuthorizationFlowTest extends OAuthTestCase
         $method = $reflection->getMethod('validateScopes');
         $method->setAccessible(true);
 
-        // Request email scope which is not allowed
+        // Request email scope which is not allowed: ignored, not fatal
+        // (RFC 6749 3.3). The intersection is granted.
         $result = $method->invoke($this->controller, $client, ['openid', 'profile', 'email']);
+
+        $this->assertNotNull($result);
+        $this->assertContains('openid', $result);
+        $this->assertContains('profile', $result);
+        $this->assertNotContains('email', $result);
+    }
+
+    /**
+     * Test scope validation when every requested scope is disallowed
+     */
+    public function testScopeValidationAllDisallowed(): void
+    {
+        $client = $this->createTestClient([
+            'allowed_scopes' => ['openid', 'profile'],
+        ]);
+
+        $reflection = new \ReflectionClass($this->controller);
+        $method = $reflection->getMethod('validateScopes');
+        $method->setAccessible(true);
+
+        $result = $method->invoke($this->controller, $client, ['email', 'groups']);
 
         $this->assertNull($result);
     }

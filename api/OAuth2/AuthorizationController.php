@@ -440,7 +440,7 @@ class AuthorizationController
      *
      * @param \SmartAuthOAuthClient $client Client object
      * @param array $scopes Requested scopes
-     * @return array|null Validated scopes or null if invalid
+     * @return array|null Allowed scopes or null if none remain
      */
     private function validateScopes(\SmartAuthOAuthClient $client, array $scopes): ?array
     {
@@ -450,15 +450,19 @@ class AuthorizationController
             return null;
         }
 
-        // Check all scopes are allowed for this client
+        // RFC 6749 3.3: the AS may fully or partially ignore the
+        // requested scope. Scopes outside the client allowlist are ignored,
+        // not fatal: the flow continues with the intersection so a client
+        // asking for more than its allowlist still connects. The ignored
+        // scopes are logged for the operator.
         $allowedScopes = $client->getAllowedScopesArray();
-        if (!ScopeManager::areAllScopesAllowed($validScopes, $allowedScopes)) {
-            $disallowed = ScopeManager::getDisallowedScopes($validScopes, $allowedScopes);
-            dol_syslog('[SmartAuth] AuthorizationController: Disallowed scopes: ' . implode(', ', $disallowed), LOG_WARNING);
-            return null;
+        $granted = ScopeManager::filterAllowedScopes($validScopes, $allowedScopes);
+        $ignored = ScopeManager::getDisallowedScopes($validScopes, $allowedScopes);
+        if (!empty($ignored)) {
+            dol_syslog('[SmartAuth] AuthorizationController: Ignored scopes (not allowed for this client): ' . implode(', ', $ignored), LOG_NOTICE);
         }
 
-        return $validScopes;
+        return empty($granted) ? null : $granted;
     }
 
     /**
