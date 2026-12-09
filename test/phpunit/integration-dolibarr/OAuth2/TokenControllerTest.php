@@ -834,4 +834,42 @@ class TokenControllerTest extends OAuthTestCase
             $this->assertArrayHasKey('access_token', $e->getResponseBody());
         }
     }
+
+    /**
+     * RFC 6749 3.4: when the granted scope differs from the requested one
+     * (downscoping at the authorization endpoint), the token response MUST
+     * carry the effective scope. The authorization code stores the
+     * intersection, so the response scope must match the code scopes.
+     */
+    public function testAuthorizationCodeTokenResponseReportsGrantedScope(): void
+    {
+        $client = $this->createTestClientFromFixture('confidential');
+        $user = $this->createTestUser();
+
+        $granted = ['openid', 'profile'];
+        $codeData = $this->createAuthorizationCode($client, $user, [
+            'scopes' => $granted,
+        ]);
+
+        $response = $this->simulateTokenRequest(
+            [
+                'grant_type' => 'authorization_code',
+                'code' => $codeData['code'],
+                'redirect_uri' => $client->getRedirectUrisArray()[0],
+            ],
+            $client->client_id,
+            'test-secret-confidential-12345'
+        );
+
+        $this->assertEquals(200, $response->getStatusCode());
+
+        $body = $response->getResponseBody();
+        $this->assertArrayHasKey('scope', $body, 'Token response must carry the scope parameter (RFC 6749 3.4)');
+
+        $responseScopes = explode(' ', trim((string) $body['scope']));
+        sort($responseScopes);
+        $expected = $granted;
+        sort($expected);
+        $this->assertSame($expected, $responseScopes, 'Token response scope must report exactly the granted scopes');
+    }
 }

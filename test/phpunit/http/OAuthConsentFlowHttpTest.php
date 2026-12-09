@@ -196,4 +196,28 @@ class OAuthConsentFlowHttpTest extends ApiHttpTestCase
         // RFC 9207: same iss on the remembered-consent direct redirect.
         $this->assertStringContainsString('iss=http', $location2, 'RFC 9207 iss missing from the direct redirect: ' . $location2);
     }
+
+    /**
+     * RFC 6749 3.4: a request without scope parameter has no default value
+     * here, it must fail with invalid_scope. The scope check runs before
+     * the session check, so no login is needed.
+     */
+    public function testAuthorizeWithoutScopeFailsWithInvalidScope(): void
+    {
+        $this->seedClientAndUser();
+
+        $url = '/oauth/authorize?response_type=code'
+            . '&client_id=' . urlencode(self::$clientId)
+            . '&code_challenge=' . self::$codeChallenge
+            . '&code_challenge_method=S256'
+            . '&redirect_uri=' . urlencode(self::$redirectUri)
+            . '&state=missing-scope-state';
+
+        $response = $this->request('GET', $url, [], []);
+        $this->assertSame(302, $response['statusCode'], 'Missing scope must redirect, not render. Body: ' . substr($response['body'], 0, 300));
+        $location = (string) ($response['headers']['location'] ?? '');
+        $this->assertStringStartsWith(self::$redirectUri . '?', $location, 'Error must redirect to the client redirect_uri: ' . $location);
+        $this->assertStringContainsString('error=invalid_scope', $location);
+        $this->assertStringContainsString('state=missing-scope-state', $location);
+    }
 }
