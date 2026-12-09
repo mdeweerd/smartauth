@@ -115,6 +115,10 @@ class OAuthConsentFlowHttpTest extends ApiHttpTestCase
     private function seedClientAndUser(): void
     {
         $pdo = $this->pdo();
+        // The SQLite database persists across test methods of this class:
+        // remove any rows a previous test seeded with the same identifiers.
+        $pdo->exec("DELETE FROM llx_smartauth_oauth_clients WHERE client_id = " . $pdo->quote(self::$clientId));
+        $pdo->exec("DELETE FROM llx_user WHERE login = 'consentflow'");
         $pdo->exec("INSERT INTO llx_smartauth_oauth_clients (ref, client_id, name, redirect_uris, allowed_scopes,"
             . " allowed_grants, is_confidential, require_pkce, access_token_lifetime, refresh_token_lifetime,"
             . " status, datec, entity)"
