@@ -175,6 +175,7 @@ return [
             'PhanUndeclaredGlobalVariable' => ['auth_card.php']
         ],
         'auth_list.php' => [
+            'PhanDeprecatedFunction' => ['auth_list.php'],
             'PhanPossiblyUndeclaredGlobalVariable' => ['auth_list.php'],
             'PhanTypeMismatchArgument' => ['auth_list.php'],
             'PhanTypeMismatchProperty' => ['auth_list.php']
@@ -360,6 +361,7 @@ return [
             'PhanTypeMismatchArgument' => ['\\getCountryFromIP']
         ],
         'logs_list.php' => [
+            'PhanDeprecatedFunction' => ['logs_list.php'],
             'PhanTypeMismatchArgument' => ['logs_list.php']
         ],
         'push_logs_list.php' => [
