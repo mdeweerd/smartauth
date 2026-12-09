@@ -8,6 +8,7 @@
  *
  * Endpoints handled:
  * - /.well-known/openid-configuration  (OIDC Discovery)
+ * - /.well-known/oauth-authorization-server  (RFC 8414 AS metadata)
  * - /.well-known/jwks.json             (JWKS)
  * - /oauth/authorize                    (Authorization)
  * - /oauth/token                        (Token - future)
@@ -180,6 +181,7 @@ $requestPath = '/' . ltrim($requestPath, '/');
 // Discovery endpoints should work even if OAuth is disabled (for health checks)
 $isDiscoveryEndpoint = in_array($requestPath, [
     '/.well-known/openid-configuration',
+    '/.well-known/oauth-authorization-server',
     '/.well-known/jwks.json'
 ]);
 

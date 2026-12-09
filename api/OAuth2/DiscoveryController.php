@@ -8,6 +8,7 @@
  *
  * Endpoints:
  * - GET /.well-known/openid-configuration
+ * - GET /.well-known/oauth-authorization-server (RFC 8414 AS metadata)
  * - GET /.well-known/jwks.json
  *
  * Copyright (c) 2025 Eric Seigne <eric.seigne@cap-rel.fr>
@@ -84,6 +85,9 @@ class DiscoveryController
 
         switch ($path) {
             case '/.well-known/openid-configuration':
+            case '/.well-known/oauth-authorization-server':
+                // RFC 8414 AS metadata: same document as the OIDC discovery
+                // doc. MCP clients (ChatGPT, ...) fetch this path first.
                 $this->handleOpenidConfiguration();
                 return true;
 

@@ -45,6 +45,7 @@ Lorsque le serveur OAuth est activé, les endpoints suivants sont disponibles :
 | Endpoint | URL |
 |----------|-----|
 | Discovery | `/.well-known/openid-configuration` |
+| Discovery (RFC 8414) | `/.well-known/oauth-authorization-server` |
 | JWKS | `/.well-known/jwks.json` |
 | Authorization | `/oauth/authorize` |
 | Token | `/oauth/token` |

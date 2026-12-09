@@ -3,6 +3,7 @@
 ## Prochaine version
 
 Offer in the apps the choices of a list, radio or checkbox extrafield made by the admin
+Answer RFC 8414 clients on /.well-known/oauth-authorization-server with the same metadata as OIDC discovery
 
 ## 2.0.78 -- 20261203
 
